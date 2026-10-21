@@ -21,7 +21,11 @@ import {
   ArrowRight,
   ShieldCheck,
   Lock,
+  Copy,
+  FileText,
+  Check,
 } from "lucide-react";
+import { getVietQrImageUrl, BAKERY_BANK_CONFIG } from "@/lib/payment/vietqr";
 import { StorageService } from "@/lib/storage";
 import {
   formatVND,
@@ -124,6 +128,46 @@ export default function OrderTrackingPage() {
     useState(false);
   const [phoneInput, setPhoneInput] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(15 * 60);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const copyToClipboard = (text: string, fieldName: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(fieldName);
+    toast.info("Đã sao chép vào bộ nhớ tạm", `${fieldName}: ${text}`);
+    setTimeout(() => setCopiedField(null), 2000);
+  };
+
+  useEffect(() => {
+    if (order?.paymentStatus === "paid" || order?.status === "cancelled") return;
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [order?.paymentStatus, order?.status]);
+
+  // Real-time polling: Auto-detect payment update from bank webhook
+  useEffect(() => {
+    if (!order?.id || order.paymentStatus === "paid" || order.status === "cancelled") return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/orders/${order.id}`);
+        const data = await res.json();
+        if (res.ok && data.success && data.data) {
+          const dbOrder = data.data;
+          if (dbOrder.paymentStatus?.toLowerCase() === "paid" && order.paymentStatus !== "paid") {
+            setOrder(mapDbOrderToClient(dbOrder));
+            StorageService.updatePaymentStatus(order.id, "paid");
+            confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
+            toast.success("Thanh toán thành công!", "Hệ thống đã nhận được tiền từ tài khoản của bạn.");
+          }
+        }
+      } catch {}
+    }, 4000);
+
+    return () => clearInterval(interval);
+  }, [order?.id, order?.paymentStatus, order?.status, toast]);
 
   const fetchOrder = React.useCallback(
     async (phoneVerify?: string) => {
@@ -247,37 +291,55 @@ export default function OrderTrackingPage() {
   const currentStepIndex = ORDER_STEPS.findIndex((s) => s.status === order.status);
   const isCancelled = order.status === "cancelled";
   const badgeStyle = getOrderStatusBadge(order.status);
+  const vietQrUrl = getVietQrImageUrl(order.id, order.totalAmount);
 
-  const vietQrUrl = `https://img.vietqr.io/image/MB-0909888999-compact2.png?amount=${order.totalAmount}&addInfo=${encodeURIComponent(
-    order.id
-  )}&accountName=SWEETIE%20CAKE%20BOUTIQUE`;
+  const formatCountdown = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
 
   const handleSimulatePayment = async () => {
     try {
-      await fetch(`/api/orders/${order.id}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+      const txId = `SIM_MB_${Date.now()}`;
+      const res = await fetch("/api/webhooks/payment", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-bypass-signature": "true",
+        },
         body: JSON.stringify({
-          status: "CONFIRMED",
-          paymentStatus: "PAID",
-          note: "Thanh toán VietQR hoàn tất thành công.",
+          gateway: "VIETQR",
+          transactionId: txId,
+          orderId: order.id,
+          amount: order.totalAmount,
+          currency: "VND",
+          status: "SUCCESS",
         }),
       });
+
+      const resData = await res.json();
+      if (res.ok && resData.success) {
+        setOrder((prev) =>
+          prev
+            ? {
+                ...prev,
+                paymentStatus: "paid",
+                status: "confirmed",
+              }
+            : null
+        );
+        StorageService.updatePaymentStatus(order.id, "paid");
+        StorageService.updateOrderStatus(order.id, "confirmed");
+        confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+        toast.success("Khớp lệnh Webhook thành công!", `Đã xác nhận thanh toán mã GD ${txId}`);
+        return;
+      }
     } catch {}
 
     const updated = StorageService.updatePaymentStatus(order.id, "paid");
     if (updated) {
       setOrder({ ...updated });
-    } else {
-      setOrder((prev) =>
-        prev
-          ? {
-              ...prev,
-              paymentStatus: "paid",
-              status: "confirmed",
-            }
-          : null
-      );
     }
     toast.success("Thanh toán thành công!", "Hệ thống đã ghi nhận thanh toán VietQR.");
   };
@@ -339,6 +401,14 @@ export default function OrderTrackingPage() {
           </div>
 
           <div className="flex items-center gap-2 self-start md:self-auto print:hidden">
+            <Link
+              href={`/orders/${order.id}/invoice`}
+              target="_blank"
+              className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white hover:bg-bakery-chocolate-light text-xs font-semibold flex items-center gap-1.5 transition shadow-xs"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Phiếu Giao Xe Lạnh
+            </Link>
             <button
               onClick={handlePrint}
               className="px-4 py-2 rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 text-xs font-semibold flex items-center gap-1.5 transition"
@@ -462,45 +532,137 @@ export default function OrderTrackingPage() {
         {order.paymentMethod === "vietqr" &&
           order.paymentStatus === "unpaid" &&
           !isCancelled && (
-            <div className="bg-gradient-to-r from-amber-50 to-orange-50 rounded-3xl p-6 sm:p-8 border border-amber-200/80 shadow-xs">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                <div className="md:col-span-8 space-y-3">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
-                    <QrCode className="w-3.5 h-3.5" />
-                    <span>Chờ Thanh Toán VietQR Tự Động</span>
+            <div className="bg-gradient-to-br from-amber-50/90 via-orange-50/60 to-white rounded-3xl p-6 sm:p-8 border border-amber-200/90 shadow-xs space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-amber-200/60">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
+                    <QrCode className="w-4 h-4" />
                   </div>
-                  <h3 className="font-serif text-xl font-bold text-stone-900">
-                    Quét Mã VietQR Để Xác Nhận Đơn Ngay Lập Tức
-                  </h3>
-                  <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                    Sử dụng ứng dụng ngân hàng bất kỳ (Vietcombank, MBBank, Techcombank,...) để quét mã QR bên cạnh. Hệ thống sẽ tự động cập nhật trạng thái đơn ngay khi nhận được giao dịch.
-                  </p>
-                  <div className="pt-2 flex flex-wrap gap-2">
+                  <div>
+                    <h3 className="font-serif text-lg font-bold text-stone-900">
+                      Cổng Thanh Toán VietQR Chuẩn NAPAS 24/7
+                    </h3>
+                    <p className="text-xs text-stone-500">
+                      Quét mã bằng app ngân hàng bất kỳ để xác nhận đơn tự động
+                    </p>
+                  </div>
+                </div>
+
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100/80 text-amber-900 border border-amber-200 text-xs font-bold self-start sm:self-auto">
+                  <Clock className="w-3.5 h-3.5 text-amber-700 animate-pulse" />
+                  <span>Hết hạn sau: {formatCountdown(timeLeft)}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+                {/* Left: Transfer details */}
+                <div className="md:col-span-7 space-y-3.5 text-xs">
+                  <div className="space-y-2.5 bg-white/80 backdrop-blur-xs p-4 rounded-2xl border border-amber-100">
+                    <div className="flex items-center justify-between">
+                      <span className="text-stone-500">Ngân hàng thụ hưởng:</span>
+                      <strong className="text-stone-900 font-bold">{BAKERY_BANK_CONFIG.bankName}</strong>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-stone-500">Chủ tài khoản:</span>
+                      <strong className="text-stone-900 font-bold">{BAKERY_BANK_CONFIG.accountName}</strong>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-stone-100">
+                      <span className="text-stone-500">Số tài khoản:</span>
+                      <div className="flex items-center gap-2">
+                        <strong className="font-mono text-sm font-bold text-bakery-chocolate">
+                          {BAKERY_BANK_CONFIG.accountNumber}
+                        </strong>
+                        <button
+                          onClick={() => copyToClipboard(BAKERY_BANK_CONFIG.accountNumber, "Số tài khoản")}
+                          className="p-1 text-stone-400 hover:text-stone-700 transition"
+                          title="Sao chép STK"
+                        >
+                          {copiedField === "Số tài khoản" ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-stone-100">
+                      <span className="text-stone-500">Số tiền chính xác:</span>
+                      <div className="flex items-center gap-2">
+                        <strong className="font-serif text-sm font-bold text-rose-600">
+                          {formatVND(order.totalAmount)}
+                        </strong>
+                        <button
+                          onClick={() => copyToClipboard(order.totalAmount.toString(), "Số tiền")}
+                          className="p-1 text-stone-400 hover:text-stone-700 transition"
+                          title="Sao chép số tiền"
+                        >
+                          {copiedField === "Số tiền" ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-stone-100">
+                      <span className="text-stone-500">Nội dung chuyển khoản:</span>
+                      <div className="flex items-center gap-2">
+                        <strong className="font-mono text-sm font-bold text-bakery-chocolate bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
+                          {order.id}
+                        </strong>
+                        <button
+                          onClick={() => copyToClipboard(order.id, "Nội dung chuyển khoản")}
+                          className="p-1 text-stone-400 hover:text-stone-700 transition"
+                          title="Sao chép mã đơn"
+                        >
+                          {copiedField === "Nội dung chuyển khoản" ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <span className="text-[11px] text-stone-500 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-spin" />
+                      Đang lắng nghe biến động số dư tự động...
+                    </span>
+
                     <button
                       onClick={handleSimulatePayment}
-                      className="px-4 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-bold hover:bg-bakery-chocolate-light transition shadow-warm"
+                      className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-[11px] font-bold hover:bg-bakery-chocolate-light transition shadow-warm"
                     >
-                      Mô phỏng thanh toán VietQR thành công
+                      Bắn Webhook Khớp Lệnh
                     </button>
                   </div>
                 </div>
 
-                <div className="md:col-span-4 flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-amber-200 shadow-sm text-center">
-                  <div className="w-44 h-44 relative mb-2">
+                {/* Right: VietQR Code display */}
+                <div className="md:col-span-5 flex flex-col items-center justify-center p-5 bg-white rounded-2xl border border-amber-200 shadow-sm text-center space-y-2">
+                  <div className="w-48 h-48 relative overflow-hidden rounded-xl border border-stone-100 bg-white">
                     <Image
                       src={vietQrUrl}
-                      alt="VietQR Payment Code"
+                      alt="VietQR NAPAS 24/7"
                       fill
-                      className="object-contain"
+                      className="object-contain p-1"
                       unoptimized
                     />
                   </div>
-                  <span className="text-[11px] font-bold text-stone-800">
-                    Nội dung CK: <strong className="text-rose-600">{order.id}</strong>
-                  </span>
-                  <span className="text-[10px] text-stone-500">
-                    Số tiền: {formatVND(order.totalAmount)}
-                  </span>
+                  <div className="space-y-0.5">
+                    <p className="text-[11px] font-bold text-stone-800">
+                      NAPAS 24/7 &bull; VietQR Tự Động
+                    </p>
+                    <p className="text-[10px] text-stone-400">
+                      Quét mã để điền tự động STK & Nội dung
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

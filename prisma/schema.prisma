@@ -110,6 +110,21 @@ model Order {
   status           String      @default("PENDING") // "PENDING" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERING" | "DELIVERED" | "CANCELLED"
   statusHistory    String      // JSON array of status transition events
   items            OrderItem[]
+  transactions     PaymentTransaction[]
+}
+
+model PaymentTransaction {
+  id             String   @id @default(cuid())
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gateway        String   // "VIETQR" | "MOMO" | "VNPAY" | "MANUAL"
+  transactionId  String   @unique // Mã GD đối tác / Idempotency Key
+  amount         Int
+  currency       String   @default("VND")
+  status         String   // "SUCCESS" | "FAILED" | "PENDING"
+  signature      String?
+  rawPayload     String   // Lưu toàn bộ payload JSON đối soát
+  createdAt      DateTime @default(now())
 }
 
 model OrderItem {

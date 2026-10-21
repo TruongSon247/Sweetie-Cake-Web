@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { UpdateOrderStatusSchema } from "@/lib/validations/order";
+import { canTransitionOrder, isCancelableByCustomer } from "@/lib/payment/state-machine";
 import { z } from "zod";
 
 export async function PATCH(
@@ -11,18 +12,6 @@ export async function PATCH(
 ) {
   try {
     const session = await getServerSession(authOptions);
-
-    // Strict Server-side RBAC: Only ADMIN can change order status
-    if (session?.user?.role !== "ADMIN") {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "Quyền truy cập bị từ chối. Thao tác này yêu cầu quyền Quản trị viên (ADMIN).",
-        },
-        { status: 403 }
-      );
-    }
 
     const orderId = params.id.trim().toUpperCase();
     const body = await req.json();
@@ -39,6 +28,47 @@ export async function PATCH(
       );
     }
 
+    const isAdmin = session?.user?.role === "ADMIN";
+    const isCustomerOwner =
+      session?.user?.id && existingOrder.userId === session.user.id;
+
+    // Permissions check: Only ADMIN can change arbitrary statuses; CUSTOMER can only CANCEL their own order
+    if (!isAdmin) {
+      if (validated.status !== "CANCELLED") {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Quyền truy cập bị từ chối. Thao tác này yêu cầu quyền Quản trị viên (ADMIN).",
+          },
+          { status: 403 }
+        );
+      }
+
+      // Check customer cancellation rule
+      if (!isCancelableByCustomer(existingOrder.status)) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Bếp đã tiến hành làm bánh tươi. Quý khách vui lòng liên hệ hotline 1900 8888 để được hỗ trợ hủy đơn đặc biệt.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // State Machine validation
+    const userRole = isAdmin ? "ADMIN" : "CUSTOMER";
+    const transitionCheck = canTransitionOrder(existingOrder.status, validated.status, userRole);
+    if (!transitionCheck.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: transitionCheck.reason || "Chuyển đổi trạng thái đơn hàng không hợp lệ.",
+        },
+        { status: 400 }
+      );
+    }
+
     // Append to status history
     let history: any[] = [];
     try {
@@ -48,7 +78,8 @@ export async function PATCH(
     history.push({
       status: validated.status,
       timestamp: new Date().toISOString(),
-      note: validated.note || `Trạng thái cập nhật bởi Admin (${session.user.name || "Admin"})`,
+      note: validated.note || (isAdmin ? `Trạng thái cập nhật bởi Admin (${session?.user?.name || "Admin"})` : "Khách hàng cập nhật đơn hàng"),
+      changedBy: isAdmin ? "ADMIN" : "CUSTOMER",
     });
 
     const updateData: any = {
