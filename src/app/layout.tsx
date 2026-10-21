@@ -8,9 +8,16 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import CartDrawer from "@/components/layout/CartDrawer";
 import ChatbotWidget from "@/components/chat/ChatbotWidget";
+import JsonLd from "@/components/seo/JsonLd";
+
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://sweetiecake.vn";
 
 export const metadata: Metadata = {
-  title: "Sweetie Cake - Tiệm Bánh Kem & Bánh Sinh Nhật Cao Cấp",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Sweetie Cake - Tiệm Bánh Kem & Bánh Sinh Nhật Cao Cấp",
+    template: "%s | Sweetie Cake",
+  },
   description:
     "Tiệm bánh kem thủ công phong cách Pháp. Chuyên bánh sinh nhật sang trọng, mousse tráng gương, bánh cưới nghệ thuật và bánh thiết kế theo yêu cầu. Giao hỏa tốc điều hòa tại TP.HCM & Hà Nội.",
   keywords: [
@@ -22,12 +29,46 @@ export const metadata: Metadata = {
     "đặt bánh theo yêu cầu",
     "bento cake",
   ],
+  authors: [{ name: "Sweetie Cake Artisan Patisserie" }],
+  creator: "Sweetie Cake",
+  publisher: "Sweetie Cake",
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
   openGraph: {
     title: "Sweetie Cake - Haute Pâtisserie & Bakery",
     description: "Bánh kem tươi cao cấp, 100% nguyên liệu bơ sữa Pháp và hoa quả tươi tự nhiên.",
-    type: "website",
+    url: siteUrl,
+    siteName: "Sweetie Cake",
     locale: "vi_VN",
+    type: "website",
+    images: [
+      {
+        url: "/images/cakes/hero-cake.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Sweetie Cake - Haute Pâtisserie & Bakery",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Sweetie Cake - Haute Pâtisserie & Bakery",
+    description: "Bánh kem tươi cao cấp, 100% nguyên liệu bơ sữa Pháp và hoa quả tươi tự nhiên.",
     images: ["/images/cakes/hero-cake.jpg"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
 };
 
@@ -38,6 +79,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="vi" className="scroll-smooth">
+      <head>
+        <JsonLd type="bakery" />
+      </head>
       <body className="min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 antialiased selection:bg-pink-100 selection:text-stone-900">
         <ToastProvider>
           <AuthProvider>

@@ -136,3 +136,16 @@ export function getPaymentStatusLabel(status: PaymentStatus): string {
       return status;
   }
 }
+
+/**
+ * Mask phone number for customer privacy (e.g., "0909123456" -> "0909***456")
+ */
+export function maskPhoneNumber(phone?: string | null): string {
+  if (!phone) return "";
+  const cleaned = phone.trim();
+  if (cleaned.length < 7) return cleaned;
+  const start = cleaned.slice(0, 4);
+  const end = cleaned.slice(-3);
+  return `${start}***${end}`;
+}
+

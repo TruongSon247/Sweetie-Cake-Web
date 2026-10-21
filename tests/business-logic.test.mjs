@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 // Import modules
 import { calculateDiscount, COUPONS } from "../src/data/coupons.ts";
-import { formatVND, formatDate, getOrderStatusLabel, getOrderStatusBadge } from "../src/lib/formatters.ts";
+import { formatVND, formatDate, getOrderStatusLabel, getOrderStatusBadge, maskPhoneNumber } from "../src/lib/formatters.ts";
 import { PRODUCTS } from "../src/data/products.ts";
 import { CreateOrderSchema, UpdateOrderStatusSchema } from "../src/lib/validations/order.ts";
 
@@ -159,3 +159,50 @@ test("Order Privacy & Phone Verification Rule", () => {
   assert.equal(checkPhoneMatch("0988888888", orderPhone), false, "Wrong phone should not match");
   assert.equal(checkPhoneMatch("12", orderPhone), false, "Less than 4 digits should not match");
 });
+
+test("Customer PII Phone Masking Utility", () => {
+  assert.equal(maskPhoneNumber("0909123456"), "0909***456");
+  assert.equal(maskPhoneNumber("0987654321"), "0987***321");
+  assert.equal(maskPhoneNumber("+84909888999"), "+849***999");
+  assert.equal(maskPhoneNumber("12345"), "12345", "Short numbers under 7 digits should not break");
+  assert.equal(maskPhoneNumber(""), "");
+  assert.equal(maskPhoneNumber(null), "");
+  assert.equal(maskPhoneNumber(undefined), "");
+});
+
+test("SEO Robots Configuration Compliance", async () => {
+  const robotsModule = await import("../src/app/robots.ts");
+  const robotsConfig = robotsModule.default();
+
+  assert.ok(robotsConfig.rules, "Robots must have rules");
+  assert.ok(robotsConfig.sitemap, "Robots must specify sitemap URL");
+  assert.match(robotsConfig.sitemap, /sitemap\.xml$/);
+
+  const starRule = robotsConfig.rules.find((r) => r.userAgent === "*");
+  assert.ok(starRule, "Must have wildcard userAgent rule");
+  assert.ok(starRule.disallow.includes("/admin/"), "Must disallow /admin/");
+  assert.ok(starRule.disallow.includes("/api/"), "Must disallow /api/");
+  assert.ok(starRule.disallow.includes("/checkout/"), "Must disallow /checkout/");
+});
+
+test("SEO Dynamic Sitemap Structure", async () => {
+  const sitemapModule = await import("../src/app/sitemap.ts");
+  const entries = sitemapModule.default();
+
+  assert.ok(Array.isArray(entries), "Sitemap must return an array of entries");
+  assert.ok(entries.length >= 10, "Sitemap must contain static, product, and category routes");
+
+  const urls = entries.map((e) => e.url);
+  assert.ok(urls.some((u) => u.endsWith("/products")), "Must include /products");
+  assert.ok(urls.some((u) => u.endsWith("/custom-cake")), "Must include /custom-cake");
+  assert.ok(
+    urls.some((u) => u.includes("/products/strawberry-chantilly-crown")),
+    "Must include dynamic product URLs"
+  );
+
+  for (const entry of entries) {
+    assert.ok(entry.url.startsWith("http"), "All URLs must be absolute");
+    assert.ok(entry.lastModified instanceof Date, "Must have valid lastModified Date");
+  }
+});
+

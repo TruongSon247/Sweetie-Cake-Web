@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   ShoppingBag,
@@ -107,30 +107,25 @@ export default function AdminOrdersPage() {
   const [simResult, setSimResult] = useState<any>(null);
   const [isSimulating, setIsSimulating] = useState(false);
 
-  const loadOrders = async () => {
+  const loadOrders = useCallback(async () => {
     try {
       const res = await fetch("/api/orders");
       const data = await res.json();
       if (res.ok && data.success && Array.isArray(data.data)) {
         const mapped = data.data.map(mapDbOrderToClient);
         setOrders(mapped);
-        if (mapped.length > 0 && !simOrderId) {
-          setSimOrderId(mapped[0].id);
-        }
+        setSimOrderId((prev) => prev || (mapped[0]?.id ?? ""));
         return;
       }
     } catch {}
     const local = StorageService.getOrders();
     setOrders(local);
-    if (local.length > 0 && !simOrderId) {
-      setSimOrderId(local[0].id);
-    }
-  };
+    setSimOrderId((prev) => prev || (local[0]?.id ?? ""));
+  }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     loadOrders();
-  }, []);
+  }, [loadOrders]);
 
   const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
     const currentOrder = orders.find((o) => o.id === orderId);

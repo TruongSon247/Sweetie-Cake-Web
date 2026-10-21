@@ -24,6 +24,7 @@ import { useCart } from "@/context/CartContext";
 import { useToast } from "@/context/ToastContext";
 import ProductCard from "@/components/products/ProductCard";
 import AIRecommendationsSection from "@/components/products/AIRecommendationsSection";
+import JsonLd from "@/components/seo/JsonLd";
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -89,6 +90,7 @@ export default function ProductDetailPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] py-8 sm:py-12">
+      <JsonLd type="product" product={product} />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-stone-500 mb-8">
