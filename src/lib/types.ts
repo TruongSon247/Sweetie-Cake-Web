@@ -40,6 +40,8 @@ export interface Product {
   isBestSeller?: boolean;
   isNewArrival?: boolean;
   isFeatured?: boolean;
+  badge?: string;
+  badgePosition?: "left" | "right";
   rating: number; // e.g. 4.9
   reviewCount: number;
   stock: number;

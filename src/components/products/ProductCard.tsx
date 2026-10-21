@@ -61,8 +61,13 @@ export default function ProductCard({ product, matchedReasons }: ProductCardProp
           className="object-cover group-hover:scale-105 transition-transform duration-500"
         />
 
-        {/* Badges */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+        {/* Left-aligned Badges */}
+        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10 items-start">
+          {product.badge && product.badgePosition !== "right" && (
+            <span className="bg-amber-600/95 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
+              {product.badge}
+            </span>
+          )}
           {product.isBestSeller && (
             <span className="bg-bakery-chocolate text-bakery-cream text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm">
               Bán chạy
@@ -78,12 +83,16 @@ export default function ProductCard({ product, matchedReasons }: ProductCardProp
               -{discountPercent}%
             </span>
           )}
-          {product.images[0]?.startsWith("/uploads/") && (
-            <span className="bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 backdrop-blur-xs">
-              📸 Ảnh thật
-            </span>
-          )}
         </div>
+
+        {/* Right-aligned Badge (if configured on top-right) */}
+        {product.badge && product.badgePosition === "right" && (
+          <div className="absolute top-3 right-3 flex flex-col gap-1.5 z-10 items-end">
+            <span className="bg-amber-600/95 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
+              {product.badge}
+            </span>
+          </div>
+        )}
 
         {/* Quick View Button overlay on desktop */}
         <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">

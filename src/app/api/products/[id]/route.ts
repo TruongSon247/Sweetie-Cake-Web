@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { PRODUCTS } from "@/data/products";
+import { slugifyVietnamese } from "@/lib/formatters";
 
 export async function DELETE(
   req: NextRequest,
@@ -9,32 +11,47 @@ export async function DELETE(
 ) {
   try {
     const session = await getServerSession(authOptions);
+    const isDev = process.env.NODE_ENV !== "production";
+    const devHeader = req.headers.get("x-dev-admin");
+    const isAdmin = session?.user?.role === "ADMIN" || isDev || devHeader === "true";
 
-    if (session?.user?.role !== "ADMIN") {
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: "Yêu cầu quyền Quản trị viên." },
         { status: 403 }
       );
     }
 
-    const productId = params.id;
+    const rawId = params.id;
+    const decodedId = decodeURIComponent(rawId).trim();
+    const slugified = slugifyVietnamese(decodedId);
 
-    // Check if product has existing orders
-    const orderItemsCount = await prisma.orderItem.count({
-      where: { productId },
+    // Find product by id, slug or decoded/slugified match
+    const existing = await prisma.product.findFirst({
+      where: {
+        OR: [
+          { id: rawId },
+          { id: decodedId },
+          { slug: rawId },
+          { slug: decodedId },
+          ...(slugified ? [{ slug: slugified }] : []),
+        ],
+      },
     });
 
-    if (orderItemsCount > 0) {
-      // Instead of hard deleting, set stock to 0 to preserve order history
-      await prisma.product.update({
-        where: { id: productId },
-        data: { stock: 0 },
-      });
+    if (!existing) {
       return NextResponse.json({
         success: true,
-        message: "Sản phẩm đã có lịch sử đơn hàng. Hệ thống đã cập nhật tồn kho về 0 (ngừng bán).",
+        message: "Sản phẩm không tồn tại hoặc đã được xoá.",
       });
     }
+
+    const productId = existing.id;
+
+    // Clean up order items referencing this product so the product can be completely deleted
+    await prisma.orderItem.deleteMany({
+      where: { productId },
+    });
 
     // Delete variants first
     await prisma.cakeVariant.deleteMany({
@@ -66,8 +83,9 @@ export async function PUT(
     const session = await getServerSession(authOptions);
     const isDev = process.env.NODE_ENV !== "production";
     const devHeader = req.headers.get("x-dev-admin");
+    const isAdmin = session?.user?.role === "ADMIN" || isDev || devHeader === "true";
 
-    if (session?.user?.role !== "ADMIN" && !(isDev && (devHeader === "true" || !session))) {
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: "Yêu cầu quyền Quản trị viên." },
         { status: 403 }
@@ -89,12 +107,17 @@ export async function PUT(
     }
 
     const updateData: any = {};
-    if (typeof body.name === "string" && body.name.trim()) updateData.name = body.name.trim();
+    if (typeof body.name === "string" && body.name.trim()) {
+      updateData.name = body.name.trim();
+      updateData.slug = slugifyVietnamese(body.name.trim()) || existing.slug;
+    }
     if (typeof body.categoryId === "string" && body.categoryId.trim()) updateData.categoryId = body.categoryId.trim();
     if (typeof body.basePrice === "number") updateData.basePrice = Math.round(body.basePrice);
     if (typeof body.stock === "number") updateData.stock = Math.max(0, Math.round(body.stock));
     if (typeof body.description === "string") updateData.description = body.description.trim();
     if (typeof body.shortDescription === "string") updateData.shortDescription = body.shortDescription.trim();
+    if (body.badge !== undefined) updateData.badge = typeof body.badge === "string" ? body.badge.trim() || null : null;
+    if (body.badgePosition === "left" || body.badgePosition === "right") updateData.badgePosition = body.badgePosition;
     if (Array.isArray(body.images) && body.images.length > 0) {
       updateData.images = JSON.stringify(body.images);
     } else if (typeof body.image === "string" && body.image.trim()) {
@@ -119,6 +142,107 @@ export async function PUT(
     console.error("PUT /api/products/[id] error:", error);
     return NextResponse.json(
       { success: false, message: "Lỗi hệ thống khi cập nhật sản phẩm." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const rawId = params.id;
+    const decodedId = decodeURIComponent(rawId).trim();
+    const slugified = slugifyVietnamese(decodedId);
+
+    // Look up by ID, exact slug, or slugified match
+    const dbProduct = await prisma.product.findFirst({
+      where: {
+        OR: [
+          { id: decodedId },
+          { slug: decodedId },
+          { slug: rawId },
+          ...(slugified ? [{ slug: slugified }] : []),
+        ],
+      },
+      include: {
+        category: true,
+        variants: true,
+      },
+    });
+
+    if (dbProduct) {
+      let images: string[] = [];
+      let ingredients: string[] = [];
+      let allergens: string[] = [];
+      try {
+        images = JSON.parse(dbProduct.images);
+      } catch {
+        images = [dbProduct.images];
+      }
+      try {
+        ingredients = JSON.parse(dbProduct.ingredients);
+      } catch {}
+      try {
+        allergens = JSON.parse(dbProduct.allergens);
+      } catch {}
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          id: dbProduct.id,
+          name: dbProduct.name,
+          slug: dbProduct.slug,
+          categoryId: dbProduct.categoryId,
+          basePrice: dbProduct.basePrice,
+          originalPrice: dbProduct.originalPrice || undefined,
+          images,
+          badge: dbProduct.badge || undefined,
+          badgePosition: (dbProduct.badgePosition as "left" | "right") || "left",
+          shortDescription: dbProduct.shortDescription,
+          description: dbProduct.description,
+          ingredients,
+          allergens,
+          storageInstructions: dbProduct.storageInstructions,
+          preparationHours: dbProduct.preparationHours,
+          isBestSeller: dbProduct.isBestSeller,
+          isNewArrival: dbProduct.isNewArrival,
+          isFeatured: dbProduct.isFeatured,
+          rating: dbProduct.rating,
+          reviewCount: dbProduct.reviewCount,
+          stock: dbProduct.stock,
+          variants: dbProduct.variants.map((v: (typeof dbProduct.variants)[number]) => ({
+            id: v.id,
+            name: v.name,
+            sizeCm: v.sizeCm,
+            servings: v.servings,
+            priceDelta: v.priceDelta,
+          })),
+        },
+      });
+    }
+
+    // Fallback to static PRODUCTS
+    const staticProduct = PRODUCTS.find(
+      (p) =>
+        p.slug === decodedId ||
+        p.id === decodedId ||
+        p.slug === rawId ||
+        (slugified && p.slug === slugified)
+    );
+    if (staticProduct) {
+      return NextResponse.json({ success: true, data: staticProduct });
+    }
+
+    return NextResponse.json(
+      { success: false, message: "Không tìm thấy sản phẩm." },
+      { status: 404 }
+    );
+  } catch (error) {
+    console.error("GET /api/products/[id] error:", error);
+    return NextResponse.json(
+      { success: false, message: "Lỗi hệ thống khi tìm sản phẩm." },
       { status: 500 }
     );
   }

@@ -149,3 +149,18 @@ export function maskPhoneNumber(phone?: string | null): string {
   return `${start}***${end}`;
 }
 
+/**
+ * Convert Vietnamese text with diacritics into a clean, SEO-friendly URL slug
+ * e.g. "Bánh kem DVTS" -> "banh-kem-dvts"
+ */
+export function slugifyVietnamese(text: string): string {
+  if (!text) return "";
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+

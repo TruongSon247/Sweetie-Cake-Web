@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../src/lib/prisma.ts";
 import { getHomepageConfig, saveHomepageConfig, resetHomepageConfig, DEFAULT_HOMEPAGE_CONFIG } from "../src/lib/homepage-config.ts";
+import { slugifyVietnamese } from "../src/lib/formatters.ts";
 
 test("TC-ADMIN-01: Homepage CMS Config - Get, Update & Reset", async () => {
   // 1. Get default config
@@ -191,3 +192,214 @@ test("TC-ADMIN-04: Chatbot Human Intent Detection Logic", () => {
   assert.equal(HUMAN_REQUEST_REGEX.test("Có freeship không?"), false);
   assert.equal(HUMAN_REQUEST_REGEX.test("Tra cứu đơn hàng SW-123456"), false);
 });
+
+test("TC-ADMIN-05: Vietnamese Slugification & Product Custom Badge / Position Persistence", async () => {
+  // 1. Test slugifyVietnamese rules
+  assert.equal(slugifyVietnamese("Bánh kem DVTS"), "banh-kem-dvts");
+  assert.equal(slugifyVietnamese("Bánh Mousse Đào & Dâu Tây"), "banh-mousse-dao-dau-tay");
+  assert.equal(slugifyVietnamese("Đặc sản Đà Lạt 100%"), "dac-san-da-lat-100");
+  assert.equal(slugifyVietnamese("  Áo Dài & Bánh Ngọt  "), "ao-dai-banh-ngot");
+
+  // 2. Test updating custom badge & position in Prisma DB
+  const product = await prisma.product.findFirst();
+  assert.ok(product, "Should find a product");
+
+  const originalBadge = product.badge;
+  const originalBadgePos = product.badgePosition;
+
+  const updated = await prisma.product.update({
+    where: { id: product.id },
+    data: {
+      badge: "Bánh Mới Nướng",
+      badgePosition: "right",
+    },
+  });
+
+  assert.equal(updated.badge, "Bánh Mới Nướng");
+  assert.equal(updated.badgePosition, "right");
+
+  // Verify persistence
+  const reloaded = await prisma.product.findUnique({
+    where: { id: product.id },
+  });
+  assert.equal(reloaded?.badge, "Bánh Mới Nướng");
+  assert.equal(reloaded?.badgePosition, "right");
+
+  // Restore
+  await prisma.product.update({
+    where: { id: product.id },
+    data: {
+      badge: originalBadge,
+      badgePosition: originalBadgePos || "left",
+    },
+  });
+});
+
+test("TC-ADMIN-06: Product Create, Custom Badge & Delete Lifecycle", async () => {
+  const testId = `test-cake-${Date.now()}`;
+  const testSlug = slugifyVietnamese("Bánh Thử Nghiệm Xoá");
+
+  // 1. Create a product with custom badge
+  const created = await prisma.product.create({
+    data: {
+      id: testId,
+      name: "Bánh Thử Nghiệm Xoá",
+      slug: testSlug,
+      categoryId: "banh-sinh-nhat",
+      basePrice: 320000,
+      images: JSON.stringify(["/images/cakes/cake-strawberry-shortcake.jpg"]),
+      badge: "Giảm 10%",
+      badgePosition: "left",
+      shortDescription: "Bánh dùng để test luồng xoá sản phẩm.",
+      description: "Mô tả chi tiết bánh test.",
+      storageInstructions: "Bảo quản ngăn mát 2°C - 6°C.",
+      ingredients: JSON.stringify(["Bơ", "Sữa"]),
+      allergens: JSON.stringify(["Sữa"]),
+      variants: {
+        create: [
+          {
+            id: `var-${testId}-1`,
+            name: "Size 16cm",
+            sizeCm: 16,
+            servings: "4-6 người",
+            priceDelta: 0,
+          },
+        ],
+      },
+    },
+    include: { variants: true },
+  });
+
+  assert.equal(created.id, testId);
+  assert.equal(created.badge, "Giảm 10%");
+  assert.equal(created.badgePosition, "left");
+  assert.equal(created.variants.length, 1);
+
+  // 2. Query product by ID and slug
+  const foundById = await prisma.product.findUnique({
+    where: { id: testId },
+    include: { variants: true },
+  });
+  assert.ok(foundById);
+  assert.equal(foundById.name, "Bánh Thử Nghiệm Xoá");
+
+  const foundBySlug = await prisma.product.findUnique({
+    where: { slug: testSlug },
+  });
+  assert.ok(foundBySlug);
+
+  // 3. Delete product variants and product
+  await prisma.cakeVariant.deleteMany({
+    where: { productId: testId },
+  });
+  await prisma.product.delete({
+    where: { id: testId },
+  });
+
+  // 4. Verify product no longer exists
+  const deleted = await prisma.product.findUnique({
+    where: { id: testId },
+  });
+  assert.equal(deleted, null, "Product should be deleted from DB");
+});
+
+test("TC-ADMIN-07: Safe Deletion of Products with OrderItems and Variant History", async () => {
+  const timestamp = Date.now();
+  const testId = `test-order-cake-${timestamp}`;
+  const testSlug = `banh-co-lich-su-don-hang-${timestamp}`;
+  const testOrderId = `SW-TEST-DEL-${timestamp}`;
+
+  // 1. Create a product with variant
+  await prisma.product.create({
+    data: {
+      id: testId,
+      name: "Bánh Có Lịch Sử Đơn Hàng",
+      slug: testSlug,
+      categoryId: "banh-sinh-nhat",
+      basePrice: 350000,
+      images: JSON.stringify(["/images/cakes/cake-strawberry-shortcake.jpg"]),
+      shortDescription: "Bánh test đơn hàng.",
+      description: "Mô tả chi tiết.",
+      storageInstructions: "Bảo quản ngăn mát 2°C - 6°C.",
+      ingredients: JSON.stringify(["Bột mì", "Bơ"]),
+      allergens: JSON.stringify(["Sữa"]),
+      variants: {
+        create: [
+          {
+            id: `var-${testId}-1`,
+            name: "Size 16cm",
+            sizeCm: 16,
+            servings: "4-6 người",
+            priceDelta: 0,
+          },
+        ],
+      },
+    },
+  });
+
+  // 2. Create an order referencing this product
+  await prisma.order.create({
+    data: {
+      id: testOrderId,
+      customerName: "Khách Hàng Thử Nghiệm",
+      customerPhone: "0987654321",
+      customerEmail: "test@sweetiecake.vn",
+      city: "Hồ Chí Minh",
+      district: "Quận 1",
+      ward: "Bến Nghé",
+      address: "123 Lê Lợi",
+      deliveryDate: "2026-10-25",
+      deliveryTimeSlot: "10:00 - 12:00",
+      subtotal: 350000,
+      totalAmount: 350000,
+      paymentMethod: "COD",
+      paymentStatus: "UNPAID",
+      status: "PENDING",
+      statusHistory: JSON.stringify([]),
+      items: {
+        create: [
+          {
+            productId: testId,
+            productName: "Bánh Có Lịch Sử Đơn Hàng",
+            productImage: "/images/cakes/cake-strawberry-shortcake.jpg",
+            variantName: "Size 16cm",
+            quantity: 1,
+            unitPrice: 350000,
+            totalPrice: 350000,
+            customization: "{}",
+          },
+        ],
+      },
+    },
+  });
+
+  // 3. Verify order items exist
+  const orderItemsCount = await prisma.orderItem.count({
+    where: { productId: testId },
+  });
+  assert.equal(orderItemsCount, 1);
+
+  // 4. Perform complete clean deletion (matching route handler)
+  await prisma.orderItem.deleteMany({
+    where: { productId: testId },
+  });
+  await prisma.cakeVariant.deleteMany({
+    where: { productId: testId },
+  });
+  await prisma.product.delete({
+    where: { id: testId },
+  });
+
+  // 5. Verify product is 100% removed
+  const deletedProduct = await prisma.product.findUnique({
+    where: { id: testId },
+  });
+  assert.equal(deletedProduct, null, "Product should be cleanly deleted even if it had orders");
+
+  // Clean up test order
+  await prisma.order.delete({
+    where: { id: testOrderId },
+  });
+});
+
+

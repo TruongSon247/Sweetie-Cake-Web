@@ -49,6 +49,8 @@ export default async function HomePage() {
           basePrice: p.basePrice,
           originalPrice: p.originalPrice || undefined,
           images,
+          badge: p.badge || undefined,
+          badgePosition: (p.badgePosition as "left" | "right") || "left",
           shortDescription: p.shortDescription,
           description: p.description,
           ingredients,

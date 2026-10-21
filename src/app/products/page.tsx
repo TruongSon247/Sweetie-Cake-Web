@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { PRODUCTS } from "@/data/products";
 import { CATEGORIES } from "@/data/categories";
+import { Product } from "@/lib/types";
 import ProductCard from "@/components/products/ProductCard";
 
 function ProductsContent() {
@@ -29,6 +30,18 @@ function ProductsContent() {
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [semanticResults, setSemanticResults] = useState<Record<string, { score: number; reasons: string[] }>>({});
   const [isSemanticSearching, setIsSemanticSearching] = useState(false);
+  const [productsList, setProductsList] = useState<Product[]>(PRODUCTS);
+
+  React.useEffect(() => {
+    fetch("/api/products")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+          setProductsList(data.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Debounced semantic search
   React.useEffect(() => {
@@ -61,7 +74,7 @@ function ProductsContent() {
 
   // Filter products logic
   const filteredProducts = useMemo(() => {
-    return PRODUCTS.filter((product) => {
+    return productsList.filter((product) => {
       // Category filter
       if (selectedCategory !== "all" && product.categoryId !== selectedCategory) {
         return false;
@@ -117,7 +130,7 @@ function ProductsContent() {
       if (sortBy === "reviews") return b.reviewCount - a.reviewCount;
       return 0; // Default
     });
-  }, [selectedCategory, searchQuery, priceRange, specialFilter, sortBy, semanticResults]);
+  }, [selectedCategory, searchQuery, priceRange, specialFilter, sortBy, semanticResults, productsList]);
 
   const resetFilters = () => {
     setSelectedCategory("all");

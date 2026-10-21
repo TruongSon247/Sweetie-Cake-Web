@@ -204,7 +204,7 @@ export default function AnnouncementBar() {
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link
                   href="/auth/login"
                   className="inline-flex items-center gap-1 text-white font-medium hover:text-bakery-gold transition"
@@ -215,7 +215,7 @@ export default function AnnouncementBar() {
                 <span className="text-white/40">|</span>
                 <Link
                   href="/auth/register"
-                  className="text-white/90 hover:text-white transition hidden xs:inline"
+                  className="text-white/90 hover:text-white transition font-medium"
                 >
                   Đăng ký
                 </Link>

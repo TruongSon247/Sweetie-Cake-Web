@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { AIMessage } from "@/lib/ai/types";
 import { useToast } from "@/context/ToastContext";
+import { useCart } from "@/context/CartContext";
 import { formatVND } from "@/lib/formatters";
 
 const SESSION_STORAGE_KEY = "sweetie_chat_session_id";
@@ -47,6 +48,7 @@ interface ChatMessageDisplay {
 export default function ChatbotWidget() {
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith("/admin");
+  const { isCartOpen } = useCart();
 
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -316,7 +318,7 @@ export default function ChatbotWidget() {
     } catch {}
   };
 
-  if (isAdminRoute) return null;
+  if (isAdminRoute || isCartOpen) return null;
 
   return (
     <div className="fixed bottom-6 right-6 z-50 print:hidden font-sans">

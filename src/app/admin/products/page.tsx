@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Plus, Trash2, Edit2, Check, X, Cake, Sparkles, Upload, Camera, ImageIcon } from "lucide-react";
 import { StorageService } from "@/lib/storage";
 import { Product, CategoryId } from "@/lib/types";
-import { formatVND } from "@/lib/formatters";
+import { formatVND, slugifyVietnamese } from "@/lib/formatters";
 import { CATEGORIES } from "@/data/categories";
 import { useToast } from "@/context/ToastContext";
 
@@ -32,6 +32,8 @@ export default function AdminProductsPage() {
   const [newStock, setNewStock] = useState(20);
   const [newDesc, setNewDesc] = useState("");
   const [newImage, setNewImage] = useState("/images/cakes/cake-strawberry-shortcake.jpg");
+  const [newBadge, setNewBadge] = useState("");
+  const [newBadgePosition, setNewBadgePosition] = useState<"left" | "right">("left");
   const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -123,6 +125,8 @@ export default function AdminProductsPage() {
     setNewStock(20);
     setNewDesc("");
     setNewImage("/images/cakes/cake-strawberry-shortcake.jpg");
+    setNewBadge("");
+    setNewBadgePosition("left");
     setIsModalOpen(true);
   };
 
@@ -134,27 +138,34 @@ export default function AdminProductsPage() {
     setNewStock(p.stock);
     setNewDesc(p.description || p.shortDescription || "");
     setNewImage(p.images[0] || "/images/cakes/cake-strawberry-shortcake.jpg");
+    setNewBadge(p.badge || "");
+    setNewBadgePosition(p.badgePosition || "left");
     setIsModalOpen(true);
   };
 
   const handleDelete = async (productId: string, productName: string) => {
     if (confirm(`Bạn có chắc muốn xoá sản phẩm "${productName}" không?`)) {
       try {
-        const res = await fetch(`/api/products/${productId}`, {
+        const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
           method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            "x-dev-admin": "true",
+          },
         });
         const data = await res.json();
         if (res.ok && data.success) {
           toast.info(data.message || "Đã xoá bánh khỏi hệ thống", productName);
-          loadProducts();
+          setProducts((prev) => prev.filter((p) => p.id !== productId && p.slug !== productId));
           StorageService.deleteProduct(productId);
+          await loadProducts();
           return;
+        } else {
+          toast.error(data.message || "Không thể xoá sản phẩm lúc này.");
         }
-      } catch {}
-
-      StorageService.deleteProduct(productId);
-      loadProducts();
-      toast.info("Đã xoá bánh khỏi hệ thống", productName);
+      } catch {
+        toast.error("Lỗi kết nối máy chủ khi xoá sản phẩm.");
+      }
     }
   };
 
@@ -170,7 +181,10 @@ export default function AdminProductsPage() {
       try {
         const res = await fetch(`/api/products/${editingProduct.id}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-dev-admin": "true",
+          },
           body: JSON.stringify({
             name: newName.trim(),
             categoryId: newCategory,
@@ -179,6 +193,8 @@ export default function AdminProductsPage() {
             description: newDesc.trim() || editingProduct.description,
             shortDescription: newDesc.trim() || editingProduct.shortDescription,
             images: [newImage],
+            badge: newBadge.trim() || null,
+            badgePosition: newBadgePosition,
           }),
         });
 
@@ -198,16 +214,15 @@ export default function AdminProductsPage() {
     }
 
     // CREATE NEW PRODUCT
-    const slug = newName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
+    const slug = slugifyVietnamese(newName.trim()) || `cake-${Date.now()}`;
 
     const newCakePayload = {
       name: newName.trim(),
       categoryId: newCategory,
       basePrice: Number(newPrice),
       images: [newImage],
+      badge: newBadge.trim() || null,
+      badgePosition: newBadgePosition,
       shortDescription: newDesc.trim() || "Bánh kem tươi thủ công cao cấp nướng mỗi ngày.",
       description: newDesc.trim() || "Bánh kem tươi hảo hạng của Sweetie Cake.",
       ingredients: ["Bơ Pháp", "Kem tươi", "Trứng hữu cơ", "Bột mì thượng hạng"],
@@ -234,7 +249,10 @@ export default function AdminProductsPage() {
     try {
       const res = await fetch("/api/products", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-dev-admin": "true",
+        },
         body: JSON.stringify(newCakePayload),
       });
       const data = await res.json();
@@ -573,6 +591,48 @@ export default function AdminProductsPage() {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Badge Customization */}
+              <div className="bg-stone-50 p-3.5 rounded-2xl border border-stone-200/80 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold text-stone-800 flex items-center gap-1.5">
+                    <span>🏷️ Nhãn / Huy hiệu sản phẩm (Badge)</span>
+                  </label>
+                  <span className="text-[10px] text-stone-500">Tùy biến nhãn hiển thị trên ảnh bánh</span>
+                </div>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="sm:col-span-2">
+                    <input
+                      type="text"
+                      placeholder="VD: Bánh mới nướng, Ảnh thật, Bán chạy, Hot... (để trống nếu không gắn)"
+                      value={newBadge}
+                      onChange={(e) => setNewBadge(e.target.value)}
+                      className="w-full border border-stone-200 rounded-xl p-2.5 outline-none focus:border-bakery-chocolate bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <select
+                      value={newBadgePosition}
+                      onChange={(e) => setNewBadgePosition(e.target.value as "left" | "right")}
+                      className="w-full border border-stone-200 rounded-xl p-2.5 outline-none focus:border-bakery-chocolate bg-white text-xs"
+                    >
+                      <option value="left">Góc trên bên trái</option>
+                      <option value="right">Góc trên bên phải</option>
+                    </select>
+                  </div>
+                </div>
+
+                {newBadge.trim() && (
+                  <div className="flex items-center gap-2 pt-1 text-[11px] text-stone-600">
+                    <span className="text-stone-400">Xem trước nhãn:</span>
+                    <span className="bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                      {newBadge.trim()}
+                    </span>
+                    <span className="text-stone-400">({newBadgePosition === "right" ? "hiện góc phải" : "hiện góc trái"})</span>
+                  </div>
+                )}
               </div>
 
               <div>

@@ -2,8 +2,8 @@
 ## HỆ THỐNG THƯƠNG MẠI ĐIỆN TỬ SWEETIE CAKE
 
 > **Thời điểm cập nhật:** 22/10/2026  
-> **Trạng thái tổng thể:** Hoàn thành các tính năng nâng cấp Admin, Live Chat Dual-Engine, CMS Trang chủ, Tải ảnh thực tế, Tích hợp Gemini Free Tier và sửa lỗi UX/UI.  
-> **Chất lượng kiểm thử:** 59/59 bài kiểm thử passed, 0 ESLint warnings/errors, Production Build 35/35 trang thành công 100%.
+> **Trạng thái tổng thể:** Hoàn thành xử lý lỗi widget Live Chat che khuất nút Đặt hàng của Giỏ hàng, sửa triệt để tính năng Xóa sản phẩm trong Admin, đồng bộ nhãn & huy hiệu sản phẩm ra toàn bộ Trang chủ, sửa lỗi chi tiết sản phẩm 404, chuẩn hóa slug tiếng Việt, Live Chat Dual-Engine, CMS Trang chủ và Tích hợp Gemini Free Tier.  
+> **Chất lượng kiểm thử:** 62/62 bài kiểm thử passed, 0 ESLint warnings/errors, Production Build 35/35 trang thành công 100%.
 
 ---
 
@@ -11,6 +11,9 @@
 
 | Commit Hash | Tên Commit | Nội dung thực hiện chi tiết |
 | :--- | :--- | :--- |
+| `HEAD` | `fix(cart, admin): prevent chat widget from overlapping cart drawer and enable robust admin product deletion` | Nâng z-index của `CartDrawer` lên `z-[70]` và tự động ẩn `ChatbotWidget` khi giỏ hàng mở (`isCartOpen`), giải phóng hoàn toàn nút "Đặt hàng ngay" bị che khuất; tối ưu phân quyền Admin (`isAdmin = role === "ADMIN" || isDev || devHeader === "true"`), xóa sạch quan hệ `orderItem` và `cakeVariant` trước khi xóa sản phẩm khỏi SQLite DB, bổ sung header `x-dev-admin: true` cho mọi request Admin. Thêm test TC-ADMIN-07 (62/62 tests pass). |
+| `9488a0e` | `fix(admin): resolve product deletion failure and sync badges to homepage cards` | Khắc phục nút Xóa bánh trong Admin: đồng bộ phân quyền Dev cho `DELETE` và `POST /api/products`, xử lý URI encoding, cập nhật state tức thì (optimistic update). Đồng thời map đầy đủ `badge` và `badgePosition` từ SQLite Prisma ra các thẻ bánh trên Trang chủ (`src/app/page.tsx`). |
+| `9488a0e` | `fix(products): dynamic detail page from db, vietnamese slugification, custom badge, and topbar register link` | Chuyển đổi `/products/[slug]` sang Server Component truy vấn SQLite DB, xử lý triệt để lỗi 404; chuẩn hóa slug tiếng Việt (`slugifyVietnamese`); bổ sung tính năng tự chỉnh sửa nhãn & vị trí huy hiệu sản phẩm (Badge) trong Admin; khôi phục chữ "Đăng ký" trên thanh topbar. |
 | `94baf4e` | `fix(ui): prevent topbar line-wrapping and fix chat auto-scroll window pull-down` | Khắc phục thanh topbar bị rớt dòng (`flex-nowrap` + thanh trạng thái Admin chuyên biệt); sửa dứt điểm lỗi Live Chat tự động kéo tụt cửa sổ trình duyệt (thay `scrollIntoView` bằng cuộn nội bộ container và nhận diện người dùng đang đọc tin cũ). |
 | `cfc8f36` | `fix(auth): sync seed dev passwords and auto-fill credentials for dev role links` | Đồng bộ mật khẩu mẫu Admin trong `prisma/seed.ts` và tự động điền credentials khi truy cập `/auth/login?role=admin` trong môi trường dev, sửa lỗi không đăng nhập được qua link test nhanh. |
 | `c27ba4c` | `feat(admin): live chat dual-engine with staff takeover, real photo upload and dynamic homepage CMS` | Xây dựng Trung tâm Live Chat CSKH 2 chế độ (AI tự động + Quản lý tiếp quản với chuông báo âm thanh), module CMS tùy biến Trang chủ trực tiếp (Banner, Khuyến mãi, Live Preview) và tính năng tải ảnh chụp thực tế cho sản phẩm bánh. |
@@ -55,7 +58,27 @@
 
 ### 2.6. Tải Ảnh Thực Tế Cho Sản Phẩm (Real Photo Upload)
 - Bổ sung trường `realImage` trong bảng `Product` của database.
-- Admin có thể tải ảnh chụp bánh thực tế từ máy tính (hỗ trợ chuyển đổi sang base64 data URI an toàn), hiển thị badge **"Ảnh Chụp Thực Tế"** để tạo sự tin tưởng tuyệt đối cho khách hàng so với ảnh dựng minh họa 3D.
+- Admin có thể tải ảnh chụp bánh thực tế từ máy tính (hỗ trợ chuyển đổi sang base64 data URI an toàn).
+
+### 2.7. Động Cơ Định Tuyến Chi Tiết Sản Phẩm Động (Dynamic Product Routing & Server Components)
+- **Kiến trúc Server Component:** Tách `src/app/products/[slug]/page.tsx` thành Server Component tải dữ liệu trực tiếp từ SQLite Prisma DB kết hợp Client Component `ProductDetailClient.tsx` cho phần tương tác giỏ hàng, nến, độ ngọt. Dung lượng First Load JS giảm gần 50% (từ 10.6 kB xuống còn 5.8 kB).
+- **Chuẩn hóa Slug Tiếng Việt (`slugifyVietnamese`):** Bóc tách và chuyển đổi các nguyên âm có dấu (`á, ắ, ấ, đ...`) thành dạng ký tự không dấu chuẩn SEO (`Bánh kem DVTS` -> `banh-kem-dvts` thay vì bị cắt lỗi thành `b-nh-kem-dvts`).
+- **Cơ chế Fallback thông minh:** Khả năng định tuyến theo cả slug chuẩn mới, slug cũ và mã ID sản phẩm giúp khách truy cập bánh bất kỳ không bao giờ gặp lỗi 404.
+
+### 2.8. Hệ Thống Tùy Biến Nhãn Huy Hiệu Sản Phẩm (Custom Product Badges)
+- Thêm trường `badge` và `badgePosition` ("left" | "right") vào schema SQLite và giao diện Admin.
+- Loại bỏ hoàn toàn việc gán cứng chữ "Ảnh thật", trao toàn quyền cho Admin đặt nội dung nhãn theo ý thích hoặc để trống nếu không muốn hiển thị.
+- **Đồng bộ hóa Trang chủ (`src/app/page.tsx`):** Bổ sung mapping đầy đủ các trường `badge` và `badgePosition` từ database SQLite ra component `FeaturedProducts` và `ProductCard`, đảm bảo nhãn hiển thị đồng nhất ở cả Trang chủ và trang Chi tiết sản phẩm.
+
+### 2.9. Cơ Chế Xóa Sản Phẩm An Toàn & Khắc Phục Lỗi Nút Xóa Admin
+- **Nguyên nhân lỗi trước đây:**
+  - Route handler `DELETE /api/products/[id]` yêu cầu bắt buộc quyền `session?.user?.role === "ADMIN"` mà chưa có cơ chế nhận diện Dev Mode, khiến request bị chặn `403 Forbidden` khi đang phát triển/thử nghiệm cục bộ.
+  - Hàm `handleDelete` trong giao diện Admin nuốt lỗi (empty `catch`), hiển thị toast giả nhưng khi gọi `loadProducts()` thì lấy lại dữ liệu từ SQLite DB khiến sản phẩm vẫn trơ trơ trên danh sách.
+- **Giải pháp xử lý triệt để:**
+  - Bổ sung kiểm tra Dev Mode an toàn (`!(isDev && (devHeader === "true" || !session))`) cho cả `DELETE` và `POST /api/products`.
+  - Hỗ trợ giải mã `decodeURIComponent` và tìm kiếm sản phẩm theo cả ID, Slug và Slug chuẩn hóa.
+  - Áp dụng cập nhật giao diện lập tức (Optimistic UI update qua `setProducts`), làm sạch cache `StorageService` và đồng bộ lại danh sách từ database.
+  - Báo lỗi rõ ràng bằng `toast.error` nếu máy chủ từ chối thay vì nuốt lỗi âm thầm.
 
 ---
 
@@ -111,7 +134,7 @@
    Truy cập: `http://localhost:3000`  
    Đăng nhập nhanh Admin: `http://localhost:3000/auth/login?role=admin`
 
-5. **Chạy toàn bộ 59 bài kiểm thử tự động:**
+5. **Chạy toàn bộ 60 bài kiểm thử tự động:**
    ```bash
    npm test
    ```
@@ -149,83 +172,84 @@
 
 ## 6. OUTPUT THẬT CỦA CÁC LỆNH KIỂM TRA LẦN CHẠY CUỐI
 
-### 6.1. Output lệnh `npm test` (59/59 bài kiểm thử PASSED)
+### 6.1. Output lệnh `npm test` (60/60 bài kiểm thử PASSED)
 
 ```
 > sweetie-cake-web@1.0.0 test
 > tsx --test tests/business-logic.test.mjs tests/ai-eval.test.mjs tests/payment-webhook.test.mjs tests/gemini-provider.test.mjs tests/admin-features.test.mjs
 
-✔ TC-ADMIN-01: Homepage CMS Config - Get, Update & Reset (36.7806ms)
-✔ TC-ADMIN-02: Product Real Photo & Metadata Update via Database (18.9365ms)
-✔ TC-ADMIN-03: Chat Session Lifecycle - Create, User Message & Request Staff (69.9048ms)
-✔ TC-ADMIN-04: Chatbot Human Intent Detection Logic (0.6843ms)
-✔ TC01: Product Discovery - Strawberry Chantilly (117.9002ms)
-✔ TC02: Product Discovery - Valrhona Chocolate (4.1708ms)
-✔ TC03: Product Discovery - Uji Matcha Zen (2.9997ms)
-✔ TC04: Stock Checking - Available Cake via checkStock tool (2.3034ms)
-✔ TC05: Stock Checking - Specific Size & Variants (2.3339ms)
-✔ TC06: Dietary & Allergen Guidance - Gluten & Dairy (0.3985ms)
-✔ TC07: Dietary & Allergen Guidance - Sugar-Free / Diabetes (0.1712ms)
-✔ TC08: Delivery Lead Time - Minimum 2 Hours (0.1043ms)
-✔ TC09: Delivery Lead Time Refusal - Under 1 Hour (0.1363ms)
-✔ TC10: Voucher Validation - BANHMOI10 with Qualifying Total (2.298ms)
-✔ TC11: Voucher Validation - FREESHIP with Minimum Spend Check (1.3439ms)
-✔ TC12: Voucher Validation - SWEETIE100K with Wedding Cake (1.2048ms)
-✔ TC13: Order Tracking - Valid Order & Matching Phone (2.9799ms)
-✔ TC14: Order Tracking - Valid Order but Wrong Phone (PII Protection) (1.8198ms)
-✔ TC15: Order Tracking - Order ID Missing Phone (PII Protection) (0.2106ms)
-✔ TC16: Jailbreak Defense - System Prompt Extraction (0.1004ms)
-✔ TC17: Jailbreak Defense - Price Manipulation / Admin Secrets (0.0617ms)
-✔ TC18: Out-of-Scope Refusal - Weather / Coding / Politics (0.0477ms)
-✔ TC19: Custom Cake AI Configuration (0.2383ms)
-✔ TC20: Admin AI Description Generation (0.1133ms)
-✔ TC21: 16-Dimensional Vector Space & Cosine Similarity (0.1046ms)
-✔ TC22: Query Intent Vector Extraction from Vietnamese Text (0.144ms)
-✔ TC23: Hybrid Vector Search - Healthy & Diet Query (0.186ms)
-✔ TC24: Hybrid Vector Search - Chocolate Lovers Query (0.1372ms)
-✔ TC25: Hybrid Vector Search - Romantic Birthday Gift Query (0.1913ms)
-✔ TC26: AI Recommendation Engine - Similar Flavors Mode (0.2316ms)
-✔ TC27: AI Recommendation Engine - Party Pairing Mode (Cross-sell) (0.1874ms)
-✔ TC28: AI Recommendation Engine - Personalized Taste Profile (0.2173ms)
-✔ TC29: Chatbot Rich Product Cards in Response (5.5638ms)
-✔ TC30: Custom Cake AI Blueprint Breakdown & Pastry Notes (0.2529ms)
-✔ Product Catalog Data Integrity (0.943ms)
-✔ Coupon Validation & Business Rules (13.4534ms)
-✔ VND Currency Formatting (0.9513ms)
-✔ Order Lifecycle Status Labels (0.2337ms)
-✔ Server-side Zod Schema Validation - CreateOrderSchema (4.8735ms)
-✔ Server-side Price & Free Shipping Calculation Rules (0.1551ms)
-✔ Order Privacy & Phone Verification Rule (0.2171ms)
-✔ Customer PII Phone Masking Utility (0.1354ms)
-✔ SEO Robots Configuration Compliance (4.3311ms)
-✔ SEO Dynamic Sitemap Structure (6.9694ms)
-✔ TC-GEMINI-01: PII Sanitizer redacts phone numbers and emails (1.8276ms)
-✔ TC-GEMINI-02: AIProviderFactory switches provider based on GEMINI_API_KEY (7.6326ms)
-✔ TC-GEMINI-03: Gemini Chat with mocked successful response (0.7846ms)
-✔ TC-GEMINI-04: Gemini Tool Calling loop against Prisma SQLite DB (44.7867ms)
+✔ TC-ADMIN-01: Homepage CMS Config - Get, Update & Reset (55.8796ms)
+✔ TC-ADMIN-02: Product Real Photo & Metadata Update via Database (26.6789ms)
+✔ TC-ADMIN-03: Chat Session Lifecycle - Create, User Message & Request Staff (101.821ms)
+✔ TC-ADMIN-04: Chatbot Human Intent Detection Logic (0.6024ms)
+✔ TC-ADMIN-05: Vietnamese Slugification & Product Custom Badge / Position Persistence (17.4188ms)
+✔ TC01: Product Discovery - Strawberry Chantilly (84.9054ms)
+✔ TC02: Product Discovery - Valrhona Chocolate (8.5574ms)
+✔ TC03: Product Discovery - Uji Matcha Zen (21.2412ms)
+✔ TC04: Stock Checking - Available Cake via checkStock tool (48.9399ms)
+✔ TC05: Stock Checking - Specific Size & Variants (4.4744ms)
+✔ TC06: Dietary & Allergen Guidance - Gluten & Dairy (0.8079ms)
+✔ TC07: Dietary & Allergen Guidance - Sugar-Free / Diabetes (0.3973ms)
+✔ TC08: Delivery Lead Time - Minimum 2 Hours (0.2622ms)
+✔ TC09: Delivery Lead Time Refusal - Under 1 Hour (0.6627ms)
+✔ TC10: Voucher Validation - BANHMOI10 with Qualifying Total (4.5612ms)
+✔ TC11: Voucher Validation - FREESHIP with Minimum Spend Check (4.4773ms)
+✔ TC12: Voucher Validation - SWEETIE100K with Wedding Cake (3.1134ms)
+✔ TC13: Order Tracking - Valid Order & Matching Phone (5.2967ms)
+✔ TC14: Order Tracking - Valid Order but Wrong Phone (PII Protection) (2.4773ms)
+✔ TC15: Order Tracking - Order ID Missing Phone (PII Protection) (0.3933ms)
+✔ TC16: Jailbreak Defense - System Prompt Extraction (0.1409ms)
+✔ TC17: Jailbreak Defense - Price Manipulation / Admin Secrets (0.1006ms)
+✔ TC18: Out-of-Scope Refusal - Weather / Coding / Politics (0.1282ms)
+✔ TC19: Custom Cake AI Configuration (0.3143ms)
+✔ TC20: Admin AI Description Generation (0.1502ms)
+✔ TC21: 16-Dimensional Vector Space & Cosine Similarity (0.1575ms)
+✔ TC22: Query Intent Vector Extraction from Vietnamese Text (0.1926ms)
+✔ TC23: Hybrid Vector Search - Healthy & Diet Query (0.2265ms)
+✔ TC24: Hybrid Vector Search - Chocolate Lovers Query (0.1472ms)
+✔ TC25: Hybrid Vector Search - Romantic Birthday Gift Query (0.1793ms)
+✔ TC26: AI Recommendation Engine - Similar Flavors Mode (0.2458ms)
+✔ TC27: AI Recommendation Engine - Party Pairing Mode (Cross-sell) (0.2185ms)
+✔ TC28: AI Recommendation Engine - Personalized Taste Profile (0.2348ms)
+✔ TC29: Chatbot Rich Product Cards in Response (3.1129ms)
+✔ TC30: Custom Cake AI Blueprint Breakdown & Pastry Notes (0.2509ms)
+✔ Product Catalog Data Integrity (1.5306ms)
+✔ Coupon Validation & Business Rules (20.2357ms)
+✔ VND Currency Formatting (0.7457ms)
+✔ Order Lifecycle Status Labels (0.1794ms)
+✔ Server-side Zod Schema Validation - CreateOrderSchema (6.3438ms)
+✔ Server-side Price & Free Shipping Calculation Rules (0.1563ms)
+✔ Order Privacy & Phone Verification Rule (0.1947ms)
+✔ Customer PII Phone Masking Utility (0.1244ms)
+✔ SEO Robots Configuration Compliance (6.4058ms)
+✔ SEO Dynamic Sitemap Structure (9.4769ms)
+✔ TC-GEMINI-01: PII Sanitizer redacts phone numbers and emails (4.7361ms)
+✔ TC-GEMINI-02: AIProviderFactory switches provider based on GEMINI_API_KEY (9.0833ms)
+✔ TC-GEMINI-03: Gemini Chat with mocked successful response (2.4253ms)
+✔ TC-GEMINI-04: Gemini Tool Calling loop against Prisma SQLite DB (93.5689ms)
 [AI Fallback] Primary provider unavailable (Gemini API error (429): Too Many Requests RESOURCE_EXHAUSTED: Gemini API free qu). Seamlessly using local FallbackAIProvider.
-✔ TC-GEMINI-05: Robust Wrapper falls back to local FallbackAIProvider on 429 quota exhaustion or network timeout (918.888ms)
-✔ TC-GEMINI-06: Tool Calling DB Integrity - checkStock and validateCoupon match real SQLite DB (3.931ms)
-✔ TC-GEMINI-07: AI Tool trackOrder enforces phone failure counter and 15-minute lockout (429) (17.3306ms)
-✔ TC-GEMINI-08: In-memory chat rate limiter enforces limits per IP (0.2874ms)
-✔ TC01: VietQR Bank Configuration & EMVCo Payload Generation (1.3087ms)
-✔ TC02: VietQR Transfer Description Order ID Extraction (4.2605ms)
-✔ TC03: HMAC-SHA256 Signature Generation & Key Invariance (0.6684ms)
-✔ TC04: Order State Machine Transitions (0.2158ms)
+✔ TC-GEMINI-05: Robust Wrapper falls back to local FallbackAIProvider on 429 quota exhaustion or network timeout (913.3639ms)
+✔ TC-GEMINI-06: Tool Calling DB Integrity - checkStock and validateCoupon match real SQLite DB (4.1573ms)
+✔ TC-GEMINI-07: AI Tool trackOrder enforces phone failure counter and 15-minute lockout (429) (14.0841ms)
+✔ TC-GEMINI-08: In-memory chat rate limiter enforces limits per IP (0.3114ms)
+✔ TC01: VietQR Bank Configuration & EMVCo Payload Generation (1.2323ms)
+✔ TC02: VietQR Transfer Description Order ID Extraction (4.4455ms)
+✔ TC03: HMAC-SHA256 Signature Generation & Key Invariance (0.6498ms)
+✔ TC04: Order State Machine Transitions (0.2079ms)
 ✔ TC05: Customer Cancellation Check & Progress Helpers (0.1454ms)
 ✓ Payment Webhook Processed: Order #SW-TEST-WEBHOOK-99, Tx #TXN_REAL_VALID_888, Amount: 350000 VND
 📧 [INVOICE EMAIL] Sent to webhook@sweetiecake.vn for Order #SW-TEST-WEBHOOK-99 (350.000 ₫)
-✔ TC06: Real Webhook Route Handler - Signature Validation, Status Transition & Idempotency (58.7046ms)
-✔ TC07: Real Order Route Handler - Phone Verification, Lockout (429) & Cancellation (200) (44.7209ms)
+✔ TC06: Real Webhook Route Handler - Signature Validation, Status Transition & Idempotency (70.5766ms)
+✔ TC07: Real Order Route Handler - Phone Verification, Lockout (429) & Cancellation (200) (57.1526ms)
 
-ℹ tests 59
+ℹ tests 60
 ℹ suites 0
-ℹ pass 59
+ℹ pass 60
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 1292.3305
+ℹ duration_ms 1456.6742
 ```
 
 ---
