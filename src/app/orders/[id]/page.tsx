@@ -247,8 +247,9 @@ export default function OrderTrackingPage() {
         } catch {}
       } else {
         toast.error(
-          "Xác thực thất bại",
-          "Số điện thoại không trùng khớp với số điện thoại nhận hàng của đơn này."
+          data.isLocked ? "Tạm khóa bảo mật" : "Xác thực thất bại",
+          data.message ||
+            "Số điện thoại không trùng khớp với số điện thoại nhận hàng của đơn này."
         );
       }
     } catch {
@@ -360,22 +361,19 @@ export default function OrderTrackingPage() {
 
         const resData = await res.json();
         if (!res.ok || !resData.success) {
-          toast.error("Không thể hủy đơn hàng", resData.message || "Vui lòng kiểm tra lại thông tin.");
+          toast.error(
+            resData.isLocked ? "Tạm khóa thao tác" : "Không thể hủy đơn hàng",
+            resData.message || "Vui lòng kiểm tra lại thông tin."
+          );
           return;
         }
-      } catch {}
 
-      const updated = StorageService.updateOrderStatus(
-        order.id,
-        "cancelled",
-        "Khách hàng chủ động hủy đơn."
-      );
-      if (updated) {
-        setOrder({ ...updated });
-      } else {
-        setOrder((prev) => (prev ? { ...prev, status: "cancelled" } : null));
+        toast.info("Đã hủy đơn hàng thành công.");
+        await fetchOrder();
+        return;
+      } catch {
+        toast.error("Lỗi kết nối", "Không thể liên hệ máy chủ để hủy đơn.");
       }
-      toast.info("Đã hủy đơn hàng thành công.");
     }
   };
 

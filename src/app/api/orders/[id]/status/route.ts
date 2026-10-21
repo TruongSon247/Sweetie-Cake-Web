@@ -4,6 +4,13 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { UpdateOrderStatusSchema } from "@/lib/validations/order";
 import { canTransitionOrder, isCancelableByCustomer } from "@/lib/payment/state-machine";
+import {
+  getClientIp,
+  checkIpRateLimit,
+  checkOrderPhoneLockout,
+  recordPhoneVerificationFailure,
+  recordPhoneVerificationSuccess,
+} from "@/lib/rate-limiter";
 import { z } from "zod";
 
 export async function PATCH(
@@ -11,8 +18,27 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const ip = getClientIp(req);
+    const ipLimit = checkIpRateLimit(ip, "order_status", 30, 60 * 1000);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Quá nhiều yêu cầu từ IP của bạn. Vui lòng thử lại sau ${ipLimit.retryAfterSeconds} giây.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+        }
+      );
+    }
 
+    let session: any = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      session = null;
+    }
     const orderId = params.id.trim().toUpperCase();
     const body = await req.json();
     const validated = UpdateOrderStatusSchema.parse(body);
@@ -25,6 +51,22 @@ export async function PATCH(
       return NextResponse.json(
         { success: false, message: "Không tìm thấy đơn hàng." },
         { status: 404 }
+      );
+    }
+
+    // Check if the order is temporarily locked due to brute-force phone guesses
+    const lockout = checkOrderPhoneLockout(orderId);
+    if (lockout.isLocked) {
+      return NextResponse.json(
+        {
+          success: false,
+          isLocked: true,
+          message: `Đơn hàng này đang bị tạm khóa thao tác do nhập sai số điện thoại quá nhiều lần. Vui lòng thử lại sau ${lockout.retryAfterSeconds} giây hoặc gọi hotline 1900 8888.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(lockout.retryAfterSeconds) },
+        }
       );
     }
 
@@ -56,14 +98,32 @@ export async function PATCH(
           (cleanOrderPhone === cleanInputPhone || cleanOrderPhone.endsWith(cleanInputPhone));
 
         if (!isPhoneMatch) {
+          const fail = recordPhoneVerificationFailure(orderId);
+          if (fail.isLocked) {
+            return NextResponse.json(
+              {
+                success: false,
+                isLocked: true,
+                message: `Bạn đã nhập sai số điện thoại quá 5 lần. Đơn hàng #${orderId} bị tạm khóa thao tác trong ${fail.retryAfterSeconds} giây.`,
+              },
+              {
+                status: 429,
+                headers: { "Retry-After": String(fail.retryAfterSeconds) },
+              }
+            );
+          }
+
           return NextResponse.json(
             {
               success: false,
-              message: "Quyền truy cập bị từ chối. Vui lòng đăng nhập tài khoản đặt hàng hoặc cung cấp đúng số điện thoại nhận hàng để hủy đơn.",
+              message: `Quyền truy cập bị từ chối. Vui lòng cung cấp đúng số điện thoại nhận hàng để hủy đơn (còn ${fail.attemptsLeft} lần thử).`,
             },
             { status: 403 }
           );
         }
+
+        // Correct phone supplied
+        recordPhoneVerificationSuccess(orderId);
       }
 
       // Check customer cancellation rule
@@ -76,6 +136,9 @@ export async function PATCH(
           { status: 400 }
         );
       }
+    } else {
+      // Admin action resets any lockout
+      recordPhoneVerificationSuccess(orderId);
     }
 
     // State Machine validation

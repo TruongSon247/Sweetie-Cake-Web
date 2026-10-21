@@ -18,81 +18,11 @@ import {
   ShieldCheck,
   AlertTriangle,
 } from "lucide-react";
-import { StorageService } from "@/lib/storage";
+import { mapDbOrderToClient } from "@/lib/order-mapper";
 import { Order, OrderStatus, PaymentStatus } from "@/lib/types";
 import { formatVND, formatDateTime, getOrderStatusBadge, getOrderStatusLabel, getPaymentStatusLabel } from "@/lib/formatters";
 import { canTransitionOrder } from "@/lib/payment/state-machine";
 import { useToast } from "@/context/ToastContext";
-
-function mapDbOrderToClient(raw: any): Order {
-  let statusHistory = [];
-  try {
-    statusHistory =
-      typeof raw.statusHistory === "string"
-        ? JSON.parse(raw.statusHistory)
-        : raw.statusHistory || [];
-  } catch {}
-
-  const mappedItems = (raw.items || []).map((it: any) => {
-    let cust = {};
-    try {
-      cust =
-        typeof it.customization === "string"
-          ? JSON.parse(it.customization)
-          : it.customization || {};
-    } catch {}
-
-    return {
-      productId: it.productId,
-      productName: it.productName,
-      productImage: it.productImage || "/images/cakes/hero-cake.jpg",
-      variantName: it.variantName,
-      quantity: it.quantity,
-      unitPrice: it.unitPrice,
-      totalPrice: it.totalPrice,
-      customization: cust,
-    };
-  });
-
-  return {
-    id: raw.id,
-    createdAt:
-      typeof raw.createdAt === "string"
-        ? raw.createdAt
-        : new Date(raw.createdAt).toISOString(),
-    customer: {
-      fullName: raw.customerName,
-      phone: raw.customerPhone,
-      email: raw.customerEmail || "",
-    },
-    delivery: {
-      fullName: raw.customerName,
-      phone: raw.customerPhone,
-      email: raw.customerEmail || "",
-      address: raw.address,
-      ward: raw.ward || "",
-      district: raw.district || "",
-      city: raw.city || "",
-      deliveryDate: raw.deliveryDate,
-      deliveryTimeSlot: raw.deliveryTimeSlot,
-      notes: raw.notes || undefined,
-    },
-    items: mappedItems,
-    subtotal: raw.subtotal,
-    discountAmount: raw.discountAmount || 0,
-    couponCode: raw.couponCode || undefined,
-    deliveryFee: raw.deliveryFee || 0,
-    totalAmount: raw.totalAmount,
-    paymentMethod: (raw.paymentMethod?.toLowerCase() || "vietqr") as any,
-    paymentStatus: (raw.paymentStatus?.toLowerCase() || "unpaid") as any,
-    status: (raw.status?.toLowerCase() || "pending") as any,
-    statusHistory: statusHistory.map((h: any) => ({
-      status: (h.status?.toLowerCase() || "pending") as any,
-      timestamp: h.timestamp,
-      note: h.note,
-    })),
-  };
-}
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -101,7 +31,7 @@ export default function AdminOrdersPage() {
   const toast = useToast();
 
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
-  const [simOrderId, setSimOrderId] = useState<string>("");
+  const [simOrderId, setSimOrderId] = useState<string>("" );
   const [simGateway, setSimGateway] = useState<string>("VIETQR");
   const [simScenario, setSimScenario] = useState<string>("SUCCESS");
   const [simResult, setSimResult] = useState<any>(null);
@@ -115,16 +45,16 @@ export default function AdminOrdersPage() {
         const mapped = data.data.map(mapDbOrderToClient);
         setOrders(mapped);
         setSimOrderId((prev) => prev || (mapped[0]?.id ?? ""));
-        return;
       }
-    } catch {}
-    const local = StorageService.getOrders();
-    setOrders(local);
-    setSimOrderId((prev) => prev || (local[0]?.id ?? ""));
+    } catch (err) {
+      console.error("Load orders error:", err);
+    }
   }, []);
 
   useEffect(() => {
     loadOrders();
+    const interval = setInterval(loadOrders, 10000);
+    return () => clearInterval(interval);
   }, [loadOrders]);
 
   const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
@@ -152,21 +82,11 @@ export default function AdminOrdersPage() {
           `Đơn hàng #${orderId} chuyển sang: ${getOrderStatusLabel(newStatus)}`
         );
         loadOrders();
-        StorageService.updateOrderStatus(orderId, newStatus);
-        return;
-      } else if (!res.ok) {
+      } else {
         toast.error("Không thể cập nhật", data.message || "Lỗi nghiệp vụ.");
-        return;
       }
-    } catch {}
-
-    const updated = StorageService.updateOrderStatus(orderId, newStatus);
-    if (updated) {
-      loadOrders();
-      toast.success(
-        "Cập nhật thành công!",
-        `Đơn hàng #${orderId} chuyển sang: ${getOrderStatusLabel(newStatus)}`
-      );
+    } catch {
+      toast.error("Lỗi kết nối", "Không thể cập nhật trạng thái đơn hàng.");
     }
   };
 
@@ -183,47 +103,36 @@ export default function AdminOrdersPage() {
       setIsSimulating(true);
       setSimResult(null);
 
-      let txId = `SIM_${simGateway}_${Date.now()}`;
-      let amount = order.totalAmount;
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-
-      if (simScenario === "DUPLICATE") {
-        txId = `DUP_TXN_${order.id}`;
-      } else if (simScenario === "UNDERPAID") {
-        amount = Math.max(10000, order.totalAmount - 50000);
-      } else if (simScenario === "INVALID_SIG") {
-        headers["x-signature"] = "deadbeef1234567890invalid_signature";
-      } else {
-        headers["x-bypass-signature"] = "true";
-      }
-
-      const payload = {
-        gateway: simGateway,
-        transactionId: txId,
-        orderId: order.id,
-        amount,
-        currency: "VND",
-        status: simScenario === "FAIL_GATEWAY" ? "FAILED" : "SUCCESS",
-      };
-
-      const res = await fetch("/api/webhooks/payment", {
+      // Server-side signing and internal webhook dispatch
+      const res = await fetch("/api/admin/simulate-webhook", {
         method: "POST",
-        headers,
-        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          gateway: simGateway,
+          scenario: simScenario,
+        }),
       });
 
       const data = await res.json();
       setSimResult({
-        statusCode: res.status,
-        payload,
-        response: data,
+        statusCode: data.statusCode || res.status,
+        payload: data.payload,
+        signatureMasked: data.signatureMasked,
+        response: data.response || data,
       });
 
       if (res.ok && data.success) {
-        toast.success("Webhook đã xử lý thành công!", data.message);
+        toast.success(
+          "Webhook đã xử lý thành công!",
+          data.response?.message || "Đã cập nhật thanh toán đơn hàng."
+        );
         loadOrders();
       } else {
-        toast.info("Kết quả phản hồi Webhook", data.message || "Đã nhận kết quả.");
+        toast.info(
+          "Kết quả phản hồi Webhook",
+          data.response?.message || data.message || "Đã nhận kết quả."
+        );
       }
     } catch (err: any) {
       setSimResult({ error: err.message || "Lỗi mạng khi bắn Webhook." });
@@ -254,18 +163,11 @@ export default function AdminOrdersPage() {
           `Đơn hàng #${orderId}: ${getPaymentStatusLabel(newPayment)}`
         );
         loadOrders();
-        StorageService.updatePaymentStatus(orderId, newPayment);
-        return;
+      } else {
+        toast.error("Lỗi cập nhật", data.message || "Không thể đổi trạng thái thanh toán.");
       }
-    } catch {}
-
-    const updated = StorageService.updatePaymentStatus(orderId, newPayment);
-    if (updated) {
-      loadOrders();
-      toast.success(
-        "Đã cập nhật thanh toán!",
-        `Đơn hàng #${orderId}: ${getPaymentStatusLabel(newPayment)}`
-      );
+    } catch {
+      toast.error("Lỗi kết nối", "Không thể gửi yêu cầu cập nhật thanh toán.");
     }
   };
 

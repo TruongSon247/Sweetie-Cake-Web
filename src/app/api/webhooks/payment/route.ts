@@ -27,38 +27,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Signature Verification
+    // 1. Mandatory HMAC-SHA256 Signature Verification
     const signatureHeader =
       req.headers.get("x-signature") ||
       req.headers.get("x-sweetie-signature") ||
       body.signature;
 
-    // Check for developer test bypass only in non-production environments
-    const isTestBypass =
-      process.env.NODE_ENV !== "production" &&
-      req.headers.get("x-bypass-signature") === "true";
+    if (!signatureHeader) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Thiếu chữ ký xác thực Webhook (x-signature header hoặc body signature).",
+        },
+        { status: 401 }
+      );
+    }
 
-    if (!isTestBypass) {
-      if (!signatureHeader) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Thiếu chữ ký xác thực Webhook (x-signature header hoặc body signature).",
-          },
-          { status: 401 }
-        );
-      }
-
-      const isValidSignature = verifyHmacSignature(body, signatureHeader);
-      if (!isValidSignature) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Chữ ký số HMAC-SHA256 không hợp lệ hoặc đã bị can thiệp.",
-          },
-          { status: 401 }
-        );
-      }
+    const isValidSignature = verifyHmacSignature(body, signatureHeader);
+    if (!isValidSignature) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Chữ ký số HMAC-SHA256 không hợp lệ hoặc đã bị can thiệp.",
+        },
+        { status: 401 }
+      );
     }
 
     const {

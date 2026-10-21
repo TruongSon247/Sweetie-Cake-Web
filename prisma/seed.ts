@@ -11,8 +11,24 @@ async function main() {
 
   // 1. Seed Users (Admin & Customer)
   console.log("Seeding users...");
-  const adminPasswordHash = await bcrypt.hash("Admin@123456", 10);
-  const customerPasswordHash = await bcrypt.hash("Khach@123456", 10);
+  const adminSecret =
+    process.env.SEED_ADMIN_PASSWORD ||
+    (process.env.NODE_ENV === "production"
+      ? (() => {
+          throw new Error("Missing SEED_ADMIN_PASSWORD in production environment!");
+        })()
+      : "Admin@Dev2026");
+
+  const customerSecret =
+    process.env.SEED_CUSTOMER_PASSWORD ||
+    (process.env.NODE_ENV === "production"
+      ? (() => {
+          throw new Error("Missing SEED_CUSTOMER_PASSWORD in production environment!");
+        })()
+      : "Khach@Dev2026");
+
+  const adminPasswordHash = await bcrypt.hash(adminSecret, 10);
+  const customerPasswordHash = await bcrypt.hash(customerSecret, 10);
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@sweetiecake.vn" },

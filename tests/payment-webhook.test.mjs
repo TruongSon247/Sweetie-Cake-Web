@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { NextRequest } from "next/server";
 
 // Payment & State Machine modules under test
 import {
@@ -18,6 +19,11 @@ import {
   isCancelableByCustomer,
   getOrderStatusProgress,
 } from "../src/lib/payment/state-machine.ts";
+import { POST as webhookPost } from "../src/app/api/webhooks/payment/route.ts";
+import { PATCH as statusPatch } from "../src/app/api/orders/[id]/status/route.ts";
+import { GET as orderGet } from "../src/app/api/orders/[id]/route.ts";
+import { resetRateLimiterForTesting } from "../src/lib/rate-limiter.ts";
+import { prisma } from "../src/lib/prisma.ts";
 
 test("TC01: VietQR Bank Configuration & EMVCo Payload Generation", () => {
   // 1. Verify MBBank account configuration
@@ -150,119 +156,256 @@ test("TC05: Customer Cancellation Check & Progress Helpers", () => {
   assert.equal(getOrderStatusProgress("delivered"), 100);
 });
 
-test("TC06: Webhook Idempotency & Duplicate Request Protection Contract", () => {
-  // Simulate the idempotency check contract used in /api/webhooks/payment
-  const mockProcessedTransactions = new Set(["TXN_EXISTING_12345"]);
+test("TC06: Real Webhook Route Handler - Signature Validation, Status Transition & Idempotency", async () => {
+  const testOrderId = "SW-TEST-WEBHOOK-99";
+  await prisma.order.upsert({
+    where: { id: testOrderId },
+    update: {
+      status: "PENDING",
+      paymentStatus: "UNPAID",
+      totalAmount: 350000,
+      customerPhone: "0909123456",
+    },
+    create: {
+      id: testOrderId,
+      customerName: "Nguyễn Văn Webhook",
+      customerPhone: "0909123456",
+      customerEmail: "webhook@sweetiecake.vn",
+      address: "123 Pasteur",
+      ward: "Bến Nghé",
+      district: "Quận 1",
+      city: "Hồ Chí Minh",
+      deliveryDate: "2026-10-25",
+      deliveryTimeSlot: "10:00 - 12:00",
+      subtotal: 350000,
+      totalAmount: 350000,
+      paymentMethod: "VIETQR",
+      paymentStatus: "UNPAID",
+      status: "PENDING",
+      statusHistory: "[]",
+    },
+  });
 
-  function simulateWebhookProcessing(txId, orderAmount, paidAmount) {
-    // 1. Idempotency Check
-    if (mockProcessedTransactions.has(txId)) {
-      return {
-        statusCode: 200,
-        success: true,
-        isDuplicate: true,
-        message: "Giao dịch đã được xử lý trước đó (Idempotency).",
-      };
-    }
+  // Clean up any previous test payment transactions
+  await prisma.paymentTransaction.deleteMany({
+    where: { orderId: testOrderId },
+  });
 
-    // 2. Amount verification
-    if (paidAmount < orderAmount) {
-      return {
-        statusCode: 400,
-        success: false,
-        message: `Số tiền thanh toán (${paidAmount}) không đủ giá trị đơn hàng (${orderAmount}).`,
-      };
-    }
+  // 1. Unsigned request -> 401 Unauthorized
+  const unsignedReq = new NextRequest("http://localhost:3000/api/webhooks/payment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      orderId: testOrderId,
+      transactionId: "TXN_REAL_001",
+      amount: 350000,
+      gateway: "VIETQR",
+    }),
+  });
+  const unsignedRes = await webhookPost(unsignedReq);
+  assert.equal(unsignedRes.status, 401);
+  const unsignedData = await unsignedRes.json();
+  assert.ok(unsignedData.message.includes("Thiếu chữ ký xác thực"));
 
-    // 3. Mark processed
-    mockProcessedTransactions.add(txId);
-    return {
-      statusCode: 200,
-      success: true,
-      isDuplicate: false,
-      message: "Thanh toán thành công.",
-    };
-  }
+  // 2. Tampered / invalid signature -> 401 Unauthorized
+  const invalidSigReq = new NextRequest("http://localhost:3000/api/webhooks/payment", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-signature": "deadbeef1234567890invalid_signature_hex",
+    },
+    body: JSON.stringify({
+      orderId: testOrderId,
+      transactionId: "TXN_REAL_001",
+      amount: 350000,
+      gateway: "VIETQR",
+    }),
+  });
+  const invalidSigRes = await webhookPost(invalidSigReq);
+  assert.equal(invalidSigRes.status, 401);
+  const invalidSigData = await invalidSigRes.json();
+  assert.ok(invalidSigData.message.includes("không hợp lệ"));
 
-  // 1st request with TXN_NEW_001 -> Success
-  const firstCall = simulateWebhookProcessing("TXN_NEW_001", 350000, 350000);
-  assert.equal(firstCall.statusCode, 200);
-  assert.equal(firstCall.success, true);
-  assert.equal(firstCall.isDuplicate, false);
+  // 3. Underpaid amount with valid signature -> 400 Bad Request
+  const underpaidPayload = {
+    orderId: testOrderId,
+    transactionId: "TXN_REAL_UNDERPAID",
+    amount: 150000,
+    gateway: "VIETQR",
+    currency: "VND",
+    status: "SUCCESS",
+  };
+  const underpaidSig = createHmacSignature(underpaidPayload);
+  const underpaidReq = new NextRequest("http://localhost:3000/api/webhooks/payment", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-signature": underpaidSig,
+    },
+    body: JSON.stringify(underpaidPayload),
+  });
+  const underpaidRes = await webhookPost(underpaidReq);
+  assert.equal(underpaidRes.status, 400);
 
-  // 2nd request with SAME TXN_NEW_001 -> Recognized as duplicate, 200 OK without double crediting
-  const secondCall = simulateWebhookProcessing("TXN_NEW_001", 350000, 350000);
-  assert.equal(secondCall.statusCode, 200);
-  assert.equal(secondCall.success, true);
-  assert.equal(secondCall.isDuplicate, true);
+  // 4. Valid payment with HMAC signature -> 200 OK & Order updated to CONFIRMED / PAID
+  const validPayload = {
+    orderId: testOrderId,
+    transactionId: "TXN_REAL_VALID_888",
+    amount: 350000,
+    gateway: "VIETQR",
+    currency: "VND",
+    status: "SUCCESS",
+  };
+  const validSig = createHmacSignature(validPayload);
+  const validReq = new NextRequest("http://localhost:3000/api/webhooks/payment", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-signature": validSig,
+    },
+    body: JSON.stringify(validPayload),
+  });
+  const validRes = await webhookPost(validReq);
+  assert.equal(validRes.status, 200);
+  const validData = await validRes.json();
+  assert.equal(validData.success, true);
 
-  // Underpaid request -> 400 Bad Request
-  const underpaidCall = simulateWebhookProcessing("TXN_NEW_002", 350000, 200000);
-  assert.equal(underpaidCall.statusCode, 400);
-  assert.equal(underpaidCall.success, false);
+  const updatedOrder = await prisma.order.findUnique({ where: { id: testOrderId } });
+  assert.equal(updatedOrder.paymentStatus, "PAID");
+  assert.equal(updatedOrder.status, "CONFIRMED");
+
+  // 5. Idempotent replay: send SAME transactionId again -> 200 OK with isDuplicate flag
+  const dupReq = new NextRequest("http://localhost:3000/api/webhooks/payment", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-signature": validSig,
+    },
+    body: JSON.stringify(validPayload),
+  });
+  const dupRes = await webhookPost(dupReq);
+  assert.equal(dupRes.status, 200);
+  const dupData = await dupRes.json();
+  assert.equal(dupData.isDuplicate, true);
 });
 
-test("TC07: Customer Cancellation Verification Contract", () => {
-  function verifyCancellationPermission({ isAdmin, isOwner, orderPhone, inputPhone }) {
-    if (isAdmin || isOwner) {
-      return { allowed: true };
-    }
-    const cleanOrderPhone = (orderPhone || "").replace(/[^0-9]/g, "");
-    const cleanInputPhone = (inputPhone || "").replace(/[^0-9]/g, "");
-    const isPhoneMatch =
-      cleanInputPhone.length >= 4 &&
-      (cleanOrderPhone === cleanInputPhone || cleanOrderPhone.endsWith(cleanInputPhone));
+test("TC07: Real Order Route Handler - Phone Verification, Lockout (429) & Cancellation (200)", async () => {
+  const cancelOrderId = "SW-TEST-CANCEL-77";
+  await prisma.order.upsert({
+    where: { id: cancelOrderId },
+    update: {
+      status: "PENDING",
+      paymentStatus: "UNPAID",
+      customerPhone: "0909555666",
+    },
+    create: {
+      id: cancelOrderId,
+      customerName: "Nguyễn Thị Hủy Đơn",
+      customerPhone: "0909555666",
+      customerEmail: "huydon@sweetiecake.vn",
+      address: "88 Lê Lợi",
+      ward: "Phường 4",
+      district: "Quận 3",
+      city: "Hồ Chí Minh",
+      deliveryDate: "2026-10-26",
+      deliveryTimeSlot: "14:00 - 16:00",
+      subtotal: 450000,
+      totalAmount: 450000,
+      paymentMethod: "COD",
+      paymentStatus: "UNPAID",
+      status: "PENDING",
+      statusHistory: "[]",
+    },
+  });
 
-    if (!isPhoneMatch) {
-      return {
-        allowed: false,
-        statusCode: 403,
-        message: "Quyền truy cập bị từ chối. Vui lòng cung cấp số điện thoại nhận hàng.",
-      };
+  resetRateLimiterForTesting();
+
+  // 1. Wrong phone -> 403 Forbidden with attemptsLeft = 4
+  const wrongPhoneReq = new NextRequest(
+    `http://localhost:3000/api/orders/${cancelOrderId}/status`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-real-ip": "192.168.1.101" },
+      body: JSON.stringify({
+        status: "CANCELLED",
+        phone: "0912000111",
+      }),
     }
-    return { allowed: true };
+  );
+  const wrongRes = await statusPatch(wrongPhoneReq, { params: { id: cancelOrderId } });
+  assert.equal(wrongRes.status, 403);
+  const wrongData = await wrongRes.json();
+  assert.ok(wrongData.message.includes("còn 4 lần thử"));
+
+  // 2. Perform 3 more wrong attempts (failures = 4, attemptsLeft = 1)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const req = new NextRequest(
+      `http://localhost:3000/api/orders/${cancelOrderId}/status`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-real-ip": `192.168.1.${102 + attempt}` },
+        body: JSON.stringify({
+          status: "CANCELLED",
+          phone: `090000000${attempt}`,
+        }),
+      }
+    );
+    const res = await statusPatch(req, { params: { id: cancelOrderId } });
+    assert.equal(res.status, 403);
   }
 
-  const orderPhone = "0909123456";
-
-  // Admin allowed without phone
-  assert.equal(verifyCancellationPermission({ isAdmin: true, orderPhone }).allowed, true);
-
-  // Authenticated Owner allowed without phone
-  assert.equal(verifyCancellationPermission({ isOwner: true, orderPhone }).allowed, true);
-
-  // Guest with exact matching phone allowed
-  assert.equal(
-    verifyCancellationPermission({ isAdmin: false, isOwner: false, orderPhone, inputPhone: "0909123456" })
-      .allowed,
-    true
+  // 3. 5th consecutive failure -> triggers 429 Too Many Requests (Lockout)
+  const fifthReq = new NextRequest(
+    `http://localhost:3000/api/orders/${cancelOrderId}/status`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-real-ip": "192.168.1.109" },
+      body: JSON.stringify({
+        status: "CANCELLED",
+        phone: "0988777666",
+      }),
+    }
   );
+  const fifthRes = await statusPatch(fifthReq, { params: { id: cancelOrderId } });
+  assert.equal(fifthRes.status, 429);
+  const fifthData = await fifthRes.json();
+  assert.equal(fifthData.isLocked, true);
+  assert.ok(fifthData.message.includes("tạm khóa"));
 
-  // Guest with matching last 4 digits allowed
-  assert.equal(
-    verifyCancellationPermission({ isAdmin: false, isOwner: false, orderPhone, inputPhone: "3456" })
-      .allowed,
-    true
+  // 4. 6th attempt while locked (even with correct phone) -> immediately rejected with 429
+  const lockedReq = new NextRequest(
+    `http://localhost:3000/api/orders/${cancelOrderId}/status`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-real-ip": "192.168.1.110" },
+      body: JSON.stringify({
+        status: "CANCELLED",
+        phone: "0909555666",
+      }),
+    }
   );
+  const lockedRes = await statusPatch(lockedReq, { params: { id: cancelOrderId } });
+  assert.equal(lockedRes.status, 429);
 
-  // Guest with wrong phone rejected (403)
-  const wrongPhoneRes = verifyCancellationPermission({
-    isAdmin: false,
-    isOwner: false,
-    orderPhone,
-    inputPhone: "0988888888",
-  });
-  assert.equal(wrongPhoneRes.allowed, false);
-  assert.equal(wrongPhoneRes.statusCode, 403);
+  // 5. Reset lockout and verify correct phone -> 200 OK & Status changed to CANCELLED in DB
+  resetRateLimiterForTesting();
+  const correctReq = new NextRequest(
+    `http://localhost:3000/api/orders/${cancelOrderId}/status`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-real-ip": "192.168.1.120" },
+      body: JSON.stringify({
+        status: "CANCELLED",
+        phone: "5666", // match last 4 digits
+      }),
+    }
+  );
+  const correctRes = await statusPatch(correctReq, { params: { id: cancelOrderId } });
+  assert.equal(correctRes.status, 200);
+  const correctData = await correctRes.json();
+  assert.equal(correctData.success, true);
 
-  // Guest with empty or missing phone rejected (403)
-  const missingPhoneRes = verifyCancellationPermission({
-    isAdmin: false,
-    isOwner: false,
-    orderPhone,
-    inputPhone: "",
-  });
-  assert.equal(missingPhoneRes.allowed, false);
-  assert.equal(missingPhoneRes.statusCode, 403);
+  const finalCancelledOrder = await prisma.order.findUnique({ where: { id: cancelOrderId } });
+  assert.equal(finalCancelledOrder.status, "CANCELLED");
 });
 

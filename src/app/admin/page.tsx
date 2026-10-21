@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   TrendingUp,
@@ -17,9 +17,9 @@ import {
   ChefHat,
   RefreshCw,
 } from "lucide-react";
-import { StorageService } from "@/lib/storage";
 import { Order, CustomCakeRequest, Product } from "@/lib/types";
 import { formatVND, formatDate, getOrderStatusBadge, getOrderStatusLabel } from "@/lib/formatters";
+import { mapDbOrderToClient } from "@/lib/order-mapper";
 
 export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -53,11 +53,44 @@ export default function AdminDashboardPage() {
     }
   };
 
-  useEffect(() => {
-    setOrders(StorageService.getOrders());
-    setCustomRequests(StorageService.getCustomRequests());
-    setProducts(StorageService.getProducts());
+  const loadDashboardData = useCallback(async () => {
+    try {
+      const [ordersRes, customRes, productsRes] = await Promise.all([
+        fetch("/api/orders"),
+        fetch("/api/custom-cakes"),
+        fetch("/api/products"),
+      ]);
+
+      if (ordersRes.ok) {
+        const ordersJson = await ordersRes.json();
+        if (ordersJson.success && Array.isArray(ordersJson.data)) {
+          setOrders(ordersJson.data.map(mapDbOrderToClient));
+        }
+      }
+
+      if (customRes.ok) {
+        const customJson = await customRes.json();
+        if (customJson.success && Array.isArray(customJson.data)) {
+          setCustomRequests(customJson.data);
+        }
+      }
+
+      if (productsRes.ok) {
+        const prodJson = await productsRes.json();
+        if (prodJson.success && Array.isArray(prodJson.data)) {
+          setProducts(prodJson.data);
+        }
+      }
+    } catch (err) {
+      console.error("Dashboard data load error:", err);
+    }
   }, []);
+
+  useEffect(() => {
+    loadDashboardData();
+    const interval = setInterval(loadDashboardData, 15000);
+    return () => clearInterval(interval);
+  }, [loadDashboardData]);
 
   // Compute KPIs
   const totalRevenue = orders

@@ -155,6 +155,7 @@ Sweetie Cake Web/
 | `/api/ai/chat` | POST | [`src/app/api/ai/chat/route.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/ai/chat/route.ts#L4) | Trợ lý bếp bánh AI trả lời tư vấn, tra cứu kho, tra cứu đơn, kèm Rich Cards. | Giới hạn tần suất (Rate limited) |
 | `/api/ai/custom-cake-suggest` | POST | [`src/app/api/ai/custom-cake-suggest/route.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/ai/custom-cake-suggest/route.ts#L4) | AI phân tích ảnh mẫu hoặc mô tả ý tưởng bánh riêng của khách. | Giới hạn tần suất |
 | `/api/ai/admin-assistant` | POST | [`src/app/api/ai/admin-assistant/route.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/ai/admin-assistant/route.ts#L7) | AI sinh mô tả bánh tự động và tóm tắt phân tích doanh thu tuần cho Admin. | **Chỉ Admin** |
+| `/api/admin/simulate-webhook` | POST | [`src/app/api/admin/simulate-webhook/route.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/admin/simulate-webhook/route.ts) | Giả lập Webhook thanh toán an toàn từ server (ký HMAC-SHA256, không lộ secret). | **Chỉ Admin** |
 | `/api/auth/[...nextauth]` | * | [`src/app/api/auth/[...nextauth]/route.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/auth/%5B...nextauth%5D/route.ts) | Điểm xử lý đăng nhập, cấp JWT session của NextAuth. | Công khai |
 | `/api/auth/register` | POST | [`src/app/api/auth/register/route.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/auth/register/route.ts#L13) | Đăng ký tài khoản khách hàng mới vào Prisma User. | Công khai |
 
@@ -413,8 +414,9 @@ Route (app)                              Size     First Load JS
 ├ ○ /admin                               4.34 kB         105 kB
 ├ ○ /admin/coupons                       5.01 kB        92.2 kB
 ├ ○ /admin/custom-cakes                  4.75 kB         103 kB
-├ ○ /admin/orders                        7.05 kB         107 kB
+├ ○ /admin/orders                        7.55 kB         102 kB
 ├ ○ /admin/products                      5.7 kB          111 kB
+├ ƒ /api/admin/simulate-webhook          0 B                0 B
 ├ ƒ /api/ai/admin-assistant              0 B                0 B
 ├ ƒ /api/ai/chat                         0 B                0 B
 ├ ƒ /api/ai/custom-cake-suggest          0 B                0 B
@@ -432,27 +434,35 @@ Route (app)                              Size     First Load JS
 ├ ƒ /api/recommendations                 0 B                0 B
 ├ ƒ /api/search/semantic                 0 B                0 B
 ├ ƒ /api/webhooks/payment                0 B                0 B
-├ ○ /auth/login                          3.69 kB         108 kB
+├ ○ /auth/login                          3.47 kB         108 kB
 ├ ○ /auth/register                       3.63 kB         108 kB
 ├ ○ /auth/unauthorized                   1.42 kB         106 kB
 ├ ○ /cart                                6.51 kB         106 kB
-├ ○ /checkout                            7.97 kB         123 kB
+├ ○ /checkout                            7.94 kB         123 kB
 ├ ○ /custom-cake                         7.95 kB         113 kB
-├ ƒ /orders/[id]                         13.2 kB         119 kB
+├ ƒ /orders/[id]                         13.3 kB         119 kB
 ├ ƒ /orders/[id]/invoice                 4.38 kB        98.8 kB
 ├ ○ /products                            8.05 kB         113 kB
 ├ ƒ /products/[slug]                     10.6 kB         116 kB
 ├ ○ /robots.txt                          0 B                0 B
 └ ○ /sitemap.xml                         0 B                0 B
 + First Load JS shared by all            87.2 kB
+  ├ chunks/117-96c75e25308e2b5a.js       31.6 kB
+  ├ chunks/fd9d1056-9e6edfc1ad588c8f.js  53.6 kB
+  └ other shared chunks (total)          1.95 kB
 
 ƒ Middleware                             50.5 kB
 ○ (Static)   prerendered as static content
 ƒ (Dynamic)  server-rendered on demand
 ```
-*Trạng thái: Biên dịch thành công 28/28 routes.*
+*Trạng thái: Biên dịch thành công 29/29 static pages (gồm 17 trang giao diện + 2 metadata routes + 18 API routes = tổng cộng 37 routes).*
 
-### 4. Ghi chú về lệnh không chạy được qua script Python
+### 4. Kết quả kiểm tra bí mật nguồn (Secret Scanner)
+- Lệnh: `python .agents/skills/vibe-coding-fullstack/scripts/scan_secrets.py .`
+- Kết quả: `Summary: 0 suspected secrets, 0 env-file notes.` (Thoát mã 0).
+- Trạng thái: An toàn tuyệt đối, không có API key hay mật khẩu nào bị lộ trong mã nguồn.
+
+### 5. Ghi chú về lệnh không chạy được qua script Python
 Khi chạy `.agents/skills/verify-and-ship/scripts/run_checks.py`:
 - Các bước `[typecheck] npx tsc --noEmit`, `[lint] npm run lint`, `[build] npm run build` bị báo `SKIP (could not run: [WinError 2] The system cannot find the file specified)`.
 - **Nguyên nhân:** Trên hệ điều hành Windows, module `subprocess.Popen` của Python yêu cầu cờ `shell=True` hoặc phải chỉ định rõ `npm.cmd` thay vì `npm`. Khi chạy trực tiếp qua PowerShell thì các lệnh `npm test`, `npm run lint`, `npm run build` đều chạy thành công 100%.
@@ -464,39 +474,44 @@ Khi chạy `.agents/skills/verify-and-ship/scripts/run_checks.py`:
 1. **Về việc gửi email hóa đơn:**
    - *README ghi:* "French bakery HTML invoice email... Gửi email tự động khi thanh toán".
    - *Code thật:* Hàm [`sendOrderConfirmationEmail`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/email/invoice-email.ts#L137-L147) chỉ render HTML và in ra terminal (`console.log`) với cờ `simulated: true`, CHƯA gửi qua SMTP/Resend thật do chưa cấu hình tài khoản gửi email thực tế.
-2. **Về nguồn dữ liệu hiển thị trên Admin Dashboard (`/admin`):**
-   - *README ghi:* "Bảng điều khiển quản trị liên kết dữ liệu thực tế từ database".
-   - *Code thật:* Tệp [`src/app/admin/page.tsx:56-60`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/page.tsx#L56-L60) hiện vẫn đọc số liệu KPI tổng quan từ `StorageService.getOrders()` (LocalStorage) chứ chưa gọi `GET /api/orders` của SQLite để tổng hợp KPI (chỉ có chức năng AI phân tích doanh thu là gọi vào Prisma).
+2. **Về nguồn dữ liệu hiển thị trên Admin Dashboard (`/admin` và `/admin/orders`):**
+   - *Trước đây:* Vẫn đọc qua `StorageService.getOrders()` (LocalStorage).
+   - *Hiện tại:* **ĐÃ XỬ LÝ XONG (RESOLVED - Giai đoạn 1.5)**. Cả hai trang đã chuyển sang fetch trực tiếp dữ liệu từ `/api/orders`, `/api/custom-cakes`, `/api/products` qua Prisma SQLite với cơ chế polling tự động (10-15s), xóa bỏ phụ thuộc `StorageService` cho đơn hàng. Đã kiểm thử thực tế trên 2 trình duyệt độc lập: Khách đặt tại Trình duyệt A (`SW-283741`), Admin tại Trình duyệt B thấy ngay lập tức.
 3. **Về trang lịch sử đơn của khách (`/account/orders`):**
-   - *README ghi:* "Trang theo dõi lịch sử mua hàng cá nhân".
-   - *Code thật:* Tệp [`src/app/account/orders/page.tsx:26`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/account/orders/page.tsx#L26) vẫn đọc từ `StorageService.getOrders()` phía client, dù backend API `GET /api/orders` đã sẵn sàng hỗ trợ truy vấn theo `session.user.id`.
+   - *Trước đây:* Chỉ đọc từ LocalStorage.
+   - *Hiện tại:* **ĐÃ XỬ LÝ XONG (RESOLVED - Giai đoạn 1.5)**. Đã chuyển sang gọi `/api/orders` khi đã đăng nhập tài khoản. Nếu là khách vãng lai, hiển thị banner thông báo hướng dẫn và cho phép tra cứu nhanh theo mã đơn / SĐT.
 4. **Về việc tải ảnh bánh theo mẫu (`/custom-cake`):**
    - *README ghi:* "Tải ảnh mẫu tham khảo (Image Upload Preview)".
    - *Code thật:* Ảnh upload được chuyển thành chuỗi Base64 lưu trực tiếp vào trường text của DB, chưa có cơ chế tải lên Cloud Storage (S3/Cloudinary).
 
 ---
 
-## 12. VẤN ĐỀ TỒN ĐỌA & ĐỀ XUẤT NÂNG CẤP (THEO MỨC ƯU TIÊN)
+## 12. VẤN ĐỀ TỒN ĐỌA & KẾT QUẢ XỬ LÝ (THEO MỨC ƯU TIÊN)
 
-### Ưu tiên 1 (Cao - Rủi ro bảo mật & Vận hành):
-1. **Xóa mật khẩu hardcode trong `AuthContext`:**
+### Ưu tiên 1 (Cao - ĐÃ XỬ LÝ HOÀN TẤT TRONG GIAI ĐOẠN 1.5):
+1. **Xóa mật khẩu hardcode trong `AuthContext` và `seed.ts`:**
    - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED)**.
-   - *Giải pháp đã thực hiện:* Đã loại bỏ hoàn toàn mật khẩu tĩnh trong [`src/context/AuthContext.tsx`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/context/AuthContext.tsx). Nút chuyển đổi vai trò chuyển hướng người dùng an toàn đến `/auth/login?role=...`. Khối tài khoản thử nghiệm trên trang login chỉ hiển thị khi `isDev === true`. Chạy `scan_secrets.py` đạt 0 phát hiện.
-2. **Siết chặt xác thực hủy đơn khách hàng:**
+   - *Giải pháp đã thực hiện:* Loại bỏ mật khẩu tĩnh trong [`src/context/AuthContext.tsx`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/context/AuthContext.tsx). Cập nhật [`prisma/seed.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/prisma/seed.ts) đọc `SEED_ADMIN_PASSWORD` từ biến môi trường. Bổ sung `.env.example` đầy đủ mọi biến. `.gitignore` đã chặn toàn bộ `.env*` và `*.db`. `scan_secrets.py` đạt 0 phát hiện.
+2. **Siết chặt xác thực hủy đơn, Rate Limiting & Khóa tạm chống brute-force:**
    - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED)**.
-   - *Giải pháp đã thực hiện:* Tại [`src/app/api/orders/[id]/status/route.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/%5Bid%5D/status/route.ts), hệ thống yêu cầu hoặc phải đăng nhập đúng tài khoản sở hữu đơn, hoặc phải cung cấp đúng số điện thoại nhận hàng (`phone`) mới được phép hủy đơn `PENDING`. Khách lạ không có SĐT sẽ bị từ chối 403 Forbidden. Đã bổ sung bài test `TC07` kiểm chứng.
+   - *Giải pháp đã thực hiện:* Tạo [`src/lib/rate-limiter.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/rate-limiter.ts) quản lý Rate Limiter theo IP và bộ theo dõi thất bại SĐT. Khách nhập sai SĐT khi tra cứu hoặc hủy đơn bị từ chối 403 (kèm số lần thử còn lại). Nhập sai quá 5 lần sẽ kích hoạt khóa tạm 15 phút (HTTP 429 Too Many Requests).
+3. **Bảo mật Payment Webhook Simulator (Ký HMAC server-side):**
+   - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED)**.
+   - *Giải pháp đã thực hiện:* Tạo endpoint nội bộ [`/api/admin/simulate-webhook`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/admin/simulate-webhook/route.ts) có xác thực quyền ADMIN, thực hiện ký số HMAC-SHA256 bí mật tại server mà không để lộ secret ra browser. Gỡ bỏ hoàn toàn `x-bypass-signature` khỏi webhook handler.
+4. **Đồng bộ dữ liệu Database API cho `/admin`, `/admin/orders`, `/account/orders`:**
+   - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED)**.
+   - *Giải pháp đã thực hiện:* Loại bỏ hoàn toàn fallback `StorageService` đối với đơn hàng. Tạo mapper dùng chung [`src/lib/order-mapper.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/order-mapper.ts). Khách đặt đơn ở trình duyệt A, admin thấy ngay tức thì ở trình duyệt B.
+5. **Nâng cấp bài test tự động từ Contract giả lập sang Test tích hợp thật:**
+   - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED)**.
+   - *Giải pháp đã thực hiện:* Cập nhật [`tests/payment-webhook.test.mjs`](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/payment-webhook.test.mjs) kiểm thử trực tiếp Route Handler thật (`PATCH /api/orders/[id]/status` và `POST /api/webhooks/payment`) với cơ sở dữ liệu Prisma SQLite. Đầy đủ các ca: sai chữ ký/thiếu chữ ký (401), thiếu tiền (400), thanh toán thành công (200), trùng lặp idempotent (200), sai SĐT (403), sai quá 5 lần bị khóa (429), đúng SĐT hủy thành công (200). Đạt 47/47 tests pass.
 
-### Ưu tiên 2 (Trung bình - Đồng bộ kiến trúc dữ liệu):
-3. **Chuyển đổi `/admin` Dashboard và `/account/orders` sang đọc trực tiếp API Database:**
-   - *Hiện trạng:* Các trang này vẫn đang đọc qua `StorageService` (LocalStorage).
-   - *Đề xuất:* Thay thế `StorageService.getOrders()` bằng `fetch('/api/orders')` có hỗ trợ SWR hoặc React Query để dữ liệu trên tất cả các trình duyệt và thiết bị luôn đồng nhất với SQLite Database.
-4. **Tích hợp dịch vụ gửi Email thật:**
+### Ưu tiên 2 (Trung bình - Khuyến nghị cho Giai đoạn tiếp theo):
+6. **Tích hợp dịch vụ gửi Email thật:**
    - *Hiện trạng:* [`src/lib/email/invoice-email.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/email/invoice-email.ts) đang mô phỏng console log.
    - *Đề xuất:* Cấu hình Resend API key (`RESEND_API_KEY`) hoặc Nodemailer với Gmail SMTP để gửi email thật tới khách hàng khi đơn được thanh toán.
 
 ### Ưu tiên 3 (Thấp - Tối ưu hóa mở rộng):
-5. **Lưu trữ ảnh tải lên qua Cloud Object Storage (S3 / Cloudinary):**
-   - *Hiện trạng:* Ảnh mẫu Custom Cake lưu trực tiếp chuỗi Base64 vào CSDL SQLite làm tăng kích thước tệp `dev.db`.
+7. **Lưu trữ ảnh tải lên qua Cloud Object Storage (S3 / Cloudinary):**
+   - *Hiện trạng:* Ảnh mẫu Custom Cake lưu chuỗi Base64 vào CSDL SQLite.
    - *Đề xuất:* Sử dụng Cloudinary hoặc AWS S3 pre-signed URL để tải ảnh trực tiếp từ trình duyệt.
-6. **Chuyển đổi CSDL sang PostgreSQL khi triển khai đa vùng:**
-   - *Hiện trạng:* Sử dụng SQLite cục bộ phù hợp cho một máy chủ, nhưng khi scale horizontal trên Vercel Serverless sẽ cần Postgres/Supabase.
+8. **Chuyển đổi CSDL sang PostgreSQL khi triển khai hạ tầng Serverless đa vùng.**

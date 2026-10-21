@@ -15,15 +15,40 @@ import {
 import { StorageService } from "@/lib/storage";
 import { Order, OrderStatus } from "@/lib/types";
 import { formatVND, formatDate, getOrderStatusBadge, getOrderStatusLabel } from "@/lib/formatters";
+import { mapDbOrderToClient } from "@/lib/order-mapper";
 
 export default function AccountOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [lookupId, setLookupId] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isGuest, setIsGuest] = useState(false);
 
   useEffect(() => {
-    setOrders(StorageService.getOrders());
+    async function fetchOrders() {
+      try {
+        setIsLoading(true);
+        const res = await fetch("/api/orders");
+        const data = await res.json();
+        if (res.ok && data.success && Array.isArray(data.data)) {
+          setOrders(data.data.map(mapDbOrderToClient));
+          setIsGuest(false);
+          return;
+        }
+      } catch (err) {
+        console.error("Account orders fetch error:", err);
+      } finally {
+        setIsLoading(false);
+      }
+
+      // Guest mode fallback: show orders placed from current browser session
+      setIsGuest(true);
+      const local = StorageService.getOrders();
+      setOrders(local);
+    }
+
+    fetchOrders();
   }, []);
 
   const filteredOrders = orders.filter((order) => {
@@ -92,6 +117,24 @@ export default function AccountOrdersPage() {
             </button>
           </form>
         </div>
+
+        {/* Guest mode notification */}
+        {isGuest && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+            <div className="flex items-center gap-2">
+              <span className="text-base">💡</span>
+              <span>
+                <strong>Chế độ Khách vãng lai:</strong> Danh sách hiển thị các đơn bạn đã đặt trên thiết bị này. Đăng nhập để đồng bộ và quản lý đơn hàng vĩnh viễn.
+              </span>
+            </div>
+            <Link
+              href="/auth/login"
+              className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition shadow-xs shrink-0"
+            >
+              Đăng nhập ngay
+            </Link>
+          </div>
+        )}
 
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4">
