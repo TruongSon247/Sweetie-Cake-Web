@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   MessageSquare,
   X,
@@ -44,6 +45,9 @@ interface ChatMessageDisplay {
 }
 
 export default function ChatbotWidget() {
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith("/admin");
+
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessageDisplay[]>([]);
@@ -52,8 +56,25 @@ export default function ChatbotWidget() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRequestingStaff, setIsRequestingStaff] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
   const toast = useToast();
+
+  const handleMessagesScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  };
+
+  const scrollToBottom = (smooth = true) => {
+    const el = messagesContainerRef.current;
+    if (el) {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: smooth ? "smooth" : "auto",
+      });
+    }
+  };
 
   // Load or initialize chat session
   const initSession = async () => {
@@ -98,12 +119,14 @@ export default function ChatbotWidget() {
   };
 
   useEffect(() => {
-    initSession();
-  }, []);
+    if (!isAdminRoute) {
+      initSession();
+    }
+  }, [isAdminRoute]);
 
   // Poll for messages when waiting for staff or staff is active
   useEffect(() => {
-    if (!sessionId || !isOpen) return;
+    if (!sessionId || !isOpen || isAdminRoute) return;
 
     const interval = setInterval(async () => {
       try {
@@ -113,29 +136,37 @@ export default function ChatbotWidget() {
           const s = data.data.session;
           setSessionStatus(s.status);
           if (Array.isArray(data.data.messages)) {
-            setMessages(
-              data.data.messages.map((m: any) => ({
-                id: m.id,
-                sender: m.sender,
-                senderName: m.senderName,
-                role: m.sender === "USER" ? "user" : "assistant",
-                content: m.content,
-                products: m.products,
-                createdAt: m.createdAt,
-              }))
-            );
+            const incoming: ChatMessageDisplay[] = data.data.messages.map((m: any) => ({
+              id: m.id,
+              sender: m.sender,
+              senderName: m.senderName,
+              role: m.sender === "USER" ? "user" : "assistant",
+              content: m.content,
+              products: m.products,
+              createdAt: m.createdAt,
+            }));
+
+            setMessages((prev) => {
+              if (
+                prev.length === incoming.length &&
+                prev[prev.length - 1]?.id === incoming[incoming.length - 1]?.id
+              ) {
+                return prev;
+              }
+              return incoming;
+            });
           }
         }
       } catch {}
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [sessionId, isOpen, sessionStatus]);
+  }, [sessionId, isOpen, sessionStatus, isAdminRoute]);
 
-  // Scroll to bottom on new message
+  // Scroll to bottom only within container and only if user is already at bottom
   useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (isOpen && isNearBottomRef.current) {
+      scrollToBottom();
     }
   }, [messages, isOpen]);
 
@@ -285,6 +316,8 @@ export default function ChatbotWidget() {
     } catch {}
   };
 
+  if (isAdminRoute) return null;
+
   return (
     <div className="fixed bottom-6 right-6 z-50 print:hidden font-sans">
       {/* Floating Trigger Button */}
@@ -400,7 +433,11 @@ export default function ChatbotWidget() {
           </div>
 
           {/* Message List */}
-          <div className="flex-1 p-3.5 overflow-y-auto space-y-3 bg-[#FAF8F5]/50 text-xs">
+          <div
+            ref={messagesContainerRef}
+            onScroll={handleMessagesScroll}
+            className="flex-1 p-3.5 overflow-y-auto space-y-3 bg-[#FAF8F5]/50 text-xs"
+          >
             {messages.map((m, idx) => {
               const isUser = m.role === "user" || m.sender === "USER";
               const isStaff = m.sender === "ADMIN";
@@ -503,7 +540,6 @@ export default function ChatbotWidget() {
                 </div>
               </div>
             )}
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Input Box */}

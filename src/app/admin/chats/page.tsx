@@ -55,9 +55,28 @@ export default function AdminLiveChatPage() {
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
   const [soundEnabled, setSoundEnabled] = useState(true);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const shouldAutoScrollRef = useRef(true);
   const toast = useToast();
   const prevWaitingCountRef = useRef(0);
+
+  const handleMessagesScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    // If within 80px from bottom, allow auto-scroll. Otherwise user is reading history!
+    const isAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    shouldAutoScrollRef.current = isAtBottom;
+  };
+
+  const scrollToBottom = (smooth = true) => {
+    const el = messagesContainerRef.current;
+    if (el) {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: smooth ? "smooth" : "auto",
+      });
+    }
+  };
 
   // Play gentle bakery bell chime using Web Audio API
   const playChimeSound = () => {
@@ -124,7 +143,16 @@ export default function AdminLiveChatPage() {
       const data = await res.json();
       if (res.ok && data.success && data.data) {
         setCurrentSession(data.data.session);
-        setMessages(data.data.messages || []);
+        const incomingMessages: MessageItem[] = data.data.messages || [];
+        setMessages((prev) => {
+          if (
+            prev.length === incomingMessages.length &&
+            prev[prev.length - 1]?.id === incomingMessages[incomingMessages.length - 1]?.id
+          ) {
+            return prev;
+          }
+          return incomingMessages;
+        });
       }
     } catch {
       if (!isSilent) toast.error("Không thể tải tin nhắn phiên chat.");
@@ -142,6 +170,7 @@ export default function AdminLiveChatPage() {
   // When selected session changes
   useEffect(() => {
     if (selectedSessionId) {
+      shouldAutoScrollRef.current = true;
       loadMessages(selectedSessionId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,9 +188,11 @@ export default function AdminLiveChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSessionId]);
 
-  // Scroll to bottom when messages update
+  // Scroll to bottom when messages update (only inside container and only if user is at bottom)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (shouldAutoScrollRef.current) {
+      scrollToBottom();
+    }
   }, [messages]);
 
   // Admin sends reply
@@ -181,6 +212,7 @@ export default function AdminLiveChatPage() {
       const data = await res.json();
       if (res.ok && data.success && data.data?.message) {
         setReplyText("");
+        shouldAutoScrollRef.current = true;
         setMessages((prev) => [...prev, data.data.message]);
         if (data.data.session) {
           setCurrentSession(data.data.session);
@@ -454,7 +486,11 @@ export default function AdminLiveChatPage() {
               </div>
 
               {/* Messages Body */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FAF8F5]/30">
+              <div
+                ref={messagesContainerRef}
+                onScroll={handleMessagesScroll}
+                className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FAF8F5]/30"
+              >
                 {isLoadingMessages && messages.length === 0 ? (
                   <div className="text-center text-xs text-stone-400 py-12">Đang tải cuộc trò chuyện...</div>
                 ) : messages.length === 0 ? (
@@ -546,7 +582,6 @@ export default function AdminLiveChatPage() {
                     );
                   })
                 )}
-                <div ref={messagesEndRef} />
               </div>
 
               {/* Quick Reply Templates & Reply Box */}
