@@ -3,10 +3,14 @@ import { AIProviderFactory, checkRateLimit } from "@/lib/ai/provider";
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "local_user";
-    if (!checkRateLimit(ip, 15, 60000)) {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+    const rateCheck = checkRateLimit(ip, 10, 60000);
+    if (!rateCheck.allowed) {
       return NextResponse.json(
-        { success: false, message: "Thao tác quá nhanh, vui lòng đợi 1 phút." },
+        {
+          success: false,
+          message: `Thao tác quá nhanh. Vui lòng đợi ${rateCheck.retryAfterSeconds} giây rồi thử lại.`,
+        },
         { status: 429 }
       );
     }

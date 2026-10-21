@@ -1,6 +1,11 @@
 import { prisma } from "../prisma";
 import { AIToolDefinition } from "./types";
 import { formatVND, getOrderStatusLabel, getPaymentStatusLabel } from "../formatters";
+import {
+  checkOrderPhoneLockout,
+  recordPhoneVerificationFailure,
+  recordPhoneVerificationSuccess,
+} from "../rate-limiter";
 
 export const AI_TOOL_DEFINITIONS: AIToolDefinition[] = [
   {
@@ -245,15 +250,34 @@ export async function executeTool(name: string, args: Record<string, any>): Prom
 
     case "trackOrder": {
       const { orderId, phone } = args;
-      if (!orderId || !phone) {
+      if (!orderId) {
         return {
           success: false,
           requiresPhone: true,
-          message: "Để bảo mật thông tin đơn hàng, vui lòng cung cấp đầy đủ cả Mã Đơn Hàng (SW-XXXXXX) và Số Điện Thoại nhận hàng.",
+          message: "Dạ vui lòng cung cấp Mã Đơn Hàng (dạng SW-XXXXXX) để em hỗ trợ tra cứu ạ! 🎂",
         };
       }
 
       const cleanOrderId = orderId.trim().toUpperCase();
+
+      // Check lockout first
+      const lockout = checkOrderPhoneLockout(cleanOrderId);
+      if (lockout.isLocked) {
+        return {
+          success: false,
+          isLocked: true,
+          message: `Đơn hàng #${cleanOrderId} đang bị tạm khóa tra cứu bảo mật do nhập sai số điện thoại quá nhiều lần. Vui lòng thử lại sau ${lockout.retryAfterSeconds} giây hoặc gọi hotline 1900 8888.`,
+        };
+      }
+
+      if (!phone) {
+        return {
+          success: false,
+          requiresPhone: true,
+          message: `Dạ để bảo mật thông tin đơn hàng #${cleanOrderId}, anh/chị vui lòng cung cấp thêm Số điện thoại đặt hàng để em tra cứu lộ trình bánh cho mình nhé ạ! 🔒`,
+        };
+      }
+
       const order = await prisma.order.findUnique({
         where: { id: cleanOrderId },
         include: { items: true },
@@ -275,11 +299,22 @@ export async function executeTool(name: string, args: Record<string, any>): Prom
         (cleanOrderPhone === cleanInputPhone || cleanOrderPhone.endsWith(cleanInputPhone));
 
       if (!isMatch) {
+        const fail = recordPhoneVerificationFailure(cleanOrderId);
+        if (fail.isLocked) {
+          return {
+            success: false,
+            isLocked: true,
+            message: `Bạn đã nhập sai số điện thoại quá 5 lần. Đơn hàng #${cleanOrderId} bị tạm khóa bảo mật trong ${fail.retryAfterSeconds} giây.`,
+          };
+        }
         return {
           success: false,
-          message: "Số điện thoại không trùng khớp với số điện thoại nhận hàng của đơn này. Vui lòng kiểm tra lại để bảo mật thông tin.",
+          message: `Số điện thoại không trùng khớp với số điện thoại nhận hàng của đơn #${cleanOrderId} (còn ${fail.attemptsLeft} lần thử trước khi đơn bị tạm khóa).`,
         };
       }
+
+      // Success: reset failure counter
+      recordPhoneVerificationSuccess(cleanOrderId);
 
       return {
         success: true,
@@ -298,4 +333,19 @@ export async function executeTool(name: string, args: Record<string, any>): Prom
     default:
       return { error: `Tool ${name} không tồn tại.` };
   }
+}
+
+/**
+ * Format tools for Google Gemini REST API Function Calling declaration
+ */
+export function toGeminiToolDeclarations() {
+  return AI_TOOL_DEFINITIONS.map((tool) => ({
+    name: tool.function.name,
+    description: tool.function.description,
+    parameters: {
+      type: "OBJECT",
+      properties: tool.function.parameters.properties,
+      required: tool.function.parameters.required || [],
+    },
+  }));
 }

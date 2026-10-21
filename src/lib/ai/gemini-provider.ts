@@ -4,61 +4,156 @@ import {
   AIChatResponse,
   AIVisionOptions,
   CustomCakeSuggestion,
+  AIMessageProduct,
 } from "./types";
-import { executeTool } from "./tools";
+import { executeTool, toGeminiToolDeclarations } from "./tools";
 import { SYSTEM_PROMPT } from "./rag";
+import { sanitizeMessages } from "./sanitizer";
+import { toAIMessageProducts } from "./fallback-provider";
+import { prisma } from "../prisma";
 
 export class GeminiAIProvider implements AIProvider {
   name = "Google Gemini Provider";
   private apiKey: string;
   private model: string;
 
-  constructor(apiKey: string, model: string = "gemini-1.5-flash") {
-    this.apiKey = apiKey;
-    this.model = model;
+  constructor(apiKey: string, model?: string) {
+    this.apiKey = apiKey.trim();
+    this.model = model || process.env.GEMINI_MODEL || "gemini-1.5-flash";
   }
 
   async chat(options: AIChatOptions): Promise<AIChatResponse> {
-    const contents = options.messages.map((m) => ({
+    // 1. Sanitize user input to scrub phone numbers & emails before sending to external API
+    const sanitized = sanitizeMessages(options.messages);
+
+    // 2. Limit history to last 6 messages (3 turns) to stay within free tier token limits
+    const recent = sanitized.slice(-6);
+
+    const contents: any[] = recent.map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.content }],
     }));
 
-    // Prepend system instruction
-    const systemInstruction = {
-      role: "user",
-      parts: [{ text: SYSTEM_PROMPT }],
+    const tools = toGeminiToolDeclarations();
+    const payload: any = {
+      systemInstruction: {
+        parts: [{ text: SYSTEM_PROMPT }],
+      },
+      contents,
+      tools: [{ functionDeclarations: tools }],
+      generationConfig: {
+        temperature: options.temperature ?? 0.7,
+        maxOutputTokens: options.maxTokens ?? 1000,
+      },
     };
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const timeoutId = setTimeout(() => controller.abort(), 12000); // 12s timeout
 
     try {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [systemInstruction, ...contents],
-          generationConfig: {
-            temperature: options.temperature ?? 0.7,
-            maxOutputTokens: options.maxTokens ?? 1000,
-          },
-        }),
+        body: JSON.stringify(payload),
         signal: controller.signal,
       });
 
       clearTimeout(timeoutId);
 
       if (!res.ok) {
-        throw new Error(`Gemini API error: ${res.status} ${res.statusText}`);
+        const errText = await res.text().catch(() => "");
+        throw new Error(`Gemini API error (${res.status}): ${res.statusText} ${errText.slice(0, 100)}`);
       }
 
       const data = await res.json();
+      const candidate = data.candidates?.[0];
+      const parts = candidate?.content?.parts || [];
+      const functionCallPart = parts.find((p: any) => p.functionCall);
+
+      // 3. Handle Tool Calling (Function Calling)
+      if (functionCallPart) {
+        const { name, args } = functionCallPart.functionCall;
+        const toolResult = await executeTool(name, args || {});
+
+        // Build product rich cards for client UI
+        let matchedProducts: AIMessageProduct[] = [];
+        if (name === "searchProducts" && Array.isArray(toolResult)) {
+          matchedProducts = toAIMessageProducts(toolResult, 2);
+        } else if (name === "checkStock" && toolResult?.found && toolResult.id) {
+          const p = await prisma.product.findUnique({ where: { id: toolResult.id } });
+          if (p) matchedProducts = toAIMessageProducts([p], 1);
+        }
+
+        // Second turn: send function response back to Gemini to synthesize natural response
+        const turn2Contents = [
+          ...contents,
+          {
+            role: "model",
+            parts: [{ functionCall: { name, args } }],
+          },
+          {
+            role: "function",
+            parts: [
+              {
+                functionResponse: {
+                  name,
+                  response: { output: toolResult },
+                },
+              },
+            ],
+          },
+        ];
+
+        const ctrl2 = new AbortController();
+        const timeout2 = setTimeout(() => ctrl2.abort(), 12000);
+        try {
+          const res2 = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: payload.systemInstruction,
+              contents: turn2Contents,
+              generationConfig: payload.generationConfig,
+            }),
+            signal: ctrl2.signal,
+          });
+          clearTimeout(timeout2);
+
+          if (res2.ok) {
+            const data2 = await res2.json();
+            const text2 = data2.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (text2) {
+              return {
+                message: {
+                  role: "assistant",
+                  content: text2,
+                  products: matchedProducts.length > 0 ? matchedProducts : undefined,
+                },
+                finishReason: "stop",
+              };
+            }
+          }
+        } catch {
+          clearTimeout(timeout2);
+        }
+
+        // Fallback message if 2nd turn times out
+        return {
+          message: {
+            role: "assistant",
+            content: toolResult.message || `Dạ em đã kiểm tra thông tin từ bếp cho anh/chị xong ạ!`,
+            products: matchedProducts.length > 0 ? matchedProducts : undefined,
+          },
+          finishReason: "stop",
+        };
+      }
+
+      // Standard text response without tool call
       const text =
-        data.candidates?.[0]?.content?.parts?.[0]?.text ||
-        "Dạ Sweetie Cake xin lỗi vì sự gián đoạn mạng, anh/chị cần em hỗ trợ gì thêm không ạ? 🎂";
+        parts.find((p: any) => p.text)?.text ||
+        "Dạ Sweetie Cake sẵn sàng hỗ trợ anh/chị chọn bánh kem tươi hảo hạng ạ! 🎂";
 
       return {
         message: {
@@ -74,7 +169,6 @@ export class GeminiAIProvider implements AIProvider {
   }
 
   async analyzeCustomCake(options: AIVisionOptions): Promise<CustomCakeSuggestion> {
-    // If vision or text prompt
     const prompt = `Bạn là Bếp trưởng tiệm bánh Sweetie Cake. Hãy phân tích yêu cầu đặt bánh sau và trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm markdown backticks:
 Yêu cầu: "${options.prompt}"
 Định dạng JSON bắt buộc:
@@ -101,18 +195,28 @@ Yêu cầu: "${options.prompt}"
     }
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts }] }),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
 
-    if (!res.ok) throw new Error("Gemini Vision request failed");
-    const data = await res.json();
-    let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts }] }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
 
-    return JSON.parse(text);
+      if (!res.ok) throw new Error(`Gemini Vision request failed (${res.status})`);
+      const data = await res.json();
+      let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+
+      return JSON.parse(text);
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      throw err;
+    }
   }
 
   async generateDescription(options: {
@@ -128,18 +232,28 @@ Trả về DUY NHẤT một JSON hợp lệ:
 }`;
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
 
-    if (!res.ok) throw new Error("Gemini description generation failed");
-    const data = await res.json();
-    let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
 
-    return JSON.parse(text);
+      if (!res.ok) throw new Error(`Gemini description failed (${res.status})`);
+      const data = await res.json();
+      let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+
+      return JSON.parse(text);
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      throw err;
+    }
   }
 
   async summarizeRevenue(options: {
@@ -156,17 +270,27 @@ Trả về DUY NHẤT JSON:
 }`;
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
 
-    if (!res.ok) throw new Error("Gemini revenue summary failed");
-    const data = await res.json();
-    let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
 
-    return JSON.parse(text);
+      if (!res.ok) throw new Error(`Gemini revenue summary failed (${res.status})`);
+      const data = await res.json();
+      let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+
+      return JSON.parse(text);
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      throw err;
+    }
   }
 }

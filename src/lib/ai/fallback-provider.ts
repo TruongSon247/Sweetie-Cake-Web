@@ -12,7 +12,7 @@ import { formatVND } from "../formatters";
 import { PRODUCTS } from "@/data/products";
 import { performHybridSearch } from "./vector-search";
 
-function toAIMessageProducts(products: any[], max: number = 2): AIMessageProduct[] {
+export function toAIMessageProducts(products: any[], max: number = 2): AIMessageProduct[] {
   return products.slice(0, max).map((p) => {
     let img = "/images/cakes/hero-cake.jpg";
     if (Array.isArray(p.images) && p.images.length > 0) img = p.images[0];
