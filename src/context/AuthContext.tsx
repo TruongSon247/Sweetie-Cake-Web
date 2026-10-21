@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext } from "react";
-import { SessionProvider, useSession, signIn, signOut } from "next-auth/react";
+import { SessionProvider, useSession, signOut } from "next-auth/react";
 import { UserProfile } from "@/lib/types";
 
 interface AuthContextType {
@@ -46,26 +46,18 @@ function AuthInternalProvider({ children }: { children: React.ReactNode }) {
     : null;
 
   const loginAsCustomer = async () => {
-    await signIn("credentials", {
-      redirect: false,
-      email: "khachhang@sweetiecake.vn",
-      password: "Khach@123456",
-    });
+    window.location.href = "/auth/login?role=customer";
   };
 
   const loginAsAdmin = async () => {
-    await signIn("credentials", {
-      redirect: false,
-      email: "admin@sweetiecake.vn",
-      password: "Admin@123456",
-    });
+    window.location.href = "/auth/login?role=admin";
   };
 
   const toggleRole = async () => {
     if (role === "admin") {
-      await loginAsCustomer();
+      await signOut({ callbackUrl: "/auth/login?role=customer" });
     } else {
-      await loginAsAdmin();
+      window.location.href = "/auth/login?role=admin";
     }
   };
 

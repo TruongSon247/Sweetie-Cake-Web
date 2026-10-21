@@ -17,6 +17,16 @@ function LoginFormContent() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const isDev = process.env.NEXT_PUBLIC_APP_ENV !== "production" && process.env.NODE_ENV !== "production";
+
+  React.useEffect(() => {
+    const roleParam = searchParams.get("role");
+    if (roleParam === "admin" && !email) {
+      setEmail("admin@sweetiecake.vn");
+    } else if (roleParam === "customer" && !email) {
+      setEmail("khachhang@sweetiecake.vn");
+    }
+  }, [searchParams, email]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,37 +89,39 @@ function LoginFormContent() {
           </p>
         </div>
 
-        {/* Quick Demo Login Credentials (shown in development) */}
-        <div className="p-3.5 bg-bakery-cream/70 rounded-2xl border border-bakery-chocolate/10 space-y-2">
-          <span className="text-[11px] font-bold text-bakery-chocolate uppercase tracking-wider block">
-            Tài khoản thử nghiệm nhanh (Demo):
-          </span>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => handleQuickFill("customer")}
-              className="p-2 rounded-xl bg-white border border-stone-200 hover:border-bakery-pink text-stone-700 text-left transition flex items-center gap-1.5"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-bakery-chocolate" />
-              <div>
-                <p className="font-bold text-[11px]">Khách hàng</p>
-                <p className="text-[10px] text-stone-400">khachhang@...</p>
-              </div>
-            </button>
+        {/* Quick Demo Login Credentials (shown in development only) */}
+        {isDev && (
+          <div className="p-3.5 bg-bakery-cream/70 rounded-2xl border border-bakery-chocolate/10 space-y-2">
+            <span className="text-[11px] font-bold text-bakery-chocolate uppercase tracking-wider block">
+              Tài khoản thử nghiệm nhanh (Môi trường Dev):
+            </span>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => handleQuickFill("customer")}
+                className="p-2 rounded-xl bg-white border border-stone-200 hover:border-bakery-pink text-stone-700 text-left transition flex items-center gap-1.5"
+              >
+                <UserCheck className="w-3.5 h-3.5 text-bakery-chocolate" />
+                <div>
+                  <p className="font-bold text-[11px]">Khách hàng</p>
+                  <p className="text-[10px] text-stone-400">khachhang@...</p>
+                </div>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handleQuickFill("admin")}
-              className="p-2 rounded-xl bg-white border border-stone-200 hover:border-amber-500 text-stone-700 text-left transition flex items-center gap-1.5"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-              <div>
-                <p className="font-bold text-[11px]">Quản trị viên</p>
-                <p className="text-[10px] text-stone-400">admin@...</p>
-              </div>
-            </button>
+              <button
+                type="button"
+                onClick={() => handleQuickFill("admin")}
+                className="p-2 rounded-xl bg-white border border-stone-200 hover:border-amber-500 text-stone-700 text-left transition flex items-center gap-1.5"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                <div>
+                  <p className="font-bold text-[11px]">Quản trị viên</p>
+                  <p className="text-[10px] text-stone-400">admin@...</p>
+                </div>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {errorMsg && (
           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">

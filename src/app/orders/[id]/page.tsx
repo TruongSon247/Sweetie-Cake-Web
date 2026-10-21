@@ -347,14 +347,22 @@ export default function OrderTrackingPage() {
   const handleCancelOrder = async () => {
     if (confirm("Bạn có chắc chắn muốn hủy đơn hàng này không?")) {
       try {
-        await fetch(`/api/orders/${order.id}/status`, {
+        const verifyPhone = phoneInput.trim() || order.delivery.phone || "";
+        const res = await fetch(`/api/orders/${order.id}/status`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             status: "CANCELLED",
+            phone: verifyPhone,
             note: "Khách hàng chủ động hủy đơn qua website.",
           }),
         });
+
+        const resData = await res.json();
+        if (!res.ok || !resData.success) {
+          toast.error("Không thể hủy đơn hàng", resData.message || "Vui lòng kiểm tra lại thông tin.");
+          return;
+        }
       } catch {}
 
       const updated = StorageService.updateOrderStatus(
@@ -367,7 +375,7 @@ export default function OrderTrackingPage() {
       } else {
         setOrder((prev) => (prev ? { ...prev, status: "cancelled" } : null));
       }
-      toast.info("Đã hủy đơn hàng.");
+      toast.info("Đã hủy đơn hàng thành công.");
     }
   };
 

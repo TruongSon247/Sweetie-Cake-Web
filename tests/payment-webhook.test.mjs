@@ -201,3 +201,68 @@ test("TC06: Webhook Idempotency & Duplicate Request Protection Contract", () => 
   assert.equal(underpaidCall.statusCode, 400);
   assert.equal(underpaidCall.success, false);
 });
+
+test("TC07: Customer Cancellation Verification Contract", () => {
+  function verifyCancellationPermission({ isAdmin, isOwner, orderPhone, inputPhone }) {
+    if (isAdmin || isOwner) {
+      return { allowed: true };
+    }
+    const cleanOrderPhone = (orderPhone || "").replace(/[^0-9]/g, "");
+    const cleanInputPhone = (inputPhone || "").replace(/[^0-9]/g, "");
+    const isPhoneMatch =
+      cleanInputPhone.length >= 4 &&
+      (cleanOrderPhone === cleanInputPhone || cleanOrderPhone.endsWith(cleanInputPhone));
+
+    if (!isPhoneMatch) {
+      return {
+        allowed: false,
+        statusCode: 403,
+        message: "Quyền truy cập bị từ chối. Vui lòng cung cấp số điện thoại nhận hàng.",
+      };
+    }
+    return { allowed: true };
+  }
+
+  const orderPhone = "0909123456";
+
+  // Admin allowed without phone
+  assert.equal(verifyCancellationPermission({ isAdmin: true, orderPhone }).allowed, true);
+
+  // Authenticated Owner allowed without phone
+  assert.equal(verifyCancellationPermission({ isOwner: true, orderPhone }).allowed, true);
+
+  // Guest with exact matching phone allowed
+  assert.equal(
+    verifyCancellationPermission({ isAdmin: false, isOwner: false, orderPhone, inputPhone: "0909123456" })
+      .allowed,
+    true
+  );
+
+  // Guest with matching last 4 digits allowed
+  assert.equal(
+    verifyCancellationPermission({ isAdmin: false, isOwner: false, orderPhone, inputPhone: "3456" })
+      .allowed,
+    true
+  );
+
+  // Guest with wrong phone rejected (403)
+  const wrongPhoneRes = verifyCancellationPermission({
+    isAdmin: false,
+    isOwner: false,
+    orderPhone,
+    inputPhone: "0988888888",
+  });
+  assert.equal(wrongPhoneRes.allowed, false);
+  assert.equal(wrongPhoneRes.statusCode, 403);
+
+  // Guest with empty or missing phone rejected (403)
+  const missingPhoneRes = verifyCancellationPermission({
+    isAdmin: false,
+    isOwner: false,
+    orderPhone,
+    inputPhone: "",
+  });
+  assert.equal(missingPhoneRes.allowed, false);
+  assert.equal(missingPhoneRes.statusCode, 403);
+});
+

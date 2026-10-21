@@ -30,7 +30,9 @@ export async function PATCH(
 
     const isAdmin = session?.user?.role === "ADMIN";
     const isCustomerOwner =
-      session?.user?.id && existingOrder.userId === session.user.id;
+      session?.user?.id &&
+      (existingOrder.userId === session.user.id ||
+        (session.user.email && existingOrder.customerEmail === session.user.email));
 
     // Permissions check: Only ADMIN can change arbitrary statuses; CUSTOMER can only CANCEL their own order
     if (!isAdmin) {
@@ -42,6 +44,26 @@ export async function PATCH(
           },
           { status: 403 }
         );
+      }
+
+      // Check phone verification if not logged in as the customer owner
+      if (!isCustomerOwner) {
+        const cleanOrderPhone = existingOrder.customerPhone.replace(/[^0-9]/g, "");
+        const inputPhone = validated.phone?.trim() || req.nextUrl.searchParams.get("phone")?.trim() || "";
+        const cleanInputPhone = inputPhone.replace(/[^0-9]/g, "");
+        const isPhoneMatch =
+          cleanInputPhone.length >= 4 &&
+          (cleanOrderPhone === cleanInputPhone || cleanOrderPhone.endsWith(cleanInputPhone));
+
+        if (!isPhoneMatch) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Quyền truy cập bị từ chối. Vui lòng đăng nhập tài khoản đặt hàng hoặc cung cấp đúng số điện thoại nhận hàng để hủy đơn.",
+            },
+            { status: 403 }
+          );
+        }
       }
 
       // Check customer cancellation rule

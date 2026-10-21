@@ -45,4 +45,5 @@ export const UpdateOrderStatusSchema = z.object({
   ]),
   paymentStatus: z.enum(["UNPAID", "PAID", "REFUNDED"]).optional(),
   note: z.string().max(500).optional(),
+  phone: z.string().optional(),
 });
