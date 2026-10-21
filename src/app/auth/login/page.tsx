@@ -23,10 +23,12 @@ function LoginFormContent() {
     const roleParam = searchParams.get("role");
     if (roleParam === "admin" && !email) {
       setEmail("admin@sweetiecake.vn");
+      if (isDev) setPassword("Admin@123456");
     } else if (roleParam === "customer" && !email) {
       setEmail("khachhang@sweetiecake.vn");
+      if (isDev) setPassword("Khach@123456");
     }
-  }, [searchParams, email]);
+  }, [searchParams, email, isDev]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

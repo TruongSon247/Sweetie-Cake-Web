@@ -17,7 +17,7 @@ async function main() {
       ? (() => {
           throw new Error("Missing SEED_ADMIN_PASSWORD in production environment!");
         })()
-      : "Admin@Dev2026");
+      : "Admin@123456");
 
   const customerSecret =
     process.env.SEED_CUSTOMER_PASSWORD ||
@@ -25,7 +25,7 @@ async function main() {
       ? (() => {
           throw new Error("Missing SEED_CUSTOMER_PASSWORD in production environment!");
         })()
-      : "Khach@Dev2026");
+      : "Khach@123456");
 
   const adminPasswordHash = await bcrypt.hash(adminSecret, 10);
   const customerPasswordHash = await bcrypt.hash(customerSecret, 10);
