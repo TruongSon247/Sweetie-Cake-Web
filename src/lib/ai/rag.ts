@@ -25,6 +25,24 @@ export const BAKERY_KNOWLEDGE = {
     special: "Một số bánh mousse chứa Gelatin động vật; một số bánh chứa hạt dẻ cười (Pistachio), hạnh nhân (Almond macaron).",
     dietaryOptions: "Dòng bánh 'Healthy & Diet' sử dụng đường ăn kiêng Isomalt, cốt bánh hạt nguyên cám yến mạch, phù hợp cho người ăn kiêng hoặc tiểu đường nhẹ."
   },
+  pairingGuide: {
+    chocolate: "Bánh socola Valrhona 70% kết hợp hoàn hảo cùng Trà Bá Tước Earl Grey nóng hoặc Trà xanh Uji để cân bằng vị đắng đậm thanh tao.",
+    strawberry: "Bánh kem tươi dâu tây Chantilly đi kèm Trà hoa cúc La Mã hoặc Trà dâu tằm giúp tăng cường hương thơm trái cây tươi mọng.",
+    matcha: "Bánh Kyoto Uji Matcha kết hợp tuyệt đỉnh cùng Trà gạo rang Genmaicha hoặc Cà phê latte sữa hạt yến mạch.",
+    mangoPassion: "Bánh Mango Passion Cheesecake phối cùng Trà bạc hà đá mát lạnh hoặc nước ép cam bưởi hữu cơ giải nhiệt mùa hè.",
+    wedding: "Bánh cưới nhiều tầng nên kết hợp cùng Set Cupcake mini hoặc Hộp Bento nhỏ xinh để khách mời dễ dàng thưởng thức và mang về."
+  },
+  portionGuide: {
+    bento10cm: "Size 10cm Bento (1 - 2 người) — Phù hợp làm quà tặng sinh nhật bạn thân hoặc kỷ niệm 2 người.",
+    size14cm: "Size 14cm (2 - 4 người) — Thích hợp gia đình nhỏ, tiệc trà ấm cúng.",
+    size18cm: "Size 18cm (6 - 8 người) — Kích thước sinh nhật tiêu chuẩn phổ biến nhất.",
+    size22cm: "Size 22cm (10 - 14 người) — Tiệc liên hoan phòng ban, đại gia đình.",
+    multiTiers: "Bánh 2 - 3 tầng (25 - 70 người) — Tiệc cưới lộng lẫy, lễ kỷ niệm xa hoa."
+  },
+  cuttingAndServingTips: {
+    technique: "Ngâm dao cắt bánh vào ca nước nóng 60°C trong 15 giây, lau khô lưỡi dao trước mỗi nhát cắt để mặt cắt bánh sắc ngọt, kem tươi không bị lem.",
+    mousseResting: "Đối với dòng bánh Mousse & Entremet, lấy bánh khỏi tủ lạnh trước khi thưởng thức 10 - 15 phút để đạt độ mềm mượt nhung (velvety) chuẩn Pháp."
+  },
   customCakeTiersPriceEstimate: {
     oneTier: 550000,
     twoTiers: 1450000,

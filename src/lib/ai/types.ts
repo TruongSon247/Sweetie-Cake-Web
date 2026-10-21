@@ -1,9 +1,21 @@
+export interface AIMessageProduct {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  image: string;
+  rating?: number;
+  tag?: string;
+  shortDescription?: string;
+}
+
 export interface AIMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string;
   name?: string;
   tool_call_id?: string;
   tool_calls?: AIToolCall[];
+  products?: AIMessageProduct[];
 }
 
 export interface AIToolCall {
@@ -61,6 +73,13 @@ export interface CustomCakeSuggestion {
   messageOnCake: string;
   budgetEstimate: number;
   chefAdvice: string;
+  breakdown?: {
+    baseTiersCost: number;
+    frostingCost: number;
+    decorCost: number;
+    deliveryFee: number;
+  };
+  technicalNotes?: string[];
 }
 
 export interface AIProvider {

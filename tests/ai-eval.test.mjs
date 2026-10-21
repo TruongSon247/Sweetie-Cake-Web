@@ -4,6 +4,18 @@ import assert from "node:assert/strict";
 // AI modules under test
 import { FallbackAIProvider } from "../src/lib/ai/fallback-provider.ts";
 import { executeTool } from "../src/lib/ai/tools.ts";
+import {
+  calculateCosineSimilarity,
+  extractQueryVector,
+  performHybridSearch,
+  PRODUCT_VECTORS,
+} from "../src/lib/ai/vector-search.ts";
+import {
+  getSimilarProducts,
+  getPairingProducts,
+  getPersonalizedRecommendations,
+} from "../src/lib/ai/recommendations.ts";
+import { PRODUCTS } from "../src/data/products.ts";
 
 const provider = new FallbackAIProvider();
 
@@ -168,3 +180,123 @@ test("TC20: Admin AI Description Generation", async () => {
   assert.ok(result.description.length > 50, "Full description must be rich and descriptive");
   assert.ok(result.description.includes("Mascarpone") || result.description.includes("Kahlúa") || result.description.includes("Sweetie Cake"), "Description should highlight ingredients or bakery craftsmanship");
 });
+
+test("TC21: 16-Dimensional Vector Space & Cosine Similarity", () => {
+  const vecA = [1, 0, 0, 0.5, 0.9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const vecB = [1, 0, 0, 0.5, 0.9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const vecOrthogonal = [0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+  // Identical vectors -> 1.0
+  const simIdentical = calculateCosineSimilarity(vecA, vecB);
+  assert.equal(Math.round(simIdentical * 100) / 100, 1.0);
+
+  // Orthogonal vectors -> 0.0
+  const simOrtho = calculateCosineSimilarity(vecA, vecOrthogonal);
+  assert.equal(simOrtho, 0.0);
+
+  // Precomputed catalog vectors exist and have 16 dimensions
+  assert.ok(Object.keys(PRODUCT_VECTORS).length >= 6);
+  for (const [id, pVec] of Object.entries(PRODUCT_VECTORS)) {
+    assert.equal(pVec.vector.length, 16, `Vector for ${id} must have 16 dimensions`);
+  }
+});
+
+test("TC22: Query Intent Vector Extraction from Vietnamese Text", () => {
+  // Healthy & Diet query
+  const queryA = extractQueryVector("bánh ăn kiêng ít ngọt cho người tiểu đường");
+  assert.ok(queryA.vector[6] > 0.8, "Must extract high weight in low_sugar dimension (dim 6)");
+  assert.ok(queryA.intentLabels.some((l) => l.includes("ít") || l.includes("ăn kiêng")));
+
+  // Matcha tea query
+  const queryB = extractQueryVector("bánh trà xanh matcha uji kyoto thanh mát");
+  assert.ok(queryB.vector[2] > 0.8, "Must extract high weight in tea_matcha dimension (dim 2)");
+  assert.ok(queryB.intentLabels.some((l) => l.includes("Matcha")));
+
+  // Romantic Wedding query
+  const queryC = extractQueryVector("bánh cưới 2 tầng sang trọng kỷ niệm ngày cưới hoa tươi");
+  assert.ok(queryC.vector[10] > 0.8, "Must extract high weight in wedding dimension (dim 10)");
+});
+
+test("TC23: Hybrid Vector Search - Healthy & Diet Query", () => {
+  const results = performHybridSearch("bánh ít ngọt ăn kiêng healthy giảm cân", PRODUCTS);
+  assert.ok(results.length > 0, "Must return results");
+  // Mango Passion Cheesecake is the primary healthy & diet product
+  assert.equal(results[0].productId, "cake-mango-passion", "Top result must be Mango Passion Cheesecake");
+  assert.ok(results[0].finalScore > 0.3, "Final score must be substantial");
+  assert.ok(results[0].matchedReasons.length > 0, "Must provide human-readable matching reasons");
+});
+
+test("TC24: Hybrid Vector Search - Chocolate Lovers Query", () => {
+  const results = performHybridSearch("bánh socola đen đắng đậm vị hạt phỉ", PRODUCTS);
+  assert.ok(results.length > 0);
+  assert.equal(results[0].productId, "cake-valrhona-chocolate", "Top result must be Valrhona Chocolate Entremet");
+  assert.ok(results[0].cosineScore > 0.5, "Cosine score must be high for chocolate intent");
+});
+
+test("TC25: Hybrid Vector Search - Romantic Birthday Gift Query", () => {
+  const results = performHybridSearch("bánh sinh nhật dâu tây màu hồng lãng mạn cho bạn gái", PRODUCTS);
+  assert.ok(results.length > 0);
+  const topIds = results.slice(0, 2).map((r) => r.productId);
+  assert.ok(
+    topIds.includes("cake-strawberry-shortcake") || topIds.includes("cake-korean-bento"),
+    "Must recommend Strawberry Chantilly or Korean Bento cake for romantic pink birthday"
+  );
+});
+
+test("TC26: AI Recommendation Engine - Similar Flavors Mode", () => {
+  const similar = getSimilarProducts("cake-valrhona-chocolate", 3);
+  assert.equal(similar.length, 3, "Must return 3 similar products");
+  // Target product itself must NOT be in similar list
+  assert.ok(!similar.some((it) => it.product.id === "cake-valrhona-chocolate"), "Must not include self");
+  for (const item of similar) {
+    assert.ok(item.similarityScore > 0, "Similarity score must be positive");
+    assert.ok(item.reason.length > 10, "Must explain similarity reason");
+  }
+});
+
+test("TC27: AI Recommendation Engine - Party Pairing Mode (Cross-sell)", () => {
+  // Rich chocolate should pair with tea or fruit to balance palate
+  const chocolatePairing = getPairingProducts("cake-valrhona-chocolate", 3);
+  assert.ok(chocolatePairing.length > 0);
+  const pairIds = chocolatePairing.map((it) => it.product.id);
+  assert.ok(
+    pairIds.includes("cake-uji-matcha") || pairIds.includes("cake-mango-passion"),
+    "Chocolate cake must pair with green tea or refreshing fruit cake"
+  );
+  assert.ok(chocolatePairing[0].badge, "Must have recommendation badge");
+});
+
+test("TC28: AI Recommendation Engine - Personalized Taste Profile", () => {
+  // User with taste preference for healthy fruit cakes
+  const personalized = getPersonalizedRecommendations(["cake-strawberry-shortcake", "cake-mango-passion"], 3);
+  assert.ok(personalized.length > 0);
+  assert.ok(personalized[0].similarityScore >= 50);
+  assert.ok(personalized[0].reason.length > 10);
+});
+
+test("TC29: Chatbot Rich Product Cards in Response", async () => {
+  const res = await provider.chat({
+    messages: [{ role: "user", content: "Bánh Strawberry Chantilly giá bao nhiêu vậy tiệm?" }],
+  });
+  assert.ok(res.message.products, "Response should attach products array for rich card rendering");
+  assert.ok(res.message.products.length > 0, "Must have at least 1 product card");
+  const card = res.message.products[0];
+  assert.equal(card.id, "cake-strawberry-shortcake");
+  assert.ok(card.price > 0);
+  assert.ok(card.slug);
+  assert.ok(card.image);
+});
+
+test("TC30: Custom Cake AI Blueprint Breakdown & Pastry Notes", async () => {
+  const suggestion = await provider.analyzeCustomCake({
+    prompt: "Bánh cưới 3 tầng xa hoa dát vàng cho 50 khách",
+  });
+  assert.equal(suggestion.tiers, "3 Tầng");
+  assert.ok(suggestion.breakdown, "Must return cost breakdown object");
+  assert.ok(suggestion.breakdown.baseTiersCost > 1500000, "Base tiers for 3 tiers must exceed 1.5m");
+  assert.ok(suggestion.breakdown.frostingCost > 0);
+  assert.equal(suggestion.breakdown.deliveryFee, 0, "Multi-tier wedding cake should have free cold-chain delivery");
+  assert.ok(suggestion.technicalNotes && suggestion.technicalNotes.length >= 2, "Must include technical pastry advice");
+  assert.ok(suggestion.technicalNotes[0].includes("trục ti") || suggestion.technicalNotes[0].includes("tải trọng"));
+});
+

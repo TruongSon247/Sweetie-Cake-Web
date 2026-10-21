@@ -44,6 +44,13 @@ export default function CustomCakePage() {
   const [aiPrompt, setAiPrompt] = useState("");
   const [isAiAnalyzing, setIsAiAnalyzing] = useState(false);
   const [aiAdvice, setAiAdvice] = useState<string | null>(null);
+  const [aiBreakdown, setAiBreakdown] = useState<{
+    baseTiersCost: number;
+    frostingCost: number;
+    decorCost: number;
+    deliveryFee: number;
+  } | null>(null);
+  const [aiTechNotes, setAiTechNotes] = useState<string[]>([]);
 
   // Dynamic estimated price calculation based on user selections
   const baseTiersPrice =
@@ -110,10 +117,12 @@ export default function CustomCakePage() {
         if (s.frostingStyle) setFrostingStyle(s.frostingStyle);
         if (s.messageOnCake) setMessageOnCake(s.messageOnCake);
         if (s.chefAdvice) setAiAdvice(s.chefAdvice);
+        if (s.breakdown) setAiBreakdown(s.breakdown);
+        if (s.technicalNotes) setAiTechNotes(s.technicalNotes);
 
         toast.success(
           "AI phân tích thành công!",
-          "Đã tự động điền cấu hình bánh phù hợp. Bạn vẫn có thể tinh chỉnh các mục bên dưới."
+          "Đã tự động tính toán kết cấu, dự toán chi phí và điền thông số bánh."
         );
       } else {
         toast.error("Phân tích thất bại", data.message);
@@ -337,11 +346,64 @@ export default function CustomCakePage() {
                 </div>
 
                 {aiAdvice && (
-                  <div className="p-3 bg-white/90 rounded-xl border border-amber-200/60 text-[11px] text-amber-900 flex items-start gap-2">
-                    <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <p className="leading-relaxed">
-                      <strong>Gợi ý bếp trưởng:</strong> {aiAdvice}
-                    </p>
+                  <div className="p-3.5 bg-white/95 rounded-xl border border-amber-200/80 text-[11px] text-amber-950 space-y-2.5 shadow-2xs">
+                    <div className="flex items-start gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <p className="leading-relaxed font-medium">
+                        <strong className="text-stone-900">Tư vấn Bếp Trưởng:</strong> {aiAdvice}
+                      </p>
+                    </div>
+
+                    {aiBreakdown && (
+                      <div className="p-2.5 rounded-lg bg-amber-50/80 border border-amber-200/60 text-[10px] space-y-1">
+                        <p className="font-bold text-amber-900 uppercase tracking-wider text-[9px] mb-1">
+                          Bảng Dự Toán Chi Phí Từng Phần (AI Blueprint):
+                        </p>
+                        <div className="flex justify-between text-stone-600">
+                          <span>&bull; Cốt bánh &amp; cấu trúc tầng ({tiers}):</span>
+                          <span className="font-semibold text-stone-900">{formatVND(aiBreakdown.baseTiersCost)}</span>
+                        </div>
+                        <div className="flex justify-between text-stone-600">
+                          <span>&bull; Kỹ thuật phủ kem &amp; tạo hình ({frostingStyle}):</span>
+                          <span className="font-semibold text-stone-900">{formatVND(aiBreakdown.frostingCost)}</span>
+                        </div>
+                        <div className="flex justify-between text-stone-600">
+                          <span>&bull; Phụ kiện trang trí &amp; Topper tiệc:</span>
+                          <span className="font-semibold text-stone-900">{formatVND(aiBreakdown.decorCost)}</span>
+                        </div>
+                        <div className="flex justify-between text-stone-600">
+                          <span>&bull; Vận chuyển xe lạnh thùng giữ nhiệt:</span>
+                          <span className="font-semibold text-emerald-700">
+                            {aiBreakdown.deliveryFee === 0 ? "Miễn Phí" : formatVND(aiBreakdown.deliveryFee)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between pt-1 border-t border-amber-200 font-bold text-stone-900 text-[11px]">
+                          <span>Tổng dự toán ước tính:</span>
+                          <span className="text-bakery-chocolate">
+                            {formatVND(
+                              aiBreakdown.baseTiersCost +
+                                aiBreakdown.frostingCost +
+                                aiBreakdown.decorCost +
+                                aiBreakdown.deliveryFee
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {aiTechNotes && aiTechNotes.length > 0 && (
+                      <div className="text-[10px] text-stone-600 space-y-0.5 pt-1 border-t border-stone-100">
+                        <p className="font-bold text-stone-800 text-[9px] uppercase tracking-wider">
+                          Lưu ý kỹ thuật bánh từ xưởng:
+                        </p>
+                        {aiTechNotes.map((note, idx) => (
+                          <p key={idx} className="flex items-center gap-1 text-stone-600">
+                            <span className="w-1 h-1 rounded-full bg-amber-500 inline-block shrink-0" />
+                            <span>{note}</span>
+                          </p>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

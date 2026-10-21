@@ -23,6 +23,7 @@ import { formatVND } from "@/lib/formatters";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/context/ToastContext";
 import ProductCard from "@/components/products/ProductCard";
+import AIRecommendationsSection from "@/components/products/AIRecommendationsSection";
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -432,19 +433,11 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        {/* Related Products */}
-        {relatedProducts.length > 0 && (
-          <div className="space-y-6">
-            <h2 className="font-serif text-2xl font-bold text-bakery-chocolate">
-              Gợi Ý Cùng Danh Mục
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {relatedProducts.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          </div>
-        )}
+        {/* AI Recommendations Section */}
+        <AIRecommendationsSection
+          currentProductId={product.id}
+          currentProductName={product.name}
+        />
       </div>
     </div>
   );

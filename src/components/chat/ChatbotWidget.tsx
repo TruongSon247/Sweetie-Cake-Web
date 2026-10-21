@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AIMessage } from "@/lib/ai/types";
 import { useToast } from "@/context/ToastContext";
+import { formatVND } from "@/lib/formatters";
 
 const CHAT_STORAGE_KEY = "sweetie_chat_history";
 
@@ -231,13 +232,56 @@ export default function ChatbotWidget() {
                   )}
 
                   <div
-                    className={`max-w-[82%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
+                    className={`max-w-[85%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
                       isUser
                         ? "bg-bakery-chocolate text-white rounded-br-xs shadow-xs"
                         : "bg-white text-stone-800 border border-stone-200/80 rounded-bl-xs shadow-2xs"
                     }`}
                   >
-                    {m.content}
+                    <div>{m.content}</div>
+
+                    {/* Rich Product Cards */}
+                    {!isUser && m.products && m.products.length > 0 && (
+                      <div className="mt-3 pt-2.5 border-t border-stone-100 space-y-2">
+                        <p className="text-[10px] font-bold text-bakery-chocolate flex items-center gap-1">
+                          <Sparkles className="w-3 h-3 text-bakery-gold" />
+                          <span>Mẫu bánh gợi ý từ Bếp Trưởng:</span>
+                        </p>
+                        <div className="space-y-1.5">
+                          {m.products.map((prod) => (
+                            <div
+                              key={prod.id}
+                              className="flex items-center gap-2.5 p-2 rounded-xl bg-[#FAF8F5] border border-stone-200/80 hover:border-bakery-pink/50 transition group"
+                            >
+                              <div className="relative w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-stone-200 bg-white">
+                                <Image
+                                  src={prod.image || "/images/cakes/hero-cake.jpg"}
+                                  alt={prod.name}
+                                  fill
+                                  className="object-cover group-hover:scale-105 transition duration-300"
+                                />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h4 className="font-semibold text-stone-900 truncate text-[11px] leading-tight">
+                                  {prod.name}
+                                </h4>
+                                <p className="font-bold text-bakery-chocolate text-[11px] mt-0.5">
+                                  {formatVND(prod.price)}
+                                </p>
+                              </div>
+                              <Link
+                                href={`/products/${prod.slug}`}
+                                onClick={() => setIsOpen(false)}
+                                className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg bg-bakery-chocolate text-white text-[10px] font-bold hover:bg-bakery-dark transition shrink-0"
+                              >
+                                <span>Xem</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </Link>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               );

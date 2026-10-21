@@ -4,10 +4,39 @@ import {
   AIChatResponse,
   AIVisionOptions,
   CustomCakeSuggestion,
+  AIMessageProduct,
 } from "./types";
 import { executeTool } from "./tools";
 import { BAKERY_KNOWLEDGE } from "./rag";
 import { formatVND } from "../formatters";
+import { PRODUCTS } from "@/data/products";
+import { performHybridSearch } from "./vector-search";
+
+function toAIMessageProducts(products: any[], max: number = 2): AIMessageProduct[] {
+  return products.slice(0, max).map((p) => {
+    let img = "/images/cakes/hero-cake.jpg";
+    if (Array.isArray(p.images) && p.images.length > 0) img = p.images[0];
+    else if (typeof p.images === "string") {
+      try {
+        const parsed = JSON.parse(p.images);
+        if (Array.isArray(parsed) && parsed.length > 0) img = parsed[0];
+        else img = p.images;
+      } catch {
+        img = p.images;
+      }
+    }
+    return {
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      price: p.basePrice,
+      image: img,
+      rating: p.rating || 5.0,
+      shortDescription: p.shortDescription,
+      tag: p.isBestSeller ? "Best Seller" : p.isNewArrival ? "Mới Nhất" : "Signature",
+    };
+  });
+}
 
 export class FallbackAIProvider implements AIProvider {
   name = "Sweetie Intelligent Fallback Provider";
@@ -173,10 +202,12 @@ export class FallbackAIProvider implements AIProvider {
       const searchRes = await executeTool("searchProducts", { query: cakeQuery });
       if (searchRes.length > 0) {
         const p = searchRes[0];
+        const matchedProd = PRODUCTS.find((pr) => pr.id === p.id) || p;
         return {
           message: {
             role: "assistant",
             content: `Dạ em xin gửi bảng giá bánh **${p.name}** của tiệm Sweetie Cake ạ! 🎂✨\n\n${p.shortDescription}\n\n**Bảng giá theo từng kích thước:**\n${p.variants.map((v: any) => `• **${v.name}**: ${v.price}`).join("\n")}\n\n- **Tình trạng:** Sẵn sàng phục vụ (còn ${p.stock} chiếc trong kho).\n- **Bảo quản:** Ngăn mát tủ lạnh 2°C - 6°C (dùng ngon nhất trong 48 giờ).\n\nAnh/chị muốn chọn size nào hay muốn viết thêm lời chúc lên mặt bánh không ạ? Em tư vấn thêm cho mình nhé! 🍓`,
+            products: toAIMessageProducts([matchedProd], 1),
           },
           finishReason: "stop",
         };
@@ -185,10 +216,12 @@ export class FallbackAIProvider implements AIProvider {
 
     // 7. Dietary & Allergens
     if (lower.includes("dị ứng") || lower.includes("allergen") || lower.includes("gluten") || lower.includes("ăn kiêng") || lower.includes("ít ngọt") || lower.includes("tiểu đường")) {
+      const healthyCakes = PRODUCTS.filter((p) => p.categoryId === "banh-healthy-diet" || p.id === "cake-uji-matcha");
       return {
         message: {
           role: "assistant",
-          content: `Dạ về vấn đề an toàn thực phẩm và chế độ ăn của quý khách, Sweetie Cake rất chú trọng ạ! 🌾✨\n\n1. **Chất gây dị ứng phổ biến:** Hầu hết bánh kem tươi Pháp của tiệm đều có **Sữa tươi Paysan Breton**, **Bơ lạt Elle & Vire**, **Trứng gà tươi** và **Bột mì (Gluten)**. Một số loại có chứa hạt dẻ cười hoặc hạnh nhân.\n2. **Dành cho người ăn kiêng / ít ngọt:**\n   - Tiệm có dòng bánh **Healthy & Diet** sử dụng đường Isomalt tự nhiên chiết xuất từ củ cải đường, vị ngọt dịu thanh nhẹ chỉ 30% - 50% so với bánh thông thường.\n   - Cốt bánh hạt yến mạch giàu xơ, an toàn cho người theo chế độ Eat Clean hoặc giảm ngọt.\n\nAnh/chị có thể vào xem danh mục **Bánh Healthy & Ăn Kiêng** trên menu hoặc để em gợi ý một chiếc bánh mousse thanh mát nhé ạ! 🍰`,
+          content: `Dạ về vấn đề an toàn thực phẩm và chế độ ăn của quý khách, Sweetie Cake rất chú trọng ạ! 🌾✨\n\n1. **Chất gây dị ứng phổ biến:** Hầu hết bánh kem tươi Pháp của tiệm đều có **Sữa tươi Paysan Breton**, **Bơ lạt Elle & Vire**, **Trứng gà tươi** và **Bột mì (Gluten)**. Một số loại có chứa hạt dẻ cười hoặc hạnh nhân.\n2. **Dành cho người ăn kiêng / ít ngọt:**\n   - Tiệm có dòng bánh **Healthy & Diet** sử dụng đường Isomalt tự nhiên chiết xuất từ củ cải đường, vị ngọt dịu thanh nhẹ chỉ 30% - 50% so với bánh thông thường.\n   - Cốt bánh hạt yến mạch giàu xơ, an toàn cho người theo chế độ Eat Clean hoặc giảm ngọt.\n\nEm xin gợi ý mẫu bánh healthy thanh mát ngay bên dưới cho anh/chị tham khảo nhé ạ! 🍰`,
+          products: toAIMessageProducts(healthyCakes, 2),
         },
         finishReason: "stop",
       };
@@ -205,11 +238,32 @@ export class FallbackAIProvider implements AIProvider {
       };
     }
 
-    // 9. General Friendly Greeting & Discovery
+    // 9. Semantic Discovery & Cake Recommendation
+    const hybridMatched = performHybridSearch(userMessage, PRODUCTS);
+    if (hybridMatched.length > 0 && hybridMatched[0].finalScore > 0.18) {
+      const topIds = hybridMatched.slice(0, 2).map((m) => m.productId);
+      const topProds = PRODUCTS.filter((p) => topIds.includes(p.id));
+      const primaryMatch = hybridMatched[0];
+      const reasonsText = primaryMatch.matchedReasons.length > 0
+        ? ` (${primaryMatch.matchedReasons.join(", ")})`
+        : "";
+
+      return {
+        message: {
+          role: "assistant",
+          content: `Dạ theo sở thích của anh/chị, em xin gợi ý mẫu bánh **${topProds[0]?.name}** rất phù hợp${reasonsText}! 🎂✨\n\nBánh được tạo hình tỉ mỉ, cốt bánh mềm ẩm và độ ngọt được cân bằng hoàn hảo theo phong cách bánh Pháp cao cấp. Anh/chị xem chi tiết thẻ bánh bên dưới nhé ạ! ❤️`,
+          products: toAIMessageProducts(topProds, 2),
+        },
+        finishReason: "stop",
+      };
+    }
+
+    // 10. General Friendly Greeting & Discovery
     return {
       message: {
         role: "assistant",
         content: `Dạ Sweetie Cake xin chào anh/chị! 🎂✨ Rất vui được đón tiếp anh/chị đến với tiệm bánh thủ công phong cách Pháp cao cấp.\n\nEm có thể hỗ trợ mình các dịch vụ:\n- 🍓 **Tư vấn chọn mẫu bánh:** Bánh sinh nhật, mousse tráng gương, bento cake, bánh cưới nghệ thuật.\n- 🔍 **Tra cứu đơn hàng:** Cung cấp mã \`SW-XXXXXX\` và SĐT để xem lộ trình giao xe lạnh.\n- 🎟️ **Mã giảm giá:** Tra cứu và kiểm tra điều kiện áp dụng voucher.\n- 🎨 **Đặt bánh thiết kế riêng:** Hỗ trợ tính số tầng, chọn cốt bánh và ước lượng chi phí.\n\nAnh/chị đang tìm kiếm mẫu bánh cho dịp kỷ niệm nào hay cần em hỗ trợ thông tin gì ạ? ❤️`,
+        products: toAIMessageProducts(PRODUCTS.slice(0, 2), 2),
       },
       finishReason: "stop",
     };
@@ -226,20 +280,16 @@ export class FallbackAIProvider implements AIProvider {
 
     let servingsGuests = "10 - 15 người (1 Tầng lớn)";
     let tiers = "1 Tầng";
-    let budgetEstimate = 550000;
 
     if (text.includes("3 tầng") || text.includes("50 người") || text.includes("tiệc lớn")) {
       tiers = "3 Tầng";
       servingsGuests = "Trên 30 người (3 Tầng lộng lẫy)";
-      budgetEstimate = 2850000;
     } else if (text.includes("2 tầng") || text.includes("20 người") || text.includes("hai tầng")) {
       tiers = "2 Tầng";
       servingsGuests = "20 - 30 người (2 Tầng tiệc)";
-      budgetEstimate = 1450000;
     } else if (text.includes("bento") || text.includes("2 người") || text.includes("nhỏ")) {
       tiers = "Bánh hộp Bento mini";
       servingsGuests = "2 - 4 người (Bento / Mini)";
-      budgetEstimate = 250000;
     }
 
     let flavor = "Chocolate Valrhona 70% & Vani";
@@ -262,6 +312,27 @@ export class FallbackAIProvider implements AIProvider {
     else if (occasion === "Kỷ niệm") messageOnCake = "Happy Anniversary";
     else if (occasion === "Khai trương / Sự kiện") messageOnCake = "Khai Trương Hồng Phát";
 
+    let baseTiersCost = 450000;
+    if (tiers === "3 Tầng") baseTiersCost = 2100000;
+    else if (tiers === "2 Tầng") baseTiersCost = 1100000;
+    else if (tiers === "Bánh hộp Bento mini") baseTiersCost = 180000;
+
+    let frostingCost = 100000;
+    if (frostingStyle === "Fondant nghệ thuật 3D") frostingCost = 300000;
+    else if (frostingStyle === "Tráng gương Mirror Glaze & Dát vàng") frostingCost = 250000;
+    else if (frostingStyle === "Hoa tươi hữu cơ cao cấp") frostingCost = 200000;
+
+    const decorCost = 50000;
+    const deliveryFee = tiers === "3 Tầng" || tiers === "2 Tầng" ? 0 : 30000;
+    const budgetEstimate = baseTiersCost + frostingCost + decorCost + deliveryFee;
+
+    const leadHours = tiers === "3 Tầng" ? 24 : tiers === "2 Tầng" ? 12 : 4;
+    const technicalNotes = [
+      `Cấu trúc ${tiers} được gia cố bằng trục ti thực phẩm an toàn, chịu tải trọng và chống xô lệch khi xe di chuyển`,
+      `Bảo quản bắt buộc ở nhiệt độ 2°C - 5°C trong thùng điều hòa chuyên dụng`,
+      `Thời gian hoàn thiện tạo hình tối thiểu: ${leadHours} giờ trước giờ giao tiệc`,
+    ];
+
     return {
       occasion,
       servingsGuests,
@@ -272,6 +343,13 @@ export class FallbackAIProvider implements AIProvider {
       messageOnCake,
       budgetEstimate,
       chefAdvice: `Bếp trưởng Sweetie gợi ý cấu hình ${tiers} phong cách ${frostingStyle} kết hợp cốt bánh ${flavor}. Bánh sẽ được trang trí tinh xảo và bảo quản lạnh hoàn hảo trước khi giao.`,
+      breakdown: {
+        baseTiersCost,
+        frostingCost,
+        decorCost,
+        deliveryFee,
+      },
+      technicalNotes,
     };
   }
 

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { PRODUCTS } from "@/data/products";
+import { performHybridSearch } from "@/lib/ai/vector-search";
 
 export const dynamic = "force-dynamic";
 
@@ -12,173 +14,72 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: true, data: [] });
     }
 
-    const q = query.toLowerCase();
+    // 1. Fetch products from database
+    let products: any[] = [];
+    try {
+      products = await prisma.product.findMany({
+        include: {
+          category: true,
+          variants: true,
+        },
+      });
+    } catch {}
 
-    // Fetch all active products
-    const products = await prisma.product.findMany({
-      include: {
-        category: true,
-        variants: true,
-      },
-    });
+    // Fallback to static PRODUCTS if DB is empty
+    if (!products || products.length === 0) {
+      products = PRODUCTS.map((p) => ({
+        ...p,
+        category: { id: p.categoryId, name: p.categoryId },
+      }));
+    }
 
-    // Semantic Intent Mapping & Relevance Scoring
-    const scored = products.map((product: (typeof products)[number]) => {
-      let score = 0;
-      const matchedReasons: string[] = [];
+    // 2. Execute Hybrid Search (Dense 16-dim Cosine Similarity + Sparse Keyword Matching)
+    const hybridRanked = performHybridSearch(query, products);
+    const scoreMap = new Map(hybridRanked.map((item) => [item.productId, item]));
 
-      const nameLower = product.name.toLowerCase();
-      const descLower = product.description.toLowerCase();
-      const shortDescLower = product.shortDescription.toLowerCase();
-      const catLower = product.category.name.toLowerCase();
-      let ingredientsLower = "";
-      try {
-        const ingr = JSON.parse(product.ingredients);
-        if (Array.isArray(ingr)) ingredientsLower = ingr.join(" ").toLowerCase();
-      } catch {
-        ingredientsLower = product.ingredients.toLowerCase();
-      }
+    // 3. Format results with full product data
+    const matchedProducts = products
+      .filter((p) => scoreMap.has(p.id))
+      .map((product) => {
+        const hybrid = scoreMap.get(product.id)!;
+        const normalizedScore = Math.round(hybrid.finalScore * 100);
 
-      // Exact substring match (high score)
-      if (nameLower.includes(q)) {
-        score += 50;
-        matchedReasons.push("Tên bánh khớp trực tiếp");
-      }
-      if (shortDescLower.includes(q) || descLower.includes(q)) {
-        score += 30;
-        matchedReasons.push("Mô tả sản phẩm phù hợp");
-      }
-      if (ingredientsLower.includes(q)) {
-        score += 25;
-        matchedReasons.push("Chứa thành phần tìm kiếm");
-      }
-
-      // Semantic Intent: "ít ngọt", "ăn kiêng", "diet", "healthy", "tiểu đường"
-      if (
-        q.includes("ít ngọt") ||
-        q.includes("ăn kiêng") ||
-        q.includes("diet") ||
-        q.includes("healthy") ||
-        q.includes("tiểu đường") ||
-        q.includes("giảm béo")
-      ) {
-        if (product.categoryId === "banh-healthy-diet") {
-          score += 45;
-          matchedReasons.push("Dòng bánh Healthy & Ăn kiêng chuẩn chỉ");
+        let images: string[] = [];
+        try {
+          images = typeof product.images === "string" ? JSON.parse(product.images) : product.images;
+        } catch {
+          images = Array.isArray(product.images) ? product.images : [product.images];
         }
-        if (ingredientsLower.includes("isomalt") || descLower.includes("ít ngọt") || descLower.includes("thanh")) {
-          score += 25;
-          matchedReasons.push("Độ ngọt thanh nhẹ");
-        }
-      }
 
-      // Semantic Intent: "trẻ em", "bé", "thôi nôi", "sinh nhật bé"
-      if (
-        q.includes("trẻ em") ||
-        q.includes("bé") ||
-        q.includes("thôi nôi") ||
-        q.includes("công chúa") ||
-        q.includes("hoạt hình")
-      ) {
-        if (product.categoryId === "banh-sinh-nhat" || product.categoryId === "banh-mini-bento") {
-          score += 25;
-          matchedReasons.push("Phù hợp tiệc sinh nhật trẻ em");
-        }
-        if (nameLower.includes("strawberry") || nameLower.includes("bento")) {
-          score += 20;
-          matchedReasons.push("Màu sắc tươi vui, dễ thương");
-        }
-      }
-
-      // Semantic Intent: "trà", "matcha", "nhật", "đắng thanh", "thanh mát"
-      if (
-        q.includes("trà") ||
-        q.includes("matcha") ||
-        q.includes("đắng") ||
-        q.includes("nhật") ||
-        q.includes("thanh mát")
-      ) {
-        if (nameLower.includes("matcha") || ingredientsLower.includes("uji") || ingredientsLower.includes("trà")) {
-          score += 40;
-          matchedReasons.push("Hương vị trà xanh Uji Kyoto thanh mát");
-        }
-      }
-
-      // Semantic Intent: "socola", "chocolate", "đậm vị", "ngọt đắng"
-      if (
-        q.includes("socola") ||
-        q.includes("chocolate") ||
-        q.includes("đậm") ||
-        q.includes("đen") ||
-        q.includes("cacao")
-      ) {
-        if (nameLower.includes("chocolate") || nameLower.includes("valrhona") || ingredientsLower.includes("cacao")) {
-          score += 45;
-          matchedReasons.push("Socola đen Valrhona 70% nguyên chất");
-        }
-      }
-
-      // Semantic Intent: "cưới", "kỷ niệm", "sang trọng", "hoa tươi", "lãng mạn"
-      if (
-        q.includes("cưới") ||
-        q.includes("wedding") ||
-        q.includes("kỷ niệm") ||
-        q.includes("lãng mạn") ||
-        q.includes("hoa tươi")
-      ) {
-        if (product.categoryId === "banh-cuoi-ky-niem") {
-          score += 50;
-          matchedReasons.push("Dòng bánh cưới & kỷ niệm nghệ thuật");
-        }
-      }
-
-      // Semantic Intent: "dị ứng", "không cồn", "trái cây", "hoa quả", "chua ngọt"
-      if (q.includes("trái cây") || q.includes("hoa quả") || q.includes("xoài") || q.includes("chanh leo") || q.includes("dâu")) {
-        if (nameLower.includes("strawberry") || nameLower.includes("mango") || nameLower.includes("passion")) {
-          score += 35;
-          matchedReasons.push("Sử dụng hoa quả tươi tự nhiên");
-        }
-      }
-
-      // Format images
-      let images: string[] = [];
-      try {
-        images = JSON.parse(product.images);
-      } catch {
-        images = [product.images];
-      }
-
-      return {
-        id: product.id,
-        name: product.name,
-        slug: product.slug,
-        categoryId: product.categoryId,
-        categoryName: product.category.name,
-        basePrice: product.basePrice,
-        images,
-        shortDescription: product.shortDescription,
-        stock: product.stock,
-        rating: product.rating,
-        score,
-        matchedReasons: Array.from(new Set(matchedReasons)),
-      };
-    });
-
-    // Filter items with positive score and sort descending
-    const results = scored
-      .filter((item: (typeof scored)[number]) => item.score > 0)
-      .sort((a: (typeof scored)[number], b: (typeof scored)[number]) => b.score - a.score);
+        return {
+          id: product.id,
+          name: product.name,
+          slug: product.slug,
+          categoryId: product.categoryId,
+          categoryName: product.category?.name || product.categoryId,
+          basePrice: product.basePrice,
+          images,
+          shortDescription: product.shortDescription,
+          stock: product.stock,
+          rating: product.rating,
+          score: normalizedScore,
+          matchedReasons: hybrid.matchedReasons,
+          cosineScore: hybrid.cosineScore,
+          keywordScore: hybrid.keywordScore,
+        };
+      })
+      .sort((a, b) => b.score - a.score);
 
     return NextResponse.json({
       success: true,
       query,
-      count: results.length,
-      data: results,
+      count: matchedProducts.length,
+      data: matchedProducts,
     });
   } catch (error) {
     console.error("GET /api/search/semantic error:", error);
     return NextResponse.json(
-      { success: false, message: "Lỗi khi tìm kiếm ngữ nghĩa." },
+      { success: false, message: "Lỗi hệ thống khi tìm kiếm vector ngữ nghĩa." },
       { status: 500 }
     );
   }
