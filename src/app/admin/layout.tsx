@@ -13,6 +13,8 @@ import {
   ExternalLink,
   Lock,
   ArrowRight,
+  MessageSquare,
+  LayoutTemplate,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -78,9 +80,19 @@ export default function AdminLayout({
       icon: <ShoppingBag className="w-4 h-4" />,
     },
     {
+      href: "/admin/chats",
+      label: "Live Chat & Hỗ Trợ",
+      icon: <MessageSquare className="w-4 h-4" />,
+    },
+    {
       href: "/admin/products",
       label: "Quản Lý Sản Phẩm",
       icon: <Cake className="w-4 h-4" />,
+    },
+    {
+      href: "/admin/homepage",
+      label: "Chỉnh Sửa Trang Chủ",
+      icon: <LayoutTemplate className="w-4 h-4" />,
     },
     {
       href: "/admin/custom-cakes",

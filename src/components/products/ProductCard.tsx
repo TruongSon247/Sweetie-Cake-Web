@@ -78,6 +78,11 @@ export default function ProductCard({ product, matchedReasons }: ProductCardProp
               -{discountPercent}%
             </span>
           )}
+          {product.images[0]?.startsWith("/uploads/") && (
+            <span className="bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 backdrop-blur-xs">
+              📸 Ảnh thật
+            </span>
+          )}
         </div>
 
         {/* Quick View Button overlay on desktop */}

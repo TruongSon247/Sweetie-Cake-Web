@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test tests/business-logic.test.mjs tests/ai-eval.test.mjs tests/payment-webhook.test.mjs tests/gemini-provider.test.mjs"
+    "test": "tsx --test tests/business-logic.test.mjs tests/ai-eval.test.mjs tests/payment-webhook.test.mjs tests/gemini-provider.test.mjs tests/admin-features.test.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

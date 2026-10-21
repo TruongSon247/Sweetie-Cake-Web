@@ -3,9 +3,26 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Sparkles, Clock, ShieldCheck, Heart } from "lucide-react";
+import { ArrowRight, Sparkles, Heart } from "lucide-react";
+import { HomepageConfig } from "@/lib/homepage-config";
 
-export default function HeroSection() {
+interface HeroSectionProps {
+  config?: HomepageConfig["hero"];
+}
+
+export default function HeroSection({ config }: HeroSectionProps) {
+  const badge = config?.badge || "Tiệm Bánh Haute Pâtisserie Thủ Công Độc Bản";
+  const titleLine1 = config?.titleLine1 || "Tuyệt Tác Bánh Kem Cho Khoảnh Khắc";
+  const titleHighlight = config?.titleHighlight || "Ngọt Ngào";
+  const subtitle =
+    config?.subtitle ||
+    "Nướng tươi theo yêu cầu từ 100% bơ lạt Pháp Paysan Breton, chocolate Valrhona và dâu tây tươi Đà Lạt. Mang trọn sự sang trọng và tinh tế đến bàn tiệc của bạn.";
+  const ctaPrimaryText = config?.ctaPrimaryText || "Khám Phá Thực Đơn Bánh";
+  const ctaPrimaryLink = config?.ctaPrimaryLink || "/products";
+  const ctaSecondaryText = config?.ctaSecondaryText || "Đặt Bánh Thiết Kế Riêng";
+  const ctaSecondaryLink = config?.ctaSecondaryLink || "/custom-cake";
+  const imageUrl = config?.imageUrl || "/images/cakes/hero-cake.jpg";
+
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-bakery-cream/70 via-[#FAF8F5] to-[#FAF8F5] pt-8 pb-16 lg:pt-14 lg:pb-24">
       {/* Decorative ambient background blurs */}
@@ -18,32 +35,33 @@ export default function HeroSection() {
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-bakery-chocolate/10 shadow-xs text-xs font-semibold text-bakery-chocolate">
               <Sparkles className="w-4 h-4 text-bakery-gold" />
-              <span>Tiệm Bánh Haute Pâtisserie Thủ Công Độc Bản</span>
+              <span>{badge}</span>
             </div>
 
             <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-extrabold text-bakery-chocolate leading-[1.15] tracking-tight">
-              Tuyệt Tác Bánh Kem Cho Khoảnh Khắc <span className="text-bakery-pink italic font-serif">Ngọt Ngào</span>
+              {titleLine1}{" "}
+              <span className="text-bakery-pink italic font-serif">{titleHighlight}</span>
             </h1>
 
             <p className="text-stone-600 text-base sm:text-lg leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Nướng tươi theo yêu cầu từ 100% bơ lạt Pháp Paysan Breton, chocolate Valrhona và dâu tây tươi Đà Lạt. Mang trọn sự sang trọng và tinh tế đến bàn tiệc của bạn.
+              {subtitle}
             </p>
 
             {/* CTAs */}
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-2">
               <Link
-                href="/products"
+                href={ctaPrimaryLink}
                 className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-bakery-chocolate text-white font-semibold text-sm hover:bg-bakery-chocolate-light transition shadow-warm flex items-center justify-center gap-2 group"
               >
-                Khám Phá Thực Đơn Bánh
+                {ctaPrimaryText}
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </Link>
               <Link
-                href="/custom-cake"
+                href={ctaSecondaryLink}
                 className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-white border border-bakery-chocolate/20 text-bakery-chocolate font-semibold text-sm hover:bg-bakery-cream transition flex items-center justify-center gap-2 shadow-xs"
               >
                 <Sparkles className="w-4 h-4 text-bakery-pink" />
-                Đặt Bánh Thiết Kế Riêng
+                {ctaSecondaryText}
               </Link>
             </div>
 
@@ -80,7 +98,7 @@ export default function HeroSection() {
           <div className="lg:col-span-5 relative">
             <div className="relative aspect-[4/3] sm:aspect-square rounded-3xl overflow-hidden shadow-2xl border-4 border-white">
               <Image
-                src="/images/cakes/hero-cake.jpg"
+                src={imageUrl}
                 alt="Bánh sinh nhật cao cấp Sweetie Cake"
                 fill
                 priority

@@ -144,3 +144,7 @@ export class AIProviderFactory {
     this.instance = null;
   }
 }
+
+export function getAIProvider(): AIProvider {
+  return AIProviderFactory.getProvider();
+}

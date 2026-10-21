@@ -1,35 +1,80 @@
 "use client";
 
-import React from "react";
-import { Sparkles, Phone, ShieldCheck, UserCheck, LogIn, LogOut, User } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Sparkles, Phone, ShieldCheck, UserCheck, LogIn, LogOut, User, Edit3 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
+import { HomepageConfig, DEFAULT_HOMEPAGE_CONFIG } from "@/lib/homepage-config";
 
 export default function AnnouncementBar() {
   const { user, role, isAuthenticated, toggleRole, logout } = useAuth();
   const isDev = process.env.NEXT_PUBLIC_APP_ENV !== "production" && process.env.NODE_ENV !== "production";
 
+  const [announcement, setAnnouncement] = useState<HomepageConfig["announcement"]>(
+    DEFAULT_HOMEPAGE_CONFIG.announcement
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchConfig = async () => {
+      try {
+        const res = await fetch("/api/settings/homepage");
+        const data = await res.json();
+        if (isMounted && res.ok && data.success && data.data?.announcement) {
+          setAnnouncement(data.data.announcement);
+        }
+      } catch {}
+    };
+    fetchConfig();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   return (
     <div className="bg-bakery-chocolate text-bakery-cream text-xs py-2 px-4 border-b border-bakery-chocolate-light">
       <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
         {/* Promotion highlights */}
-        <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
-          <span className="inline-flex items-center gap-1 bg-bakery-pink text-white px-2 py-0.5 rounded-full font-semibold text-[10px] uppercase tracking-wider">
-            Ưu đãi tháng 10
-          </span>
-          <span className="flex items-center gap-1.5 opacity-90">
-            <Sparkles className="w-3.5 h-3.5 text-bakery-gold" />
-            <span>
-              Miễn phí giao hàng hỏa tốc điều hòa cho đơn từ 500.000 ₫ &bull; Mã: <strong className="text-bakery-gold">FREESHIP</strong>
+        {announcement.enabled ? (
+          <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 bg-bakery-pink text-white px-2 py-0.5 rounded-full font-semibold text-[10px] uppercase tracking-wider">
+              {announcement.badge || "Ưu đãi"}
             </span>
-          </span>
-        </div>
+            <span className="flex items-center gap-1.5 opacity-90">
+              <Sparkles className="w-3.5 h-3.5 text-bakery-gold" />
+              <span>
+                {announcement.text}{" "}
+                {announcement.couponCode && (
+                  <>
+                    &bull; Mã: <strong className="text-bakery-gold">{announcement.couponCode}</strong>
+                  </>
+                )}
+              </span>
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-stone-300 text-[11px]">
+            <span>✨ Sweetie Cake &bull; Tiệm Bánh Haute Pâtisserie Thủ Công</span>
+          </div>
+        )}
 
-        {/* User Account / Role switcher */}
+        {/* User Account / Role switcher / Admin shortcut */}
         <div className="flex items-center gap-3 sm:gap-4 text-[11px]">
           <span className="hidden md:inline-flex items-center gap-1 opacity-80">
-            <Phone className="w-3 h-3" /> Hotline tư vấn: <strong className="text-white">1900 8888</strong>
+            <Phone className="w-3 h-3" /> Hotline tư vấn: <strong className="text-white">{announcement.hotline || "1900 8888"}</strong>
           </span>
+
+          {/* Admin shortcut button to edit homepage */}
+          {role === "admin" && (
+            <Link
+              href="/admin/homepage"
+              className="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white text-[10px] font-semibold px-2 py-0.5 rounded transition shadow-xs"
+              title="Chỉnh sửa nội dung trang chủ trực tiếp"
+            >
+              <Edit3 className="w-3 h-3 text-bakery-gold" />
+              <span>Sửa Trang Chủ</span>
+            </Link>
+          )}
 
           {/* Role switcher for Dev only */}
           {isDev && (

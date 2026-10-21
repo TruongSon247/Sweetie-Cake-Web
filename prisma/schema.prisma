@@ -165,3 +165,33 @@ model CustomCakeRequest {
   status              String   @default("PENDING_QUOTE") // "PENDING_QUOTE" | "QUOTED" | "CONFIRMED" | "REJECTED"
   adminNotes          String?
 }
+
+model ChatSession {
+  id                  String        @id @default(cuid())
+  customerName        String?       @default("Khách hàng")
+  customerPhone       String?
+  status              String        @default("AI_ACTIVE") // "AI_ACTIVE" | "WAITING_STAFF" | "STAFF_ACTIVE" | "CLOSED"
+  lastMessage         String?
+  unreadAdminCount    Int           @default(0)
+  unreadCustomerCount Int           @default(0)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  messages            ChatMessage[]
+}
+
+model ChatMessage {
+  id          String      @id @default(cuid())
+  sessionId   String
+  session     ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender      String      // "USER" | "AI" | "ADMIN"
+  senderName  String      // "Khách hàng" | "Trợ lý AI" | "Quản lý tiệm"
+  content     String
+  products    String?     // JSON string of attached product cards
+  createdAt   DateTime    @default(now())
+}
+
+model SiteSetting {
+  key       String   @id // e.g. "homepage_config"
+  value     String   // JSON string of configuration
+  updatedAt DateTime @updatedAt
+}
