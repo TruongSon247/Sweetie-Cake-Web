@@ -12,6 +12,10 @@ import {
   ExternalLink,
   CheckCircle2,
   Package,
+  Sparkles,
+  Lightbulb,
+  ChefHat,
+  RefreshCw,
 } from "lucide-react";
 import { StorageService } from "@/lib/storage";
 import { Order, CustomCakeRequest, Product } from "@/lib/types";
@@ -21,6 +25,33 @@ export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [customRequests, setCustomRequests] = useState<CustomCakeRequest[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [aiSummary, setAiSummary] = useState<{
+    summary: string;
+    insights: string[];
+    recommendations: string[];
+    orderCount?: number;
+    totalRevenue?: number;
+  } | null>(null);
+  const [isLoadingAi, setIsLoadingAi] = useState(false);
+
+  const fetchAiSummary = async () => {
+    try {
+      setIsLoadingAi(true);
+      const res = await fetch("/api/ai/admin-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "summarize-revenue" }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.data) {
+        setAiSummary(data.data);
+      }
+    } catch (err) {
+      console.error("AI summary error:", err);
+    } finally {
+      setIsLoadingAi(false);
+    }
+  };
 
   useEffect(() => {
     setOrders(StorageService.getOrders());
@@ -41,15 +72,93 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-8">
-      {/* Title */}
-      <div>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-bakery-chocolate">
-          Bảng Điều Khiển Quản Trị
-        </h1>
-        <p className="text-xs sm:text-sm text-stone-500 mt-1">
-          Tổng quan số liệu kinh doanh, trạng thái đơn hàng và yêu cầu từ khách hàng hôm nay.
-        </p>
+      {/* Title & Action */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-bakery-chocolate">
+            Bảng Điều Khiển Quản Trị
+          </h1>
+          <p className="text-xs sm:text-sm text-stone-500 mt-1">
+            Tổng quan số liệu kinh doanh, trạng thái đơn hàng và yêu cầu từ khách hàng hôm nay.
+          </p>
+        </div>
+
+        <button
+          onClick={fetchAiSummary}
+          disabled={isLoadingAi}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 border border-amber-300/80 text-xs font-bold transition shadow-xs self-start sm:self-auto disabled:opacity-60"
+        >
+          <Sparkles className={`w-4 h-4 text-amber-600 ${isLoadingAi ? "animate-spin" : ""}`} />
+          <span>{isLoadingAi ? "AI đang phân tích số liệu..." : "✨ AI Phân Tích Doanh Thu Tuần"}</span>
+        </button>
       </div>
+
+      {/* AI Copilot Insights Panel */}
+      {aiSummary && (
+        <div className="bg-gradient-to-br from-amber-50/90 via-rose-50/50 to-white rounded-3xl border border-amber-200/90 p-6 sm:p-7 shadow-xs space-y-4 animate-in fade-in-50 duration-300">
+          <div className="flex items-center justify-between pb-3 border-b border-amber-200/60">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
+                <ChefHat className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-serif font-bold text-sm text-stone-900">
+                  Báo Cáo Thông Minh Từ Trợ Lý Bếp Trưởng AI
+                </h3>
+                <p className="text-[11px] text-amber-800">
+                  Phân tích tự động dựa trên toàn bộ đơn hàng thực tế
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={fetchAiSummary}
+              disabled={isLoadingAi}
+              className="text-stone-400 hover:text-amber-800 p-1"
+              title="Làm mới phân tích"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingAi ? "animate-spin" : ""}`} />
+            </button>
+          </div>
+
+          <p className="text-xs text-stone-700 leading-relaxed font-medium">
+            {aiSummary.summary}
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            {/* Insights */}
+            <div className="bg-white/80 backdrop-blur-xs rounded-2xl p-4 border border-amber-100 space-y-2">
+              <span className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
+                Điểm Nhấn Vận Hành (Insights)
+              </span>
+              <ul className="space-y-1.5 text-[11px] text-stone-600">
+                {aiSummary.insights.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-1.5 leading-relaxed">
+                    <span className="text-amber-500 font-bold mt-0.5">&bull;</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Recommendations */}
+            <div className="bg-white/80 backdrop-blur-xs rounded-2xl p-4 border border-rose-100 space-y-2">
+              <span className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+                Khuyến Nghị Cho Bếp Trưởng & Bán Hàng
+              </span>
+              <ul className="space-y-1.5 text-[11px] text-stone-600">
+                {aiSummary.recommendations.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-1.5 leading-relaxed">
+                    <span className="text-rose-500 font-bold mt-0.5">&bull;</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">

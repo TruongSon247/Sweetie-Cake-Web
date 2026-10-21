@@ -7,6 +7,7 @@ import AnnouncementBar from "@/components/layout/AnnouncementBar";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import CartDrawer from "@/components/layout/CartDrawer";
+import ChatbotWidget from "@/components/chat/ChatbotWidget";
 
 export const metadata: Metadata = {
   title: "Sweetie Cake - Tiệm Bánh Kem & Bánh Sinh Nhật Cao Cấp",
@@ -46,6 +47,7 @@ export default function RootLayout({
               <main className="flex-1">{children}</main>
               <Footer />
               <CartDrawer />
+              <ChatbotWidget />
             </CartProvider>
           </AuthProvider>
         </ToastProvider>

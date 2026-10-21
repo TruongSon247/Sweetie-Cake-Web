@@ -30,6 +30,13 @@ export const COUPONS: Coupon[] = [
     minSpend: 1000000,
     description: "Giảm 100.000 ₫ cho đơn tiệc & bánh cưới từ 1.000.000 ₫",
   },
+  {
+    code: "SWEETIE100K",
+    discountType: "fixed",
+    discountValue: 100000,
+    minSpend: 1000000,
+    description: "Giảm 100.000 ₫ cho đơn tiệc & bánh cưới từ 1.000.000 ₫",
+  },
 ];
 
 /**

@@ -40,6 +40,11 @@ export default function CustomCakePage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [submittedRequestId, setSubmittedRequestId] = useState<string | null>(null);
 
+  // AI Assistant states
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [isAiAnalyzing, setIsAiAnalyzing] = useState(false);
+  const [aiAdvice, setAiAdvice] = useState<string | null>(null);
+
   // Dynamic estimated price calculation based on user selections
   const baseTiersPrice =
     tiers === "1 Tầng"
@@ -74,6 +79,49 @@ export default function CustomCakePage() {
         toast.success("Đã tải lên ảnh mẫu thành công!");
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const handleAiSuggest = async () => {
+    if (!aiPrompt.trim() && !imagePreview) {
+      toast.error("Vui lòng nhập mô tả ý tưởng hoặc tải lên ảnh mẫu bánh!");
+      return;
+    }
+
+    setIsAiAnalyzing(true);
+    try {
+      const res = await fetch("/api/ai/custom-cake-suggest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: aiPrompt.trim(),
+          imageBase64: imagePreview || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success && data.data) {
+        const s = data.data;
+        if (s.occasion) setOccasion(s.occasion);
+        if (s.servingsGuests) setServingsGuests(s.servingsGuests);
+        if (s.tiers) setTiers(s.tiers);
+        if (s.flavor) setFlavor(s.flavor);
+        if (s.filling) setFilling(s.filling);
+        if (s.frostingStyle) setFrostingStyle(s.frostingStyle);
+        if (s.messageOnCake) setMessageOnCake(s.messageOnCake);
+        if (s.chefAdvice) setAiAdvice(s.chefAdvice);
+
+        toast.success(
+          "AI phân tích thành công!",
+          "Đã tự động điền cấu hình bánh phù hợp. Bạn vẫn có thể tinh chỉnh các mục bên dưới."
+        );
+      } else {
+        toast.error("Phân tích thất bại", data.message);
+      }
+    } catch {
+      toast.error("Lỗi kết nối khi phân tích ý tưởng bánh.");
+    } finally {
+      setIsAiAnalyzing(false);
     }
   };
 
@@ -246,6 +294,56 @@ export default function CustomCakePage() {
                 <p className="text-stone-500 text-xs sm:text-sm mt-1">
                   Điền các thông số bạn mong muốn để thợ bánh Sweetie thực hiện chiếc bánh duy nhất dành riêng cho bạn.
                 </p>
+              </div>
+
+              {/* AI Assistant Generator Panel */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-pink-50/60 border border-amber-200/80 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-bakery-chocolate text-bakery-gold flex items-center justify-center shadow-xs">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-serif font-bold text-sm text-stone-900 flex items-center gap-1.5">
+                        <span>Trợ Lý Bếp Trưởng AI</span>
+                        <span className="bg-bakery-pink text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full uppercase">
+                          Mới
+                        </span>
+                      </h3>
+                      <p className="text-[11px] text-stone-500">
+                        Nhập mô tả ý tưởng hoặc tải ảnh mẫu — AI sẽ phân tích và tự điền form cho bạn
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                  <input
+                    type="text"
+                    placeholder="vd: Bánh sinh nhật bạn gái 20 tuổi, màu hồng pastel, mê dâu tây, tiệc 8 người..."
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    className="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs outline-none focus:border-bakery-chocolate text-stone-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAiSuggest}
+                    disabled={isAiAnalyzing || (!aiPrompt.trim() && !imagePreview)}
+                    className="px-4 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition flex items-center justify-center gap-1.5 disabled:opacity-50 shrink-0 shadow-xs"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-bakery-gold" />
+                    <span>{isAiAnalyzing ? "Đang phân tích..." : "AI Điền Mẫu Bánh"}</span>
+                  </button>
+                </div>
+
+                {aiAdvice && (
+                  <div className="p-3 bg-white/90 rounded-xl border border-amber-200/60 text-[11px] text-amber-900 flex items-start gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">
+                      <strong>Gợi ý bếp trưởng:</strong> {aiAdvice}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Step 1: Occasion & Scale */}

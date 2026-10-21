@@ -27,6 +27,37 @@ function ProductsContent() {
   const [specialFilter, setSpecialFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("featured");
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [semanticResults, setSemanticResults] = useState<Record<string, { score: number; reasons: string[] }>>({});
+  const [isSemanticSearching, setIsSemanticSearching] = useState(false);
+
+  // Debounced semantic search
+  React.useEffect(() => {
+    if (!searchQuery.trim() || searchQuery.trim().length < 2) {
+      setSemanticResults({});
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        setIsSemanticSearching(true);
+        const res = await fetch(`/api/search/semantic?q=${encodeURIComponent(searchQuery.trim())}`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.data)) {
+          const map: Record<string, { score: number; reasons: string[] }> = {};
+          data.data.forEach((item: any) => {
+            map[item.id] = { score: item.score, reasons: item.matchedReasons || [] };
+          });
+          setSemanticResults(map);
+        }
+      } catch (err) {
+        console.error("Semantic search client error:", err);
+      } finally {
+        setIsSemanticSearching(false);
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // Filter products logic
   const filteredProducts = useMemo(() => {
@@ -36,7 +67,7 @@ function ProductsContent() {
         return false;
       }
 
-      // Search filter
+      // Search filter (keyword or semantic)
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
         const matchName = product.name.toLowerCase().includes(query);
@@ -44,7 +75,8 @@ function ProductsContent() {
         const matchIngr = product.ingredients.some((i) =>
           i.toLowerCase().includes(query)
         );
-        if (!matchName && !matchDesc && !matchIngr) return false;
+        const matchSemantic = !!semanticResults[product.id];
+        if (!matchName && !matchDesc && !matchIngr && !matchSemantic) return false;
       }
 
       // Price filter
@@ -72,13 +104,20 @@ function ProductsContent() {
 
       return true;
     }).sort((a, b) => {
+      // Prioritize semantic score when search active
+      const scoreA = semanticResults[a.id]?.score || 0;
+      const scoreB = semanticResults[b.id]?.score || 0;
+      if (searchQuery.trim() && (scoreA > 0 || scoreB > 0) && sortBy === "featured") {
+        return scoreB - scoreA;
+      }
+
       if (sortBy === "price-asc") return a.basePrice - b.basePrice;
       if (sortBy === "price-desc") return b.basePrice - a.basePrice;
       if (sortBy === "rating") return b.rating - a.rating;
       if (sortBy === "reviews") return b.reviewCount - a.reviewCount;
       return 0; // Default
     });
-  }, [selectedCategory, searchQuery, priceRange, specialFilter, sortBy]);
+  }, [selectedCategory, searchQuery, priceRange, specialFilter, sortBy, semanticResults]);
 
   const resetFilters = () => {
     setSelectedCategory("all");
@@ -129,23 +168,33 @@ function ProductsContent() {
           </div>
 
           {/* Search Box */}
-          <div className="relative w-full md:w-80">
-            <input
-              type="text"
-              placeholder="Tìm kiếm theo tên hoặc hương vị..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-stone-200 rounded-xl px-4 py-2.5 pl-10 text-xs sm:text-sm outline-none focus:border-bakery-chocolate shadow-xs transition"
-            />
-            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
-                aria-label="Xoá từ khoá tìm kiếm"
-              >
-                <X className="w-4 h-4" />
-              </button>
+          <div className="w-full md:w-80">
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Tìm kiếm: 'ít ngọt', 'trẻ em', 'matcha'..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-white border border-stone-200 rounded-xl px-4 py-2.5 pl-10 pr-10 text-xs sm:text-sm outline-none focus:border-bakery-chocolate shadow-xs transition"
+              />
+              <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              {isSemanticSearching ? (
+                <Sparkles className="w-4 h-4 text-bakery-gold absolute right-3 top-1/2 -translate-y-1/2 animate-spin" />
+              ) : searchQuery ? (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                  aria-label="Xoá từ khoá tìm kiếm"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              ) : null}
+            </div>
+            {Object.keys(semanticResults).length > 0 && searchQuery && (
+              <p className="text-[11px] text-amber-700 flex items-center gap-1 mt-1 font-medium">
+                <Sparkles className="w-3 h-3 text-amber-500" />
+                Đã tối ưu kết quả bằng AI ngữ nghĩa
+              </p>
             )}
           </div>
         </div>
@@ -386,7 +435,11 @@ function ProductsContent() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    matchedReasons={semanticResults[product.id]?.reasons}
+                  />
                 ))}
               </div>
             )}

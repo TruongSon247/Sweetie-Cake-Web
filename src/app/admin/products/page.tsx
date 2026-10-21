@@ -22,6 +22,39 @@ export default function AdminProductsPage() {
   const [newStock, setNewStock] = useState(20);
   const [newDesc, setNewDesc] = useState("");
   const [newImage, setNewImage] = useState("/images/cakes/cake-strawberry-shortcake.jpg");
+  const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
+
+  const handleGenerateAIDesc = async () => {
+    if (!newName.trim()) {
+      toast.error("Vui lòng nhập tên bánh trước khi sinh mô tả bằng AI!");
+      return;
+    }
+
+    try {
+      setIsGeneratingDesc(true);
+      const res = await fetch("/api/ai/admin-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "generate-description",
+          productName: newName.trim(),
+          category: CATEGORIES.find((c) => c.id === newCategory)?.name || "Bánh kem tươi",
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success && data.data?.description) {
+        setNewDesc(data.data.description);
+        toast.success("AI đã tạo mô tả hương vị thành công!", newName);
+      } else {
+        toast.error(data.message || "Không thể tạo mô tả lúc này.");
+      }
+    } catch {
+      toast.error("Lỗi khi kết nối với Trợ lý AI.");
+    } finally {
+      setIsGeneratingDesc(false);
+    }
+  };
 
   const loadProducts = async () => {
     try {
@@ -385,15 +418,26 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
-                  Mô tả hương vị
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold text-stone-700">
+                    Mô tả hương vị
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleGenerateAIDesc}
+                    disabled={isGeneratingDesc}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-semibold hover:bg-amber-100 transition disabled:opacity-50"
+                  >
+                    <Sparkles className={`w-3.5 h-3.5 text-amber-600 ${isGeneratingDesc ? "animate-spin" : ""}`} />
+                    <span>{isGeneratingDesc ? "Đang viết..." : "✨ AI Viết Mô Tả"}</span>
+                  </button>
+                </div>
                 <textarea
-                  rows={2}
+                  rows={3}
                   placeholder="Cốt bánh xốp mịn, lớp kem tươi nhập khẩu..."
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-xs leading-relaxed"
                 />
               </div>
 

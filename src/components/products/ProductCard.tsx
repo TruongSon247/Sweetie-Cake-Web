@@ -3,16 +3,17 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Star, ShoppingBag, ArrowRight, Eye, Check } from "lucide-react";
+import { Star, ShoppingBag, ArrowRight, Eye, Check, Sparkles } from "lucide-react";
 import { Product } from "@/lib/types";
 import { formatVND } from "@/lib/formatters";
 import { useCart } from "@/context/CartContext";
 
 interface ProductCardProps {
   product: Product;
+  matchedReasons?: string[];
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product, matchedReasons }: ProductCardProps) {
   const { addItem } = useCart();
   const [isAdding, setIsAdding] = useState(false);
 
@@ -114,6 +115,21 @@ export default function ProductCard({ product }: ProductCardProps) {
           <p className="text-xs text-stone-500 mt-1 line-clamp-2 leading-relaxed">
             {product.shortDescription}
           </p>
+
+          {/* AI Semantic Matched Reasons */}
+          {matchedReasons && matchedReasons.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {matchedReasons.slice(0, 2).map((reason, idx) => (
+                <span
+                  key={idx}
+                  className="inline-flex items-center gap-1 text-[10px] bg-amber-50 text-amber-800 border border-amber-200/60 px-2 py-0.5 rounded-full font-medium"
+                >
+                  <Sparkles className="w-2.5 h-2.5 text-amber-600" />
+                  {reason}
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* Variant serving hint */}
           <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-stone-500">
