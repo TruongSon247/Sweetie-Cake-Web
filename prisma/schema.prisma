@@ -1,0 +1,152 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         String   @default("CUSTOMER") // "CUSTOMER" | "ADMIN"
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+}
+
+model Category {
+  id          String    @id
+  name        String
+  slug        String    @unique
+  description String
+  iconName    String
+  order       Int       @default(0)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id                  String        @id
+  name                String
+  slug                String        @unique
+  categoryId          String
+  category            Category      @relation(fields: [categoryId], references: [id])
+  basePrice           Int           // Price in VND
+  originalPrice       Int?          // Strike-through original price in VND
+  images              String        // JSON array of image URLs
+  shortDescription    String
+  description         String
+  ingredients         String        // JSON array of strings
+  allergens           String        // JSON array of strings
+  storageInstructions String
+  preparationHours    Int           @default(2)
+  isBestSeller        Boolean       @default(false)
+  isNewArrival        Boolean       @default(false)
+  isFeatured          Boolean       @default(false)
+  rating              Float         @default(5.0)
+  reviewCount         Int           @default(0)
+  stock               Int           @default(20)
+  variants            CakeVariant[]
+  orderItems          OrderItem[]
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}
+
+model CakeVariant {
+  id         String   @id
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name       String
+  sizeCm     Int
+  servings   String
+  priceDelta Int      @default(0) // VND difference from basePrice
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Coupon {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  discountType  String    // "PERCENT" | "FIXED"
+  discountValue Int       // percentage (e.g. 10) or fixed VND (e.g. 50000)
+  minSpend      Int       @default(0)
+  maxDiscount   Int?
+  description   String
+  isActive      Boolean   @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Order {
+  id               String      @id // e.g. "SW-849201"
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  userId           String?
+  user             User?       @relation(fields: [userId], references: [id])
+  customerName     String
+  customerPhone    String
+  customerEmail    String
+  city             String
+  district         String
+  ward             String
+  address          String
+  deliveryDate     String      // YYYY-MM-DD
+  deliveryTimeSlot String
+  notes            String?
+  subtotal         Int
+  discountAmount   Int         @default(0)
+  couponCode       String?
+  deliveryFee      Int         @default(0)
+  totalAmount      Int
+  paymentMethod    String      // "COD" | "VIETQR" | "CARD"
+  paymentStatus    String      @default("UNPAID") // "UNPAID" | "PAID" | "REFUNDED"
+  status           String      @default("PENDING") // "PENDING" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERING" | "DELIVERED" | "CANCELLED"
+  statusHistory    String      // JSON array of status transition events
+  items            OrderItem[]
+}
+
+model OrderItem {
+  id            String   @id @default(cuid())
+  orderId       String
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id])
+  productName   String
+  productImage  String
+  variantName   String
+  quantity      Int
+  unitPrice     Int
+  totalPrice    Int
+  customization String   // JSON customization (sweetness, message, candles, gift card)
+  createdAt     DateTime @default(now())
+}
+
+model CustomCakeRequest {
+  id                  String   @id // e.g. "REQ-1002"
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  customerName        String
+  customerPhone       String
+  customerEmail       String
+  occasion            String
+  servingsGuests      String
+  tiers               String
+  flavor              String
+  filling             String
+  frostingStyle       String
+  messageOnCake       String?
+  desiredDeliveryDate String
+  desiredDeliveryTime String
+  referenceImageUrl   String?
+  budgetEstimate      Int
+  quotedPrice         Int?
+  status              String   @default("PENDING_QUOTE") // "PENDING_QUOTE" | "QUOTED" | "CONFIRMED" | "REJECTED"
+  adminNotes          String?
+}

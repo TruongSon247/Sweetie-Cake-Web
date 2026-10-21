@@ -1,0 +1,238 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  Package,
+  Search,
+  Calendar,
+  ArrowRight,
+  Clock,
+  ExternalLink,
+  ShoppingBag,
+} from "lucide-react";
+import { StorageService } from "@/lib/storage";
+import { Order, OrderStatus } from "@/lib/types";
+import { formatVND, formatDate, getOrderStatusBadge, getOrderStatusLabel } from "@/lib/formatters";
+
+export default function AccountOrdersPage() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [lookupId, setLookupId] = useState("");
+
+  useEffect(() => {
+    setOrders(StorageService.getOrders());
+  }, []);
+
+  const filteredOrders = orders.filter((order) => {
+    if (filterStatus !== "all" && order.status !== filterStatus) {
+      return false;
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      const matchId = order.id.toLowerCase().includes(q);
+      const matchCustomer = order.customer.fullName.toLowerCase().includes(q);
+      const matchPhone = order.customer.phone.includes(q);
+      if (!matchId && !matchCustomer && !matchPhone) return false;
+    }
+    return true;
+  });
+
+  const handleLookupSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (lookupId.trim()) {
+      window.location.href = `/orders/${lookupId.trim().toUpperCase()}`;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F5] py-8 sm:py-12">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        {/* Breadcrumb */}
+        <nav className="flex items-center gap-2 text-xs text-stone-500">
+          <Link href="/" className="hover:text-bakery-chocolate transition">
+            Trang Chủ
+          </Link>
+          <span>/</span>
+          <span className="text-bakery-chocolate font-semibold">
+            Lịch Sử Đơn Hàng & Tra Cứu
+          </span>
+        </nav>
+
+        {/* Header & Quick Lookup Banner */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-xs">
+          <div>
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-bakery-chocolate">
+              Đơn Hàng Của Bạn
+            </h1>
+            <p className="text-stone-500 text-xs sm:text-sm mt-1">
+              Theo dõi lộ trình làm bánh, tiến độ giao xe lạnh và lịch sử mua sắm.
+            </p>
+          </div>
+
+          {/* Quick Lookup form for guests */}
+          <form
+            onSubmit={handleLookupSubmit}
+            className="flex items-center gap-2 bg-[#FAF8F5] p-2 rounded-2xl border border-stone-200"
+          >
+            <input
+              type="text"
+              placeholder="Nhập mã đơn (vd: SW-849201)"
+              value={lookupId}
+              onChange={(e) => setLookupId(e.target.value)}
+              className="bg-transparent text-xs sm:text-sm px-3 py-1.5 outline-none font-mono uppercase text-stone-900 w-48 sm:w-56"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition"
+            >
+              Tra cứu
+            </button>
+          </form>
+        </div>
+
+        {/* Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap gap-1.5 bg-stone-200/60 p-1 rounded-xl">
+            {[
+              { id: "all", label: "Tất cả đơn" },
+              { id: "pending", label: "Chờ xác nhận" },
+              { id: "preparing", label: "Đang làm bánh" },
+              { id: "delivering", label: "Đang giao" },
+              { id: "delivered", label: "Đã giao thành công" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setFilterStatus(tab.id)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  filterStatus === tab.id
+                    ? "bg-white text-bakery-chocolate shadow-xs"
+                    : "text-stone-600 hover:text-stone-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Search Input */}
+          <div className="relative w-full sm:w-64">
+            <input
+              type="text"
+              placeholder="Tìm theo tên hoặc SĐT..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-white border border-stone-200 rounded-xl px-4 py-2 pl-9 text-xs outline-none focus:border-bakery-chocolate"
+            />
+            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          </div>
+        </div>
+
+        {/* Orders List */}
+        {filteredOrders.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 text-center border border-stone-200/80 shadow-xs space-y-4">
+            <div className="w-16 h-16 rounded-full bg-bakery-cream flex items-center justify-center text-bakery-chocolate mx-auto">
+              <Package className="w-8 h-8 opacity-40" />
+            </div>
+            <h3 className="font-serif text-lg font-bold text-stone-900">
+              Không tìm thấy đơn hàng nào
+            </h3>
+            <p className="text-xs text-stone-500 max-w-sm mx-auto">
+              Chưa có đơn hàng nào khớp với điều kiện tìm kiếm hiện tại.
+            </p>
+            <Link
+              href="/products"
+              className="inline-block px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold"
+            >
+              Đặt bánh ngay
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredOrders.map((order) => {
+              const badge = getOrderStatusBadge(order.status);
+
+              return (
+                <div
+                  key={order.id}
+                  className="bg-white rounded-3xl p-6 border border-stone-200/80 shadow-xs hover:border-bakery-chocolate/20 transition-all space-y-4"
+                >
+                  {/* Order header row */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-stone-100">
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono font-bold text-base text-stone-900">
+                        #{order.id}
+                      </span>
+                      <span className="text-stone-300">&bull;</span>
+                      <span className="text-xs text-stone-500">
+                        Đặt ngày: {formatDate(order.createdAt)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-xs px-3 py-1 rounded-full font-bold border ${badge.bg} ${badge.text} ${badge.border}`}
+                      >
+                        {getOrderStatusLabel(order.status)}
+                      </span>
+                      <Link
+                        href={`/orders/${order.id}`}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-bakery-chocolate hover:text-bakery-pink ml-2"
+                      >
+                        Chi tiết lộ trình <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Items snapshot */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                    <div className="space-y-2">
+                      {order.items.map((item, idx) => (
+                        <div key={idx} className="flex items-center gap-3 text-xs">
+                          <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-stone-100 shrink-0 border">
+                            <Image
+                              src={item.productImage}
+                              alt={item.productName}
+                              fill
+                              className="object-cover"
+                              sizes="48px"
+                            />
+                          </div>
+                          <div>
+                            <p className="font-bold text-stone-900">
+                              {item.productName}
+                            </p>
+                            <p className="text-[11px] text-stone-500">
+                              {item.variantName} &times; {item.quantity}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-col md:items-end justify-center text-xs space-y-1 bg-[#FAF8F5] p-4 rounded-2xl md:bg-transparent md:p-0">
+                      <p className="text-stone-500">
+                        Giao đến: <strong>{order.delivery.address}</strong>
+                      </p>
+                      <p className="text-stone-500">
+                        Lịch giao: <strong>{order.delivery.deliveryDate}</strong> ({order.delivery.deliveryTimeSlot})
+                      </p>
+                      <p className="pt-1 text-stone-900 font-bold text-sm">
+                        Tổng thanh toán:{" "}
+                        <span className="font-serif text-lg text-bakery-chocolate">
+                          {formatVND(order.totalAmount)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

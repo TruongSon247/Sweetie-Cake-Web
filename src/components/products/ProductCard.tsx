@@ -1,0 +1,170 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { Star, ShoppingBag, ArrowRight, Eye, Check } from "lucide-react";
+import { Product } from "@/lib/types";
+import { formatVND } from "@/lib/formatters";
+import { useCart } from "@/context/CartContext";
+
+interface ProductCardProps {
+  product: Product;
+}
+
+export default function ProductCard({ product }: ProductCardProps) {
+  const { addItem } = useCart();
+  const [isAdding, setIsAdding] = useState(false);
+
+  const defaultVariant = product.variants[0];
+
+  const handleQuickAdd = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsAdding(true);
+
+    addItem(
+      product,
+      {
+        selectedVariantId: defaultVariant.id,
+        variantName: defaultVariant.name,
+        sweetnessLevel: "50% (Tiêu chuẩn)",
+      },
+      1
+    );
+
+    setTimeout(() => {
+      setIsAdding(false);
+    }, 1000);
+  };
+
+  const discountPercent =
+    product.originalPrice && product.originalPrice > product.basePrice
+      ? Math.round(
+          ((product.originalPrice - product.basePrice) / product.originalPrice) * 100
+        )
+      : null;
+
+  return (
+    <div className="group bg-white rounded-2xl border border-stone-200/70 overflow-hidden shadow-xs hover:shadow-warm transition-all duration-300 flex flex-col h-full">
+      {/* Image Container */}
+      <Link
+        href={`/products/${product.slug}`}
+        className="relative block aspect-square overflow-hidden bg-stone-100"
+      >
+        <Image
+          src={product.images[0] || "/images/cakes/hero-cake.jpg"}
+          alt={product.name}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          className="object-cover group-hover:scale-105 transition-transform duration-500"
+        />
+
+        {/* Badges */}
+        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+          {product.isBestSeller && (
+            <span className="bg-bakery-chocolate text-bakery-cream text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm">
+              Bán chạy
+            </span>
+          )}
+          {product.isNewArrival && (
+            <span className="bg-bakery-pink text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm">
+              Mới ra mắt
+            </span>
+          )}
+          {discountPercent && (
+            <span className="bg-emerald-600 text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-sm">
+              -{discountPercent}%
+            </span>
+          )}
+        </div>
+
+        {/* Quick View Button overlay on desktop */}
+        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+          <span className="bg-white/95 backdrop-blur-xs text-stone-900 text-xs font-semibold px-4 py-2 rounded-full shadow-md flex items-center gap-1.5 hover:bg-white transition transform translate-y-2 group-hover:translate-y-0 duration-300">
+            <Eye className="w-3.5 h-3.5 text-bakery-chocolate" /> Xem chi tiết
+          </span>
+        </div>
+      </Link>
+
+      {/* Product Details */}
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+        <div>
+          {/* Rating and Reviews */}
+          <div className="flex items-center gap-1.5 text-xs text-stone-500 mb-1.5">
+            <div className="flex items-center text-amber-500">
+              <Star className="w-3.5 h-3.5 fill-amber-400 stroke-amber-400" />
+              <span className="font-bold text-stone-800 ml-1">
+                {product.rating.toFixed(1)}
+              </span>
+            </div>
+            <span>&bull;</span>
+            <span>({product.reviewCount} đánh giá)</span>
+          </div>
+
+          {/* Title */}
+          <Link
+            href={`/products/${product.slug}`}
+            className="font-serif text-base font-bold text-stone-900 group-hover:text-bakery-pink transition line-clamp-1"
+          >
+            {product.name}
+          </Link>
+
+          {/* Short description */}
+          <p className="text-xs text-stone-500 mt-1 line-clamp-2 leading-relaxed">
+            {product.shortDescription}
+          </p>
+
+          {/* Variant serving hint */}
+          <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-stone-500">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-bakery-gold" />
+            <span>Từ {defaultVariant?.servings || "2-4 người"}</span>
+            <span>&bull;</span>
+            <span>{product.variants.length} kích thước</span>
+          </div>
+        </div>
+
+        {/* Pricing and Action */}
+        <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
+          <div>
+            <span className="font-serif text-lg font-bold text-bakery-chocolate block">
+              {formatVND(product.basePrice)}
+            </span>
+            {product.originalPrice && product.originalPrice > product.basePrice && (
+              <span className="text-xs text-stone-400 line-through">
+                {formatVND(product.originalPrice)}
+              </span>
+            )}
+          </div>
+
+          <button
+            onClick={handleQuickAdd}
+            disabled={isAdding || product.stock === 0}
+            className={`p-2.5 rounded-xl transition flex items-center gap-1.5 text-xs font-semibold ${
+              isAdding
+                ? "bg-emerald-600 text-white"
+                : product.stock === 0
+                ? "bg-stone-200 text-stone-400 cursor-not-allowed"
+                : "bg-bakery-cream text-bakery-chocolate hover:bg-bakery-chocolate hover:text-white"
+            }`}
+            title="Thêm nhanh kích thước tiêu chuẩn vào giỏ"
+            aria-label={`Thêm ${product.name} vào giỏ hàng`}
+          >
+            {isAdding ? (
+              <>
+                <Check className="w-4 h-4" /> Đã thêm
+              </>
+            ) : product.stock === 0 ? (
+              "Hết bánh"
+            ) : (
+              <>
+                <ShoppingBag className="w-4 h-4" />
+                <span className="hidden sm:inline">Chọn mua</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

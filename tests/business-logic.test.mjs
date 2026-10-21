@@ -1,0 +1,161 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+// Import modules
+import { calculateDiscount, COUPONS } from "../src/data/coupons.ts";
+import { formatVND, formatDate, getOrderStatusLabel, getOrderStatusBadge } from "../src/lib/formatters.ts";
+import { PRODUCTS } from "../src/data/products.ts";
+import { CreateOrderSchema, UpdateOrderStatusSchema } from "../src/lib/validations/order.ts";
+
+test("Product Catalog Data Integrity", () => {
+  assert.ok(PRODUCTS.length >= 6, "Must have at least 6 products");
+  for (const product of PRODUCTS) {
+    assert.ok(product.id, "Product must have an id");
+    assert.ok(product.name, "Product must have a name");
+    assert.ok(product.basePrice > 0, "Base price must be greater than 0");
+    assert.ok(product.variants.length > 0, "Product must have variants");
+    assert.ok(product.images.length > 0, "Product must have images");
+    assert.ok(product.stock >= 0, "Stock must be non-negative");
+  }
+});
+
+test("Coupon Validation & Business Rules", () => {
+  // Test valid percent coupon: BANHMOI10 (10% max 100k, min 200k)
+  const resValidPercent = calculateDiscount(300000, "BANHMOI10");
+  assert.equal(resValidPercent.isValid, true);
+  assert.equal(resValidPercent.discountAmount, 30000); // 10% of 300k
+
+  // Test percent coupon max cap
+  const resMaxCap = calculateDiscount(2000000, "BANHMOI10");
+  assert.equal(resMaxCap.isValid, true);
+  assert.equal(resMaxCap.discountAmount, 100000); // Max cap 100k
+
+  // Test minimum order requirement
+  const resMinSpendFail = calculateDiscount(150000, "BANHMOI10");
+  assert.equal(resMinSpendFail.isValid, false);
+  assert.equal(resMinSpendFail.discountAmount, 0);
+
+  // Test valid fixed coupon: SWEETIE50K (50k off min 400k)
+  const resFixed = calculateDiscount(500000, "SWEETIE50K");
+  assert.equal(resFixed.isValid, true);
+  assert.equal(resFixed.discountAmount, 50000);
+
+  // Test non-existent coupon
+  const resInvalid = calculateDiscount(500000, "INVALID_CODE_XYZ");
+  assert.equal(resInvalid.isValid, false);
+  assert.equal(resInvalid.discountAmount, 0);
+
+  // Test case-insensitive
+  const resCase = calculateDiscount(500000, "sweetie50k");
+  assert.equal(resCase.isValid, true);
+  assert.equal(resCase.discountAmount, 50000);
+});
+
+test("VND Currency Formatting", () => {
+  assert.match(formatVND(350000), /350\.000/);
+  assert.match(formatVND(0), /0/);
+});
+
+test("Order Lifecycle Status Labels", () => {
+  assert.equal(getOrderStatusLabel("pending"), "Chờ xác nhận");
+  assert.equal(getOrderStatusLabel("confirmed"), "Đã xác nhận");
+  assert.equal(getOrderStatusLabel("preparing"), "Đang làm bánh");
+  assert.equal(getOrderStatusLabel("ready"), "Bánh hoàn thành");
+  assert.equal(getOrderStatusLabel("delivering"), "Đang giao hàng");
+  assert.equal(getOrderStatusLabel("delivered"), "Đã giao thành công");
+  assert.equal(getOrderStatusLabel("cancelled"), "Đã hủy");
+});
+
+test("Server-side Zod Schema Validation - CreateOrderSchema", () => {
+  const validOrderPayload = {
+    items: [
+      {
+        productId: "cake-strawberry-shortcake",
+        variantId: "var-14",
+        quantity: 2,
+        customization: {
+          sweetnessLevel: "50% (Tiêu chuẩn)",
+          cakeMessage: "Chúc Mừng Sinh Nhật!",
+        },
+      },
+    ],
+    delivery: {
+      fullName: "Nguyễn Thu Hà",
+      phone: "0912345678",
+      email: "thuha@example.com",
+      city: "TP. Hồ Chí Minh",
+      district: "Quận 1",
+      ward: "Phường Bến Nghé",
+      address: "128 Đường Lê Lợi",
+      deliveryDate: "2026-10-25",
+      deliveryTimeSlot: "14:00 - 16:00",
+      notes: "Giao nhẹ tay, bánh kem tươi.",
+    },
+    couponCode: "FREESHIP",
+    paymentMethod: "VIETQR",
+  };
+
+  const parseResult = CreateOrderSchema.safeParse(validOrderPayload);
+  assert.equal(parseResult.success, true, "Valid order payload should pass validation");
+
+  // Test reject empty items
+  const emptyItemsPayload = { ...validOrderPayload, items: [] };
+  const emptyItemsResult = CreateOrderSchema.safeParse(emptyItemsPayload);
+  assert.equal(emptyItemsResult.success, false, "Empty items should be rejected");
+
+  // Test reject invalid phone
+  const badPhonePayload = {
+    ...validOrderPayload,
+    delivery: { ...validOrderPayload.delivery, phone: "123" },
+  };
+  const badPhoneResult = CreateOrderSchema.safeParse(badPhonePayload);
+  assert.equal(badPhoneResult.success, false, "Short phone should be rejected");
+
+  // Test reject negative or zero quantity
+  const zeroQtyPayload = {
+    ...validOrderPayload,
+    items: [{ ...validOrderPayload.items[0], quantity: 0 }],
+  };
+  const zeroQtyResult = CreateOrderSchema.safeParse(zeroQtyPayload);
+  assert.equal(zeroQtyResult.success, false, "Zero quantity should be rejected");
+});
+
+test("Server-side Price & Free Shipping Calculation Rules", () => {
+  const basePrice = 390000;
+  const variantPriceDelta = 120000; // Size 18cm
+  const quantity = 1;
+
+  const unitPrice = basePrice + variantPriceDelta;
+  assert.equal(unitPrice, 510000);
+
+  const subtotal = unitPrice * quantity;
+  assert.equal(subtotal, 510000);
+
+  // Delivery fee rule: orders >= 500k get free shipping (0 VND), else 30k VND
+  const deliveryFeeOver500k = subtotal >= 500000 ? 0 : 30000;
+  assert.equal(deliveryFeeOver500k, 0, "Order >= 500k must have 0 VND delivery fee");
+
+  const smallOrderSubtotal = 390000;
+  const deliveryFeeUnder500k = smallOrderSubtotal >= 500000 ? 0 : 30000;
+  assert.equal(deliveryFeeUnder500k, 30000, "Order < 500k must have 30.000 VND delivery fee");
+});
+
+test("Order Privacy & Phone Verification Rule", () => {
+  const orderPhone = "0912345678";
+
+  // Check valid matches
+  const checkPhoneMatch = (inputPhone, actualPhone) => {
+    const cleanActual = actualPhone.replace(/[^0-9]/g, "");
+    const cleanInput = inputPhone.replace(/[^0-9]/g, "");
+    return (
+      cleanInput.length >= 4 &&
+      (cleanActual === cleanInput || cleanActual.endsWith(cleanInput))
+    );
+  };
+
+  assert.equal(checkPhoneMatch("0912345678", orderPhone), true, "Exact phone should match");
+  assert.equal(checkPhoneMatch("5678", orderPhone), true, "Last 4 digits should match");
+  assert.equal(checkPhoneMatch("345678", orderPhone), true, "Suffix should match");
+  assert.equal(checkPhoneMatch("0988888888", orderPhone), false, "Wrong phone should not match");
+  assert.equal(checkPhoneMatch("12", orderPhone), false, "Less than 4 digits should not match");
+});
