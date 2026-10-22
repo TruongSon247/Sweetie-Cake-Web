@@ -175,7 +175,7 @@ export default function OrderTrackingPage() {
 
   const fetchOrder = React.useCallback(
     async (phoneVerify?: string) => {
-      if (!orderId) return;
+      if (!orderId) return false;
       try {
         const url = phoneVerify
           ? `/api/orders/${orderId}?phone=${encodeURIComponent(phoneVerify)}`
@@ -200,19 +200,15 @@ export default function OrderTrackingPage() {
           }
           return true;
         }
-      } catch {
-        // Fallback to localStorage
-      }
 
-      // Fallback: check StorageService
-      const local = StorageService.getOrderById(orderId);
-      if (local) {
-        setOrder(local);
-        setRequiresPhoneVerification(false);
-        return true;
+        // If server returns error or not found, clear order to show 404
+        setOrder(null);
+        return false;
+      } catch (err) {
+        console.error("fetchOrder error:", err);
+        setOrder(null);
+        return false;
       }
-
-      return false;
     },
     [orderId]
   );

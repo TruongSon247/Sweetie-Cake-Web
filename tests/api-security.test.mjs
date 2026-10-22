@@ -12,6 +12,8 @@ import { GET as getChatDetail, POST as postChatMessage } from "../src/app/api/ad
 import { POST as validateCoupon } from "../src/app/api/coupons/validate/route.ts";
 import { POST as postCustomCake, GET as getCustomCakes } from "../src/app/api/custom-cakes/route.ts";
 import { PATCH as patchCustomCake } from "../src/app/api/custom-cakes/[id]/route.ts";
+import { GET as getOrder } from "../src/app/api/orders/[id]/route.ts";
+import { StorageService } from "../src/lib/storage.ts";
 
 test("SEC-01: POST /api/products blocks unauthenticated requests and rejects x-dev-admin header", async () => {
   // 1. Unauthenticated request without headers -> 403
@@ -624,5 +626,23 @@ test("SEC-10: PATCH /api/custom-cakes/[id] enforces admin authentication and upd
     await testPrisma.customCakeRequest.delete({ where: { id: tempId } }).catch(() => {});
   }
 });
+
+test("SEC-11: Order Tracking & StorageService - Non-existent orders return 404, eliminating mock INITIAL_ORDERS fallback", async () => {
+  // 1. StorageService defaults to empty array in client environment without fabricated orders
+  const orders = StorageService.getOrders();
+  assert.equal(Array.isArray(orders), true);
+  assert.equal(orders.length, 0, "StorageService must not inject fake INITIAL_ORDERS");
+
+  const fakeOrder = StorageService.getOrderById("SW-849201");
+  assert.equal(fakeOrder, undefined, "Mock order SW-849201 must not exist in storage by default");
+
+  // 2. GET /api/orders/[id] for non-existent order ID must return 404
+  const req404 = new NextRequest("http://localhost:3000/api/orders/SW-NON-EXISTENT-9999");
+  const res404 = await getOrder(req404, { params: { id: "SW-NON-EXISTENT-9999" } });
+  assert.equal(res404.status, 404);
+  const data404 = await res404.json();
+  assert.equal(data404.success, false);
+});
+
 
 
