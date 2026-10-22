@@ -42,7 +42,7 @@ test.describe("Admin Operations & Dashboard Flow", () => {
     await expect(page).toHaveURL(/\/admin\/orders/);
 
     // Verify order management interface elements
-    const pageTitle = page.getByText(/Quản Lý Đơn Hàng/i);
+    const pageTitle = page.getByRole("heading", { name: /Quản Lý Đơn Hàng/i });
     await expect(pageTitle).toBeVisible();
   });
 
@@ -60,7 +60,7 @@ test.describe("Admin Operations & Dashboard Flow", () => {
     await page.goto("/admin/products");
     await expect(page).toHaveURL(/\/admin\/products/);
 
-    const productsHeader = page.getByText(/Danh Sách Sản Phẩm/i);
+    const productsHeader = page.getByRole("heading", { name: /Quản Lý Sản Phẩm Bánh/i });
     await expect(productsHeader).toBeVisible();
   });
 });

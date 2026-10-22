@@ -24,7 +24,7 @@ test.describe("Customer Journey & Checkout Flow", () => {
     page,
   }) => {
     // Navigate directly to a signature cake
-    await page.goto("/products/strawberry-chantilly");
+    await page.goto("/products/strawberry-chantilly-crown");
     await expect(page.locator("h1")).toContainText(/Strawberry/i);
 
     // Click Add to Cart button

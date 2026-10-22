@@ -12,7 +12,7 @@ test.describe("Real-time Multi-Context Data Synchronization", () => {
     const adminPage = await adminContext.newPage();
 
     // 2. Customer adds cake and places order
-    await customerPage.goto("/products/strawberry-chantilly");
+    await customerPage.goto("/products/strawberry-chantilly-crown");
     const addToCartBtn = customerPage.getByRole("button", {
       name: /Thêm Vào Giỏ/i,
     });
