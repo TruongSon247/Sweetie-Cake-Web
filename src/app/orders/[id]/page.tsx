@@ -638,15 +638,20 @@ export default function OrderTrackingPage() {
                     </span>
 
                     {isAdmin && (
-                      <button
-                        onClick={handleSimulatePayment}
-                        disabled={isSimulating}
-                        className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-[11px] font-bold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 disabled:opacity-50"
-                        title="Chức năng dành cho Quản trị viên kiểm tra hệ thống thanh toán tự động"
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />
-                        <span>{isSimulating ? "Đang khớp lệnh..." : "[Admin Demo] Bắn Webhook Khớp Lệnh"}</span>
-                      </button>
+                      <div className="flex flex-col items-end gap-1">
+                        <button
+                          onClick={handleSimulatePayment}
+                          disabled={isSimulating}
+                          className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-[11px] font-bold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 disabled:opacity-50"
+                          title="Chức năng giả lập dành riêng cho Quản trị viên kiểm tra hệ thống thanh toán tự động"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />
+                          <span>{isSimulating ? "Đang khớp lệnh..." : "[Mô Phỏng Admin] Bắn Webhook Khớp Lệnh"}</span>
+                        </button>
+                        <span className="text-[10px] text-stone-400 italic">
+                          * Môi trường thử nghiệm an toàn (Sandbox simulation)
+                        </span>
+                      </div>
                     )}
                   </div>
                 </div>

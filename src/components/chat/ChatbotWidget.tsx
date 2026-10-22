@@ -448,15 +448,17 @@ export default function ChatbotWidget() {
 
               <button
                 onClick={handleResetChat}
-                className="p-1.5 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer"
+                className="p-1.5 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer focus-visible:ring-2 focus-visible:ring-white"
                 title="Làm mới đoạn hội thoại"
+                aria-label="Làm mới đoạn hội thoại"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer"
+                className="p-1.5 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer focus-visible:ring-2 focus-visible:ring-white"
                 title="Thu nhỏ cửa sổ chat"
+                aria-label="Thu nhỏ cửa sổ chat"
               >
                 <X className="w-5 h-5" />
               </button>
