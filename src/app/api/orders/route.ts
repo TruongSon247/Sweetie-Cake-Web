@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CreateOrderSchema } from "@/lib/validations/order";
+import { calculateDiscount } from "@/data/coupons";
 import { z } from "zod";
 
 export async function GET(req: NextRequest) {
@@ -162,7 +163,10 @@ export async function POST(req: NextRequest) {
         where: { code: cleanCode },
       });
 
-      if (coupon && coupon.isActive) {
+      const now = new Date();
+      const isExpired = coupon?.expiresAt && new Date(coupon.expiresAt) < now;
+
+      if (coupon && coupon.isActive && !isExpired) {
         if (serverSubtotal >= coupon.minSpend) {
           if (coupon.discountType === "PERCENT") {
             let discount = Math.round((serverSubtotal * coupon.discountValue) / 100);
@@ -175,6 +179,12 @@ export async function POST(req: NextRequest) {
           }
           discountAmount = Math.min(discountAmount, serverSubtotal);
           validCouponCode = coupon.code;
+        }
+      } else if (!coupon) {
+        const staticCheck = calculateDiscount(serverSubtotal, cleanCode);
+        if (staticCheck.isValid) {
+          discountAmount = staticCheck.discountAmount;
+          validCouponCode = cleanCode;
         }
       }
     }

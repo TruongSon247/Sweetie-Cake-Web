@@ -9,6 +9,7 @@ import { PUT as putHomepage, POST as postHomepage } from "../src/app/api/setting
 import { POST as uploadImage } from "../src/app/api/admin/products/upload-image/route.ts";
 import { GET as getChats } from "../src/app/api/admin/chats/route.ts";
 import { GET as getChatDetail, POST as postChatMessage } from "../src/app/api/admin/chats/[id]/route.ts";
+import { POST as validateCoupon } from "../src/app/api/coupons/validate/route.ts";
 
 test("SEC-01: POST /api/products blocks unauthenticated requests and rejects x-dev-admin header", async () => {
   // 1. Unauthenticated request without headers -> 403
@@ -362,3 +363,110 @@ test("SEC-07: Soft-deletion via DELETE /api/products/[id] archives product and p
     await testPrisma.product.delete({ where: { id: prodId } });
   }
 });
+
+test("SEC-08: POST /api/coupons/validate verifies SQLite database coupons, expiration dates, and minSpend thresholds", async () => {
+  const codeValid = `TEST_VALID_${Date.now()}`;
+  const codeExpired = `TEST_EXPIRED_${Date.now()}`;
+  const codeInactive = `TEST_INACTIVE_${Date.now()}`;
+
+  // 1. Seed test coupons in test database
+  await testPrisma.coupon.createMany({
+    data: [
+      {
+        code: codeValid,
+        discountType: "PERCENT",
+        discountValue: 20,
+        minSpend: 200000,
+        maxDiscount: 50000,
+        description: "Giảm 20% tối đa 50k",
+        isActive: true,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days in future
+      },
+      {
+        code: codeExpired,
+        discountType: "FIXED",
+        discountValue: 30000,
+        minSpend: 100000,
+        description: "Mã đã hết hạn hôm qua",
+        isActive: true,
+        expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // expired 1 day ago
+      },
+      {
+        code: codeInactive,
+        discountType: "FIXED",
+        discountValue: 40000,
+        minSpend: 100000,
+        description: "Mã bị vô hiệu hóa",
+        isActive: false,
+      },
+    ],
+  });
+
+  try {
+    // 2. Test valid coupon with eligible subtotal (300,000 VND -> 20% is 60k, capped at maxDiscount 50k)
+    const reqValid = new NextRequest("http://localhost:3000/api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subtotal: 300000, couponCode: codeValid }),
+    });
+    const resValid = await validateCoupon(reqValid);
+    assert.equal(resValid.status, 200);
+    const dataValid = await resValid.json();
+    assert.equal(dataValid.isValid, true);
+    assert.equal(dataValid.discountAmount, 50000, "Should cap discount at maxDiscount");
+
+    // 3. Test valid coupon below minSpend (150,000 VND < 200,000 VND)
+    const reqMinSpend = new NextRequest("http://localhost:3000/api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subtotal: 150000, couponCode: codeValid }),
+    });
+    const resMinSpend = await validateCoupon(reqMinSpend);
+    assert.equal(resMinSpend.status, 200);
+    const dataMinSpend = await resMinSpend.json();
+    assert.equal(dataMinSpend.isValid, false);
+    assert.match(dataMinSpend.message, /tối thiểu/i);
+
+    // 4. Test expired coupon -> must be rejected
+    const reqExpired = new NextRequest("http://localhost:3000/api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subtotal: 300000, couponCode: codeExpired }),
+    });
+    const resExpired = await validateCoupon(reqExpired);
+    assert.equal(resExpired.status, 200);
+    const dataExpired = await resExpired.json();
+    assert.equal(dataExpired.isValid, false);
+    assert.match(dataExpired.message, /hết hạn/i);
+
+    // 5. Test inactive coupon -> must be rejected
+    const reqInactive = new NextRequest("http://localhost:3000/api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subtotal: 300000, couponCode: codeInactive }),
+    });
+    const resInactive = await validateCoupon(reqInactive);
+    assert.equal(resInactive.status, 200);
+    const dataInactive = await resInactive.json();
+    assert.equal(dataInactive.isValid, false);
+
+    // 6. Test fallback to static coupons (e.g. FREESHIP with subtotal >= 300,000)
+    const reqFallback = new NextRequest("http://localhost:3000/api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subtotal: 350000, couponCode: "FREESHIP" }),
+    });
+    const resFallback = await validateCoupon(reqFallback);
+    assert.equal(resFallback.status, 200);
+    const dataFallback = await resFallback.json();
+    assert.equal(dataFallback.isValid, true);
+    assert.equal(dataFallback.discountAmount, 30000);
+  } finally {
+    await testPrisma.coupon.deleteMany({
+      where: {
+        code: { in: [codeValid, codeExpired, codeInactive] },
+      },
+    });
+  }
+});
+

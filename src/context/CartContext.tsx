@@ -23,7 +23,7 @@ interface CartContextType {
   updateQuantity: (itemId: string, newQty: number) => void;
   removeItem: (itemId: string) => void;
   clearCart: () => void;
-  applyCoupon: (code: string) => { success: boolean; message: string };
+  applyCoupon: (code: string) => Promise<{ success: boolean; message: string }>;
   removeCoupon: () => void;
 }
 
@@ -35,6 +35,13 @@ const COUPON_STORAGE_KEY = "sweetie_cake_coupon_v1";
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [couponDetails, setCouponDetails] = useState<{
+    code: string;
+    discountType?: string;
+    discountValue?: number;
+    minSpend?: number;
+    maxDiscount?: number | null;
+  } | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const toast = useToast();
@@ -87,9 +94,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   // Discount calculation
   let discountAmount = 0;
   if (appliedCoupon && subtotal > 0) {
-    const res = calculateDiscount(subtotal, appliedCoupon);
-    if (res.isValid) {
-      discountAmount = res.discountAmount;
+    if (couponDetails && couponDetails.code === appliedCoupon) {
+      if (!couponDetails.minSpend || subtotal >= couponDetails.minSpend) {
+        if (couponDetails.discountType === "PERCENT" && couponDetails.discountValue) {
+          let disc = Math.round((subtotal * couponDetails.discountValue) / 100);
+          if (couponDetails.maxDiscount && disc > couponDetails.maxDiscount) {
+            disc = couponDetails.maxDiscount;
+          }
+          discountAmount = Math.min(disc, subtotal);
+        } else if (couponDetails.discountValue) {
+          discountAmount = Math.min(couponDetails.discountValue, subtotal);
+        }
+      }
+    } else {
+      const res = calculateDiscount(subtotal, appliedCoupon);
+      if (res.isValid) {
+        discountAmount = res.discountAmount;
+      }
     }
   }
 
@@ -166,20 +187,52 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setAppliedCoupon(null);
   };
 
-  const applyCoupon = (code: string): { success: boolean; message: string } => {
-    const res = calculateDiscount(subtotal, code);
-    if (res.isValid) {
-      setAppliedCoupon(code.toUpperCase());
-      toast.success("Áp dụng mã giảm giá thành công!", res.message);
-      return { success: true, message: res.message };
-    } else {
-      toast.error("Không thể áp dụng mã", res.message);
-      return { success: false, message: res.message };
+  const applyCoupon = async (
+    code: string
+  ): Promise<{ success: boolean; message: string }> => {
+    const clean = code.trim().toUpperCase();
+    if (!clean) {
+      return { success: false, message: "Vui lòng nhập mã giảm giá." };
+    }
+
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subtotal, couponCode: clean }),
+      });
+      const data = await res.json();
+      if (res.ok && (data.success || data.isValid)) {
+        setAppliedCoupon(clean);
+        if (data.coupon) {
+          setCouponDetails(data.coupon);
+        }
+        toast.success(
+          "Áp dụng mã giảm giá thành công!",
+          data.message || `Đã áp dụng mã ${clean}`
+        );
+        return { success: true, message: data.message || "Áp dụng thành công" };
+      } else {
+        toast.error("Không thể áp dụng mã", data.message || "Mã không hợp lệ.");
+        return { success: false, message: data.message || "Mã không hợp lệ" };
+      }
+    } catch {
+      // Local fallback
+      const localRes = calculateDiscount(subtotal, clean);
+      if (localRes.isValid) {
+        setAppliedCoupon(clean);
+        toast.success("Áp dụng mã giảm giá thành công!", localRes.message);
+        return { success: true, message: localRes.message };
+      } else {
+        toast.error("Không thể áp dụng mã", localRes.message);
+        return { success: false, message: localRes.message };
+      }
     }
   };
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
+    setCouponDetails(null);
     toast.info("Đã gỡ mã giảm giá");
   };
 
