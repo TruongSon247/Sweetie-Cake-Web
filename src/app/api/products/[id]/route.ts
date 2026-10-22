@@ -50,12 +50,30 @@ export async function DELETE(
 
     const productId = existing.id;
 
-    // Clean up order items referencing this product so the product can be completely deleted
-    await prisma.orderItem.deleteMany({
+    // Check if any customer order items reference this product
+    const orderItemsCount = await prisma.orderItem.count({
       where: { productId },
     });
 
-    // Delete variants first
+    if (orderItemsCount > 0) {
+      // Soft-delete / Archive product to protect customer order history and invoices
+      await prisma.product.update({
+        where: { id: productId },
+        data: {
+          stock: 0,
+          badge: "Đã ngừng bán",
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        archived: true,
+        message:
+          "Sản phẩm đã có trong lịch sử đơn hàng của khách. Hệ thống đã lưu trữ và chuyển sang trạng thái Ngừng kinh doanh để bảo toàn hoá đơn.",
+      });
+    }
+
+    // If no order items exist, delete variants first and then product
     await prisma.cakeVariant.deleteMany({
       where: { productId },
     });
@@ -66,7 +84,7 @@ export async function DELETE(
 
     return NextResponse.json({
       success: true,
-      message: "Đã xoá sản phẩm bánh thành công!",
+      message: "Đã xoá hoàn toàn sản phẩm khỏi hệ thống!",
     });
   } catch (error) {
     console.error("DELETE /api/products/[id] error:", error);

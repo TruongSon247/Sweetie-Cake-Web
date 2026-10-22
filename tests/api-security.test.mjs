@@ -195,3 +195,170 @@ test("SEC-06: Chat Guest Possession Token & Customer Phone PII Protection", asyn
   const resStaffNoToken = await postReqStaff(reqStaffNoToken);
   assert.equal(resStaffNoToken.status, 403, "Staff request without token must be rejected with 403");
 });
+
+test("VERIFY-BUG-DATA-01: Evidence that prisma.orderItem.deleteMany wipes order items from customer order", async () => {
+  const prodId = `cake-test-wipe-${Date.now()}`;
+  const orderId = `SW-TEST-WIPE-${Date.now()}`;
+
+  // 1. Create a test product
+  await testPrisma.product.create({
+    data: {
+      id: prodId,
+      name: "Bánh Kiểm Tra Xóa Đơn",
+      slug: `cake-test-wipe-${Date.now()}`,
+      categoryId: "banh-sinh-nhat",
+      basePrice: 200000,
+      images: "[]",
+      shortDescription: "Mô tả",
+      description: "Chi tiết",
+      ingredients: "[]",
+      allergens: "[]",
+      storageInstructions: "Bảo quản",
+      stock: 10,
+    },
+  });
+
+  // 2. Create customer order containing this product
+  await testPrisma.order.create({
+    data: {
+      id: orderId,
+      customerName: "Khách Bị Mất Bánh",
+      customerPhone: "0909000111",
+      customerEmail: "victim@test.vn",
+      address: "123 Đường Test",
+      ward: "Phường 1",
+      district: "Quận 1",
+      city: "Hồ Chí Minh",
+      deliveryDate: "2026-10-30",
+      deliveryTimeSlot: "14:00 - 16:00",
+      subtotal: 200000,
+      totalAmount: 200000,
+      paymentMethod: "COD",
+      paymentStatus: "UNPAID",
+      status: "PENDING",
+      statusHistory: "[]",
+      items: {
+        create: [
+          {
+            productId: prodId,
+            productName: "Bánh Kiểm Tra Xóa Đơn",
+            productImage: "/cake.png",
+            variantName: "Size 16cm",
+            quantity: 1,
+            unitPrice: 200000,
+            totalPrice: 200000,
+            customization: "{}",
+          },
+        ],
+      },
+    },
+  });
+
+  // Verify item is currently in the order
+  const beforeCount = await testPrisma.orderItem.count({ where: { orderId } });
+  assert.equal(beforeCount, 1, "Order must initially have 1 item");
+
+  // Replicate current route.ts:51-55:
+  // await prisma.orderItem.deleteMany({ where: { productId } });
+  await testPrisma.orderItem.deleteMany({ where: { productId: prodId } });
+
+  // Verify that the customer's order item is NOW WIPED OUT (0 items left)
+  const afterCount = await testPrisma.orderItem.count({ where: { orderId } });
+  assert.equal(afterCount, 0, "Confirms BUG-DATA-01: Order item was wiped from customer history!");
+
+  // Cleanup
+  await testPrisma.order.delete({ where: { id: orderId } });
+  await testPrisma.product.delete({ where: { id: prodId } });
+});
+
+test("SEC-07: Soft-deletion via DELETE /api/products/[id] archives product and preserves order items", async () => {
+  const prodId = `cake-test-soft-${Date.now()}`;
+  const orderId = `SW-TEST-SOFT-${Date.now()}`;
+
+  // 1. Create a test product
+  await testPrisma.product.create({
+    data: {
+      id: prodId,
+      name: "Bánh Sinh Nhật Soft Delete",
+      slug: `cake-test-soft-${Date.now()}`,
+      categoryId: "banh-sinh-nhat",
+      basePrice: 350000,
+      images: "[]",
+      shortDescription: "Mô tả",
+      description: "Chi tiết",
+      ingredients: "[]",
+      allergens: "[]",
+      storageInstructions: "Bảo quản",
+      stock: 15,
+    },
+  });
+
+  // 2. Create customer order containing this product
+  await testPrisma.order.create({
+    data: {
+      id: orderId,
+      customerName: "Khách Hàng Được Bảo Vệ",
+      customerPhone: "0909999888",
+      customerEmail: "protected@test.vn",
+      address: "456 Pasteur",
+      ward: "Bến Nghé",
+      district: "Quận 1",
+      city: "Hồ Chí Minh",
+      deliveryDate: "2026-10-31",
+      deliveryTimeSlot: "10:00 - 12:00",
+      subtotal: 350000,
+      totalAmount: 350000,
+      paymentMethod: "COD",
+      paymentStatus: "UNPAID",
+      status: "PENDING",
+      statusHistory: "[]",
+      items: {
+        create: [
+          {
+            productId: prodId,
+            productName: "Bánh Sinh Nhật Soft Delete",
+            productImage: "/cake.png",
+            variantName: "Size 18cm",
+            quantity: 1,
+            unitPrice: 350000,
+            totalPrice: 350000,
+            customization: "{}",
+          },
+        ],
+      },
+    },
+  });
+
+  // Mock NextAuth session to ADMIN
+  const nextAuth = await import("next-auth/next");
+  const originalGetSession = nextAuth.getServerSession;
+  nextAuth.getServerSession = async () => ({
+    user: { id: "admin-id", role: "ADMIN", name: "Admin Test" },
+  });
+
+  try {
+    const req = new NextRequest(`http://localhost:3000/api/products/${prodId}`, {
+      method: "DELETE",
+    });
+    const res = await deleteProduct(req, { params: { id: prodId } });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.success, true);
+    assert.equal(data.archived, true, "Must flag product as archived (soft-deleted)");
+
+    // CRITICAL: Order items in customer's order must NOT be deleted!
+    const orderItemsCount = await testPrisma.orderItem.count({ where: { orderId } });
+    assert.equal(orderItemsCount, 1, "Customer order item must remain intact!");
+
+    // Product should still exist in DB but marked as discontinued with 0 stock
+    const updatedProd = await testPrisma.product.findUnique({ where: { id: prodId } });
+    assert.ok(updatedProd, "Product record must exist to satisfy foreign keys");
+    assert.equal(updatedProd.stock, 0, "Archived product stock must be set to 0");
+    assert.equal(updatedProd.badge, "Đã ngừng bán", "Product badge must indicate discontinued");
+  } finally {
+    nextAuth.getServerSession = originalGetSession;
+    await testPrisma.order.delete({ where: { id: orderId } });
+    await testPrisma.cakeVariant.deleteMany({ where: { productId: prodId } });
+    await testPrisma.product.delete({ where: { id: prodId } });
+  }
+});
