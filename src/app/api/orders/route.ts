@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { CreateOrderSchema } from "@/lib/validations/order";
 import { calculateDiscount } from "@/data/coupons";
 import { z } from "zod";
+import { getClientIp, checkIpRateLimit } from "@/lib/rate-limiter";
 
 export async function GET(req: NextRequest) {
   try {
@@ -74,6 +75,21 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const ipLimit = checkIpRateLimit(ip, "order_create", 30, 60 * 1000);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Quá nhiều yêu cầu từ IP của bạn. Vui lòng thử lại sau ${ipLimit.retryAfterSeconds} giây.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     let session = null;
     try {
       session = await getServerSession(authOptions);
@@ -112,7 +128,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Check soft-deleted / archived status for old carts
-      if (product.isActive === false) {
+      if ((product as any).isActive === false) {
         return NextResponse.json(
           {
             success: false,

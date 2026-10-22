@@ -14,6 +14,11 @@ import { POST as postCustomCake, GET as getCustomCakes } from "../src/app/api/cu
 import { PATCH as patchCustomCake } from "../src/app/api/custom-cakes/[id]/route.ts";
 import { GET as getOrder } from "../src/app/api/orders/[id]/route.ts";
 import { POST as postOrder } from "../src/app/api/orders/route.ts";
+import { POST as postCoupon } from "../src/app/api/coupons/route.ts";
+import { POST as simulateWebhook } from "../src/app/api/admin/simulate-webhook/route.ts";
+import { POST as adminAssistant } from "../src/app/api/ai/admin-assistant/route.ts";
+import { PATCH as patchOrderStatus } from "../src/app/api/orders/[id]/status/route.ts";
+import { resetRateLimiterForTesting } from "../src/lib/rate-limiter.ts";
 import { StorageService } from "../src/lib/storage.ts";
 
 test("SEC-01: POST /api/products blocks unauthenticated requests and rejects x-dev-admin header", async () => {
@@ -799,6 +804,252 @@ test("SEC-12: POST /api/orders atomic conditional transactions prevent race cond
     }
     await testPrisma.cakeVariant.deleteMany({ where: { productId: prodId } }).catch(() => {});
     await testPrisma.product.delete({ where: { id: prodId } }).catch(() => {});
+  }
+});
+
+test("AUTH-NEW-01: API RBAC Matrix - All protected admin routes reject Anonymous, CUSTOMER, and Session Errors (Fail-Closed)", async () => {
+  const nextAuth = await import("next-auth/next");
+  const originalGetSession = nextAuth.getServerSession;
+
+  const testCases = [
+    { name: "Anonymous (null session)", sessionFn: async () => null },
+    { name: "CUSTOMER role session", sessionFn: async () => ({ user: { id: "cust-test-1", role: "CUSTOMER", name: "Khách Thường" } }) },
+    { name: "Session Error / Corrupted (Fail-Closed)", sessionFn: async () => { throw new Error("JWT Decryption Error"); } },
+  ];
+
+  try {
+    for (const tc of testCases) {
+      nextAuth.getServerSession = tc.sessionFn;
+
+      // 1. GET /api/admin/chats
+      const res1 = await getChats(new NextRequest("http://localhost:3000/api/admin/chats"));
+      assert.equal(res1.status, 403, `[${tc.name}] GET /api/admin/chats must return 403`);
+
+      // 2. GET /api/admin/chats/[id]
+      const res2 = await getChatDetail(new NextRequest("http://localhost:3000/api/admin/chats/test-session-1"), { params: { id: "test-session-1" } });
+      assert.equal(res2.status, 403, `[${tc.name}] GET /api/admin/chats/[id] must return 403`);
+
+      // 3. POST /api/admin/chats/[id]
+      const res3 = await postChatMessage(new NextRequest("http://localhost:3000/api/admin/chats/test-session-1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "send", content: "test" }),
+      }), { params: { id: "test-session-1" } });
+      assert.equal(res3.status, 403, `[${tc.name}] POST /api/admin/chats/[id] must return 403`);
+
+      // 4. POST /api/admin/products/upload-image
+      const res4 = await uploadImage(new NextRequest("http://localhost:3000/api/admin/products/upload-image", { method: "POST" }));
+      assert.equal(res4.status, 403, `[${tc.name}] POST /api/admin/products/upload-image must return 403`);
+
+      // 5. POST /api/admin/simulate-webhook
+      const res5 = await simulateWebhook(new NextRequest("http://localhost:3000/api/admin/simulate-webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: "SW-849201" }),
+      }));
+      assert.equal(res5.status, 403, `[${tc.name}] POST /api/admin/simulate-webhook must return 403`);
+
+      // 6. POST /api/ai/admin-assistant
+      const res6 = await adminAssistant(new NextRequest("http://localhost:3000/api/ai/admin-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "generate-description", productName: "Bánh Test" }),
+      }));
+      assert.equal(res6.status, 403, `[${tc.name}] POST /api/ai/admin-assistant must return 403`);
+
+      // 7. POST /api/coupons
+      const res7 = await postCoupon(new NextRequest("http://localhost:3000/api/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: "HACK99", discountType: "PERCENT", discountValue: 50, description: "Hack" }),
+      }));
+      assert.equal(res7.status, 403, `[${tc.name}] POST /api/coupons must return 403`);
+
+      // 8. GET /api/custom-cakes
+      const res8 = await getCustomCakes(new NextRequest("http://localhost:3000/api/custom-cakes"));
+      assert.equal(res8.status, 403, `[${tc.name}] GET /api/custom-cakes must return 403`);
+
+      // 9. PATCH /api/custom-cakes/[id]
+      const res9 = await patchCustomCake(new NextRequest("http://localhost:3000/api/custom-cakes/REQ-1002", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "QUOTED", quotedPrice: 100000 }),
+      }), { params: { id: "REQ-1002" } });
+      assert.equal(res9.status, 403, `[${tc.name}] PATCH /api/custom-cakes/[id] must return 403`);
+
+      // 10. POST /api/products
+      const res10 = await postProduct(new NextRequest("http://localhost:3000/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Bánh Hack" }),
+      }));
+      assert.equal(res10.status, 403, `[${tc.name}] POST /api/products must return 403`);
+
+      // 11. PUT /api/products/[id]
+      const res11 = await putProduct(new NextRequest("http://localhost:3000/api/products/cake-strawberry-shortcake", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Bánh Sửa Hack" }),
+      }), { params: { id: "cake-strawberry-shortcake" } });
+      assert.equal(res11.status, 403, `[${tc.name}] PUT /api/products/[id] must return 403`);
+
+      // 12. DELETE /api/products/[id]
+      const res12 = await deleteProduct(new NextRequest("http://localhost:3000/api/products/cake-strawberry-shortcake", {
+        method: "DELETE",
+      }), { params: { id: "cake-strawberry-shortcake" } });
+      assert.equal(res12.status, 403, `[${tc.name}] DELETE /api/products/[id] must return 403`);
+
+      // 13. PUT /api/settings/homepage
+      const res13 = await putHomepage(new NextRequest("http://localhost:3000/api/settings/homepage", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ heroTitle: "Hacked Title" }),
+      }));
+      assert.equal(res13.status, 403, `[${tc.name}] PUT /api/settings/homepage must return 403`);
+
+      // 14. POST /api/settings/homepage
+      const res14 = await postHomepage(new NextRequest("http://localhost:3000/api/settings/homepage", {
+        method: "POST",
+      }));
+      assert.equal(res14.status, 403, `[${tc.name}] POST /api/settings/homepage must return 403`);
+
+      // 15. PATCH /api/orders/[id]/status (Arbitrary admin status transition to PREPARING)
+      const res15 = await patchOrderStatus(new NextRequest("http://localhost:3000/api/orders/SW-849201/status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "PREPARING" }),
+      }), { params: { id: "SW-849201" } });
+      assert.equal(res15.status, 403, `[${tc.name}] PATCH /api/orders/[id]/status (admin status) must return 403`);
+    }
+  } finally {
+    nextAuth.getServerSession = originalGetSession;
+  }
+});
+
+test("AUTH-NEW-02: Zero Side-Effects - Unauthorized mutations leave database 100% untouched", async () => {
+  const nextAuth = await import("next-auth/next");
+  const originalGetSession = nextAuth.getServerSession;
+
+  // Mock as unauthorized CUSTOMER
+  nextAuth.getServerSession = async () => ({
+    user: { id: "attacker-cust", role: "CUSTOMER", name: "Attacker" },
+  });
+
+  try {
+    const couponCountBefore = await testPrisma.coupon.count();
+    const productCountBefore = await testPrisma.product.count();
+    const orderBefore = await testPrisma.order.findUnique({ where: { id: "SW-849201" } });
+
+    // Attempt 1: Unauthorized coupon creation
+    const resCoupon = await postCoupon(new NextRequest("http://localhost:3000/api/coupons", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: "UNAUTH_COUPON_100",
+        discountType: "FIXED",
+        discountValue: 100000,
+        description: "Zero side effect test",
+      }),
+    }));
+    assert.equal(resCoupon.status, 403);
+    const couponCountAfter = await testPrisma.coupon.count();
+    assert.equal(couponCountAfter, couponCountBefore, "Coupon table count must NOT increase on 403");
+
+    // Attempt 2: Unauthorized product creation
+    const resProduct = await postProduct(new NextRequest("http://localhost:3000/api/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Bánh Xâm Nhập Bất Hợp Pháp",
+        categoryId: "banh-sinh-nhat",
+        basePrice: 500000,
+        shortDescription: "Mô tả test",
+        description: "Mô tả chi tiết",
+        storageInstructions: "Bảo quản lạnh",
+        ingredients: ["Bơ", "Sữa"],
+        allergens: ["Sữa"],
+        images: ["/test.jpg"],
+      }),
+    }));
+    assert.equal(resProduct.status, 403);
+    const productCountAfter = await testPrisma.product.count();
+    assert.equal(productCountAfter, productCountBefore, "Product table count must NOT increase on 403");
+
+    // Attempt 3: Unauthorized order status change
+    const resOrder = await patchOrderStatus(new NextRequest("http://localhost:3000/api/orders/SW-849201/status", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "READY" }),
+    }), { params: { id: "SW-849201" } });
+    assert.equal(resOrder.status, 403);
+    const orderAfter = await testPrisma.order.findUnique({ where: { id: "SW-849201" } });
+    assert.equal(orderAfter?.status, orderBefore?.status, "Order status in DB must NOT change on 403");
+  } finally {
+    nextAuth.getServerSession = originalGetSession;
+  }
+});
+
+test("AUTH-NEW-03: Rate Limiting & Payload Size Constraints on POST /api/custom-cakes and POST /api/orders", async () => {
+  resetRateLimiterForTesting();
+
+  try {
+    // 1. Oversized Base64 image payload on POST /api/custom-cakes (> 7MB Base64 string)
+    const oversizedBase64 = "data:image/jpeg;base64," + "A".repeat(8 * 1024 * 1024);
+    const reqOversized = new NextRequest("http://localhost:3000/api/custom-cakes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customerName: "Nguyễn Văn Thử",
+        customerPhone: "0912345678",
+        occasion: "Sinh nhật",
+        servingsGuests: "10 người",
+        tiers: "1 Tầng",
+        flavor: "Vani",
+        filling: "Dâu tây",
+        frostingStyle: "Kem tươi",
+        desiredDeliveryDate: "2026-11-20",
+        desiredDeliveryTime: "10:00 - 12:00",
+        referenceImageUrl: oversizedBase64,
+      }),
+    });
+    const resOversized = await postCustomCake(reqOversized);
+    assert.equal(resOversized.status, 400, "Oversized image payload must be rejected with 400 Bad Request");
+    const dataOversized = await resOversized.json();
+    assert.match(dataOversized.message, /vượt quá 5MB/i);
+
+    // 2. IP Rate limiting on POST /api/custom-cakes (20 requests limit)
+    const testIp = "203.0.113.88";
+    let hitRateLimit = false;
+    for (let i = 0; i < 25; i++) {
+      const reqRate = new NextRequest("http://localhost:3000/api/custom-cakes", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": testIp,
+        },
+        body: JSON.stringify({
+          customerName: `Khách Spam ${i}`,
+          customerPhone: "0912345678",
+          occasion: "Sinh nhật",
+          servingsGuests: "10 người",
+          tiers: "1 Tầng",
+          flavor: "Vani",
+          filling: "Dâu tây",
+          frostingStyle: "Kem tươi",
+          desiredDeliveryDate: "2026-11-20",
+          desiredDeliveryTime: "10:00 - 12:00",
+        }),
+      });
+      const resRate = await postCustomCake(reqRate);
+      if (resRate.status === 429) {
+        hitRateLimit = true;
+        assert.ok(resRate.headers.get("Retry-After"), "Rate-limited response must include Retry-After header");
+        break;
+      }
+    }
+    assert.equal(hitRateLimit, true, "Rapid requests from same IP must trigger 429 Too Many Requests");
+  } finally {
+    resetRateLimiterForTesting();
   }
 });
 

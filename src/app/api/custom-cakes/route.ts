@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { getClientIp, checkIpRateLimit } from "@/lib/rate-limiter";
 
 const CreateCustomCakeSchema = z.object({
   customerName: z.string().min(2, "Họ tên không được để trống"),
@@ -17,7 +18,7 @@ const CreateCustomCakeSchema = z.object({
   messageOnCake: z.string().max(100).optional(),
   desiredDeliveryDate: z.string().min(1, "Vui lòng chọn ngày giao"),
   desiredDeliveryTime: z.string().min(1, "Vui lòng chọn khung giờ giao"),
-  referenceImageUrl: z.string().optional(),
+  referenceImageUrl: z.string().max(7 * 1024 * 1024, "Ảnh tham khảo không được vượt quá 5MB").optional(),
   budgetEstimate: z.number().int().min(0).default(500000),
 });
 
@@ -54,6 +55,21 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const ipLimit = checkIpRateLimit(ip, "custom_cake_create", 20, 60 * 1000);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Quá nhiều yêu cầu từ IP của bạn. Vui lòng thử lại sau ${ipLimit.retryAfterSeconds} giây.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await req.json();
     const validated = CreateCustomCakeSchema.parse(body);
 
