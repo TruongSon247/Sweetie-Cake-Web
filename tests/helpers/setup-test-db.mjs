@@ -58,6 +58,24 @@ export async function setupTestDatabase() {
     throw new Error(`[Safety Guard] CRITICAL: Child process DATABASE_URL does not point to test.db: ${childEnv.DATABASE_URL}`);
   }
 
+  // Delete existing test.db files to ensure a fresh, clean database state before each test run
+  const testDbFile = path.resolve(prismaDir, "test.db");
+  const testDbFiles = [
+    testDbFile,
+    `${testDbFile}-journal`,
+    `${testDbFile}-wal`,
+    `${testDbFile}-shm`,
+  ];
+  for (const f of testDbFiles) {
+    if (fs.existsSync(f)) {
+      try {
+        fs.unlinkSync(f);
+      } catch (err) {
+        console.warn(`[setup-test-db] Notice: Could not remove old ${path.basename(f)}:`, err.message);
+      }
+    }
+  }
+
   console.log(`[setup-test-db] Pushing schema to ${testDbUrl} (WITHOUT --accept-data-loss)...`);
   // Absolutely no --accept-data-loss
   const pushOutput = execSync(`npx prisma db push --schema="${schemaPath}"`, {

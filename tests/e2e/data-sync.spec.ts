@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
+import { attachConsoleGuard } from "./helpers/console-guard";
 
 test.describe("Real-time Multi-Context Data Synchronization", () => {
-  test("TC-E2E-06: Customer order creation is visible to Admin and payment simulation syncs status", async ({
+  test("TC-E2E-06: Customer order creation is visible to Admin and payment simulation syncs status without reload", async ({
     browser,
   }) => {
     // 1. Create two separate browser contexts (independent sessions/cookies)
@@ -11,13 +12,19 @@ test.describe("Real-time Multi-Context Data Synchronization", () => {
     const customerPage = await customerContext.newPage();
     const adminPage = await adminContext.newPage();
 
+    const assertCustomerNoErrors = attachConsoleGuard(customerPage);
+    const assertAdminNoErrors = attachConsoleGuard(adminPage);
+
     // 2. Customer adds cake and places order
     await customerPage.goto("/products/strawberry-chantilly-crown");
     const addToCartBtn = customerPage.getByRole("button", {
       name: /Thêm Vào Giỏ/i,
     });
+    await expect(addToCartBtn).toBeVisible();
     await addToCartBtn.click();
-    await customerPage.waitForTimeout(600);
+
+    // Verify Cart Drawer opens without fixed sleep
+    await expect(customerPage.getByText("Giỏ Hàng Của Bạn")).toBeVisible();
 
     await customerPage.goto("/checkout");
 
@@ -58,7 +65,8 @@ test.describe("Real-time Multi-Context Data Synchronization", () => {
     await adminPage.fill('input[type="email"]', "admin@sweetiecake.vn");
     await adminPage.fill('input[type="password"]', "Admin@123456");
     await adminPage.getByRole("button", { name: /Đăng Nhập/i }).click();
-    await adminPage.waitForTimeout(1000);
+
+    await expect.poll(async () => adminPage.url(), { timeout: 10000 }).not.toContain("/auth/login");
 
     // Admin visits the same order page with Admin role
     await adminPage.goto(`/orders/${orderId}`);
@@ -67,20 +75,34 @@ test.describe("Real-time Multi-Context Data Synchronization", () => {
     const simulateBtn = adminPage.getByRole("button", {
       name: /Mô Phỏng Admin|Bắn Webhook Khớp Lệnh/i,
     });
-    await expect(simulateBtn).toBeVisible();
+    await expect(simulateBtn).toBeVisible({ timeout: 10000 });
 
     // Admin clicks Simulate Webhook
     await simulateBtn.click();
-    await adminPage.waitForTimeout(2000);
 
-    // Admin now sees Paid status
-    await expect(adminPage.getByText("Đã thanh toán").first()).toBeVisible();
+    // Admin sees Paid status via expect.poll
+    await expect.poll(async () => {
+      return await adminPage.getByText("Đã thanh toán").first().isVisible();
+    }, {
+      message: "Admin page must show Đã thanh toán after simulating webhook",
+      timeout: 8000,
+      intervals: [500, 1000],
+    }).toBe(true);
 
-    // 4. Customer reloads page and sees real-time synchronized status
-    await customerPage.reload();
-    await expect(customerPage.getByText("Đã thanh toán").first()).toBeVisible();
+    // 4. CRITICAL: Customer page automatically updates to "Đã thanh toán" via polling WITHOUT any page reload!
+    await expect.poll(async () => {
+      return await customerPage.getByText("Đã thanh toán").first().isVisible();
+    }, {
+      message: "Customer page must automatically reflect 'Đã thanh toán' via polling without reload",
+      timeout: 12000,
+      intervals: [1000, 2000],
+    }).toBe(true);
 
-    // Clean up
+    // Assert zero console/page errors on both contexts
+    assertCustomerNoErrors();
+    assertAdminNoErrors();
+
+    // Clean up contexts
     await customerContext.close();
     await adminContext.close();
   });

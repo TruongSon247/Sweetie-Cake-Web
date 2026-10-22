@@ -255,25 +255,26 @@ test("SEC-06: Chat Guest Possession Token & Customer Phone PII Protection", asyn
   assert.equal(resStaffNoToken.status, 403, "Staff request without token must be rejected with 403");
 });
 
-test("VERIFY-BUG-DATA-01: Evidence that prisma.orderItem.deleteMany wipes order items from customer order", async () => {
-  const prodId = `cake-test-wipe-${Date.now()}`;
-  const orderId = `SW-TEST-WIPE-${Date.now()}`;
+test("TEST-NEW-02: Integration test - DELETE /api/products/[id] archives product via route handler and preserves customer order items 100%", async () => {
+  const prodId = `cake-test-archive-${Date.now()}`;
+  const orderId = `SW-TEST-ARCHIVE-${Date.now()}`;
 
   // 1. Create a test product
   await testPrisma.product.create({
     data: {
       id: prodId,
-      name: "Bánh Kiểm Tra Xóa Đơn",
-      slug: `cake-test-wipe-${Date.now()}`,
+      name: "Bánh Tích Hợp Xóa Mềm",
+      slug: `cake-test-archive-${Date.now()}`,
       categoryId: "banh-sinh-nhat",
-      basePrice: 200000,
+      basePrice: 280000,
       images: "[]",
-      shortDescription: "Mô tả",
-      description: "Chi tiết",
+      shortDescription: "Mô tả test",
+      description: "Chi tiết test",
       ingredients: "[]",
       allergens: "[]",
       storageInstructions: "Bảo quản",
-      stock: 10,
+      stock: 12,
+      isActive: true,
     },
   });
 
@@ -281,17 +282,17 @@ test("VERIFY-BUG-DATA-01: Evidence that prisma.orderItem.deleteMany wipes order 
   await testPrisma.order.create({
     data: {
       id: orderId,
-      customerName: "Khách Bị Mất Bánh",
-      customerPhone: "0909000111",
-      customerEmail: "victim@test.vn",
-      address: "123 Đường Test",
-      ward: "Phường 1",
+      customerName: "Khách Đã Mua Bánh",
+      customerPhone: "0909111222",
+      customerEmail: "purchaser@test.vn",
+      address: "789 Điện Biên Phủ",
+      ward: "Đa Kao",
       district: "Quận 1",
       city: "Hồ Chí Minh",
       deliveryDate: "2026-10-30",
-      deliveryTimeSlot: "14:00 - 16:00",
-      subtotal: 200000,
-      totalAmount: 200000,
+      deliveryTimeSlot: "10:00 - 12:00",
+      subtotal: 280000,
+      totalAmount: 280000,
       paymentMethod: "COD",
       paymentStatus: "UNPAID",
       status: "PENDING",
@@ -300,12 +301,12 @@ test("VERIFY-BUG-DATA-01: Evidence that prisma.orderItem.deleteMany wipes order 
         create: [
           {
             productId: prodId,
-            productName: "Bánh Kiểm Tra Xóa Đơn",
+            productName: "Bánh Tích Hợp Xóa Mềm",
             productImage: "/cake.png",
             variantName: "Size 16cm",
             quantity: 1,
-            unitPrice: 200000,
-            totalPrice: 200000,
+            unitPrice: 280000,
+            totalPrice: 280000,
             customization: "{}",
           },
         ],
@@ -313,21 +314,44 @@ test("VERIFY-BUG-DATA-01: Evidence that prisma.orderItem.deleteMany wipes order 
     },
   });
 
-  // Verify item is currently in the order
-  const beforeCount = await testPrisma.orderItem.count({ where: { orderId } });
-  assert.equal(beforeCount, 1, "Order must initially have 1 item");
+  // Mock Admin session
+  const nextAuth = await import("next-auth/next");
+  const originalGetSession = nextAuth.getServerSession;
+  nextAuth.getServerSession = async () => ({
+    user: { id: "admin-archive-tester", role: "ADMIN", name: "Admin Archive Tester" },
+  });
 
-  // Replicate current route.ts:51-55:
-  // await prisma.orderItem.deleteMany({ where: { productId } });
-  await testPrisma.orderItem.deleteMany({ where: { productId: prodId } });
+  try {
+    // 3. Call the real route handler DELETE /api/products/[id]
+    const req = new NextRequest(`http://localhost:3000/api/products/${prodId}`, {
+      method: "DELETE",
+    });
+    const res = await deleteProduct(req, { params: { id: prodId } });
+    assert.equal(res.status, 200, "DELETE route handler must return 200 OK");
+    const data = await res.json();
+    assert.equal(data.success, true);
+    assert.equal(data.archived, true, "Response must indicate product was archived");
 
-  // Verify that the customer's order item is NOW WIPED OUT (0 items left)
-  const afterCount = await testPrisma.orderItem.count({ where: { orderId } });
-  assert.equal(afterCount, 0, "Confirms BUG-DATA-01: Order item was wiped from customer history!");
+    // 4. Verify in SQLite test.db: Product is archived (isActive: false, stock: 0)
+    const archivedProduct = await testPrisma.product.findUnique({ where: { id: prodId } });
+    assert.ok(archivedProduct, "Product record must still exist in database");
+    assert.equal(archivedProduct.isActive, false, "Product isActive must be false");
+    assert.equal(archivedProduct.stock, 0, "Product stock must be set to 0");
+    assert.equal(archivedProduct.badge, "Đã ngừng bán", "Product badge must show Đã ngừng bán");
 
-  // Cleanup
-  await testPrisma.order.delete({ where: { id: orderId } });
-  await testPrisma.product.delete({ where: { id: prodId } });
+    // 5. CRITICAL: Customer's OrderItem MUST remain 100% intact!
+    const orderItemsCount = await testPrisma.orderItem.count({ where: { orderId } });
+    assert.equal(orderItemsCount, 1, "Customer order item must remain intact in database!");
+    const orderItem = await testPrisma.orderItem.findFirst({ where: { orderId } });
+    assert.equal(orderItem?.productId, prodId);
+    assert.equal(orderItem?.productName, "Bánh Tích Hợp Xóa Mềm");
+  } finally {
+    nextAuth.getServerSession = originalGetSession;
+    // Cleanup test records
+    await testPrisma.orderItem.deleteMany({ where: { orderId } }).catch(() => {});
+    await testPrisma.order.delete({ where: { id: orderId } }).catch(() => {});
+    await testPrisma.product.delete({ where: { id: prodId } }).catch(() => {});
+  }
 });
 
 test("SEC-07: Soft-deletion via DELETE /api/products/[id] archives product and preserves order items", async () => {

@@ -20,10 +20,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
+  globalSetup: "./tests/helpers/e2e-global-setup.mjs",
   webServer: {
     command: "npx next start -p 3005",
     url: "http://localhost:3005",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 60 * 1000,
     env: {
       DATABASE_URL: "file:./test.db",
