@@ -24,7 +24,12 @@ const CreateCustomCakeSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    let session = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      // Handled cleanly below
+    }
 
     // Only Admin can list all custom cake requests
     if (session?.user?.role !== "ADMIN") {

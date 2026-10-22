@@ -134,30 +134,6 @@ const INITIAL_ORDERS: Order[] = [
   },
 ];
 
-const INITIAL_CUSTOM_REQUESTS: CustomCakeRequest[] = [
-  {
-    id: "REQ-1002",
-    createdAt: new Date(Date.now() - 3600000 * 6).toISOString(),
-    customerName: "Lê Hoàng Yến",
-    customerPhone: "0933112233",
-    customerEmail: "yen.le@company.vn",
-    occasion: "Kỷ niệm 10 năm thành lập công ty",
-    servingsGuests: "60 - 80 người",
-    tiers: "3 tầng nghệ thuật",
-    flavor: "Chocolate Valrhona & Vani Madagascar",
-    filling: "Dâu tây tươi & Mâm xôi",
-    frostingStyle: "Fondant & Dát vàng 24k gắn logo",
-    messageOnCake: "Innovate & Grow - 10th Anniversary",
-    desiredDeliveryDate: new Date(Date.now() + 86400000 * 3).toISOString().split("T")[0],
-    desiredDeliveryTime: "10:00 sáng",
-    referenceImageUrl: "/images/cakes/cake-luxury-wedding.jpg",
-    budgetEstimate: 3500000,
-    quotedPrice: 3800000,
-    status: "quoted",
-    adminNotes: "Đã tư vấn qua Zalo, khách đồng ý mẫu 3 tầng dát nhũ logo.",
-  },
-];
-
 // Helper for safe client-side localStorage access
 function isClient(): boolean {
   return typeof window !== "undefined";
@@ -234,19 +210,15 @@ export const StorageService = {
 
   // --- Custom Cake Requests ---
   getCustomRequests(): CustomCakeRequest[] {
-    if (!isClient()) return INITIAL_CUSTOM_REQUESTS;
+    if (!isClient()) return [];
     const stored = localStorage.getItem(STORAGE_KEYS.CUSTOM_REQUESTS);
     if (!stored) {
-      localStorage.setItem(
-        STORAGE_KEYS.CUSTOM_REQUESTS,
-        JSON.stringify(INITIAL_CUSTOM_REQUESTS)
-      );
-      return INITIAL_CUSTOM_REQUESTS;
+      return [];
     }
     try {
       return JSON.parse(stored);
     } catch {
-      return INITIAL_CUSTOM_REQUESTS;
+      return [];
     }
   },
 

@@ -15,7 +15,12 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    let session = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      // Handled cleanly below
+    }
 
     if (session?.user?.role !== "ADMIN") {
       return NextResponse.json(

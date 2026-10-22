@@ -10,6 +10,8 @@ import { POST as uploadImage } from "../src/app/api/admin/products/upload-image/
 import { GET as getChats } from "../src/app/api/admin/chats/route.ts";
 import { GET as getChatDetail, POST as postChatMessage } from "../src/app/api/admin/chats/[id]/route.ts";
 import { POST as validateCoupon } from "../src/app/api/coupons/validate/route.ts";
+import { POST as postCustomCake, GET as getCustomCakes } from "../src/app/api/custom-cakes/route.ts";
+import { PATCH as patchCustomCake } from "../src/app/api/custom-cakes/[id]/route.ts";
 
 test("SEC-01: POST /api/products blocks unauthenticated requests and rejects x-dev-admin header", async () => {
   // 1. Unauthenticated request without headers -> 403
@@ -469,4 +471,158 @@ test("SEC-08: POST /api/coupons/validate verifies SQLite database coupons, expir
     });
   }
 });
+
+test("SEC-09: POST and GET /api/custom-cakes - Database persistence, admin authentication, and rejection of invalid data", async () => {
+  let createdReqId = "";
+
+  try {
+    // 1. POST valid custom cake request from customer
+    const validPayload = {
+      customerName: "Nguyễn Hải Đăng",
+      customerPhone: "0987654321",
+      customerEmail: "dang.nguyen@test.vn",
+      occasion: "Sinh nhật",
+      servingsGuests: "10 - 15 người",
+      tiers: "1 Tầng",
+      flavor: "Chocolate Valrhona 70%",
+      filling: "Dâu tây tươi",
+      frostingStyle: "Kem bơ Hàn Quốc",
+      messageOnCake: "Happy Birthday",
+      desiredDeliveryDate: "2026-11-01",
+      desiredDeliveryTime: "14:00 - 16:00",
+      budgetEstimate: 600000,
+    };
+
+    const reqPost = new NextRequest("http://localhost:3000/api/custom-cakes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(validPayload),
+    });
+    const resPost = await postCustomCake(reqPost);
+    assert.equal(resPost.status, 200);
+    const dataPost = await resPost.json();
+    assert.equal(dataPost.success, true);
+    assert.ok(dataPost.data?.id, "Must return created request ID");
+    createdReqId = dataPost.data.id;
+
+    // Verify it actually saved to SQLite database
+    const dbRecord = await testPrisma.customCakeRequest.findUnique({
+      where: { id: createdReqId },
+    });
+    assert.ok(dbRecord, "Record must exist in SQLite database");
+    assert.equal(dbRecord.customerName, "Nguyễn Hải Đăng");
+    assert.equal(dbRecord.status, "PENDING_QUOTE");
+
+    // 2. POST with invalid payload (missing customerPhone) -> 400
+    const reqInvalid = new NextRequest("http://localhost:3000/api/custom-cakes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customerName: "Test No Phone" }),
+    });
+    const resInvalid = await postCustomCake(reqInvalid);
+    assert.equal(resInvalid.status, 400, "Invalid payload must return 400");
+    const dataInvalid = await resInvalid.json();
+    assert.equal(dataInvalid.success, false);
+
+    // 3. GET /api/custom-cakes without ADMIN session -> 403
+    const reqGetAnon = new NextRequest("http://localhost:3000/api/custom-cakes");
+    const resGetAnon = await getCustomCakes(reqGetAnon);
+    assert.equal(resGetAnon.status, 403, "GET without admin session must return 403");
+
+    // 4. GET /api/custom-cakes with ADMIN session -> 200 with data list
+    const nextAuth = await import("next-auth/next");
+    const originalGetSession = nextAuth.getServerSession;
+    nextAuth.getServerSession = async () => ({
+      user: { id: "admin-id", role: "ADMIN", name: "Admin Test" },
+    });
+
+    try {
+      const reqGetAdmin = new NextRequest("http://localhost:3000/api/custom-cakes");
+      const resGetAdmin = await getCustomCakes(reqGetAdmin);
+      assert.equal(resGetAdmin.status, 200);
+      const dataGetAdmin = await resGetAdmin.json();
+      assert.equal(dataGetAdmin.success, true);
+      assert.ok(Array.isArray(dataGetAdmin.data));
+      const found = dataGetAdmin.data.some((r) => r.id === createdReqId);
+      assert.ok(found, "Admin must be able to view created custom cake request");
+    } finally {
+      nextAuth.getServerSession = originalGetSession;
+    }
+  } finally {
+    if (createdReqId) {
+      await testPrisma.customCakeRequest.delete({ where: { id: createdReqId } }).catch(() => {});
+    }
+  }
+});
+
+test("SEC-10: PATCH /api/custom-cakes/[id] enforces admin authentication and updates official quote in database", async () => {
+  // Create a temporary request in test database
+  const tempId = `REQ-TEST-${Date.now()}`;
+  await testPrisma.customCakeRequest.create({
+    data: {
+      id: tempId,
+      customerName: "Khách Hàng Test Quote",
+      customerPhone: "0911223344",
+      customerEmail: "quote@test.vn",
+      occasion: "Kỷ niệm",
+      servingsGuests: "20 người",
+      tiers: "2 Tầng",
+      flavor: "Vani & Dâu",
+      filling: "Kem tươi",
+      frostingStyle: "Hoa kem bơ",
+      desiredDeliveryDate: "2026-11-05",
+      desiredDeliveryTime: "10:00 - 12:00",
+      budgetEstimate: 1000000,
+      status: "PENDING_QUOTE",
+    },
+  });
+
+  const nextAuth = await import("next-auth/next");
+  const originalGetSession = nextAuth.getServerSession;
+
+  try {
+    // 1. Unauthenticated PATCH -> 403
+    const reqPatchAnon = new NextRequest(`http://localhost:3000/api/custom-cakes/${tempId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        quotedPrice: 1200000,
+        status: "QUOTED",
+      }),
+    });
+    const resPatchAnon = await patchCustomCake(reqPatchAnon, { params: { id: tempId } });
+    assert.equal(resPatchAnon.status, 403, "Unauthenticated PATCH must be rejected with 403");
+
+    // 2. Admin PATCH -> 200 and updates DB
+    nextAuth.getServerSession = async () => ({
+      user: { id: "admin-id", role: "ADMIN", name: "Admin Test" },
+    });
+
+    const reqPatchAdmin = new NextRequest(`http://localhost:3000/api/custom-cakes/${tempId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        quotedPrice: 1250000,
+        status: "QUOTED",
+        adminNotes: "Đã tư vấn qua Zalo và chốt phụ kiện dát vàng.",
+      }),
+    });
+    const resPatchAdmin = await patchCustomCake(reqPatchAdmin, { params: { id: tempId } });
+    assert.equal(resPatchAdmin.status, 200);
+    const dataPatchAdmin = await resPatchAdmin.json();
+    assert.equal(dataPatchAdmin.success, true);
+
+    // Verify DB update
+    const updatedDb = await testPrisma.customCakeRequest.findUnique({
+      where: { id: tempId },
+    });
+    assert.equal(updatedDb.quotedPrice, 1250000);
+    assert.equal(updatedDb.status, "QUOTED");
+    assert.equal(updatedDb.adminNotes, "Đã tư vấn qua Zalo và chốt phụ kiện dát vàng.");
+  } finally {
+    nextAuth.getServerSession = originalGetSession;
+    await testPrisma.customCakeRequest.delete({ where: { id: tempId } }).catch(() => {});
+  }
+});
+
 
