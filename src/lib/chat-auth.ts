@@ -1,17 +1,24 @@
 import crypto from "crypto";
 
-const CHAT_SECRET =
-  process.env.NEXTAUTH_SECRET ||
-  process.env.WEBHOOK_SECRET ||
-  "sweetie_cake_chat_guest_token_secret_key_2026";
+function getChatSecret(): string {
+  const secret = process.env.CHAT_SESSION_SECRET || process.env.NEXTAUTH_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Missing CHAT_SESSION_SECRET or NEXTAUTH_SECRET environment variable in production!");
+    }
+    throw new Error("Missing required CHAT_SESSION_SECRET or NEXTAUTH_SECRET environment variable!");
+  }
+  return secret;
+}
 
 /**
  * Generate a cryptographically secure token proving possession of a chat session.
  */
 export function generateChatToken(sessionId: string): string {
   if (!sessionId) return "";
+  const secret = getChatSecret();
   return crypto
-    .createHmac("sha256", CHAT_SECRET)
+    .createHmac("sha256", secret)
     .update(`chat_session:${sessionId}`)
     .digest("hex");
 }

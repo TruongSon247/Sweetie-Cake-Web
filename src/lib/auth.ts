@@ -8,9 +8,7 @@ export const authOptions: NextAuthOptions = {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
-  secret:
-    process.env.NEXTAUTH_SECRET ||
-    "sweetie_cake_dev_super_secret_jwt_key_2026_min32chars",
+  secret: process.env.NEXTAUTH_SECRET,
   pages: {
     signIn: "/auth/login",
   },
@@ -22,6 +20,13 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Mật khẩu", type: "password" },
       },
       async authorize(credentials) {
+        if (!process.env.NEXTAUTH_SECRET) {
+          if (process.env.NODE_ENV === "production") {
+            throw new Error("Missing NEXTAUTH_SECRET environment variable in production!");
+          }
+          throw new Error("Missing required NEXTAUTH_SECRET environment variable! Please set NEXTAUTH_SECRET in .env.local");
+        }
+
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Vui lòng nhập đầy đủ email và mật khẩu.");
         }

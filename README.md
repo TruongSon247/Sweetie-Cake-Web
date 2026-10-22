@@ -224,17 +224,14 @@ npm run build
 ## 7. Hướng Dẫn Triển Khai Lên Môi Trường Thực Tế (Deployment Guide)
 
 ### Triển khai trên Vercel (Khuyến nghị cho Next.js)
-1. Đẩy mã nguồn lên kho lưu trữ GitHub:
-   ```bash
-   git push origin main
-   ```
-2. Đăng nhập [Vercel Dashboard](https://vercel.com) và nhập (Import) repository `Sweetie-Cake-Web`.
-3. Trong mục **Environment Variables**, cấu hình đầy đủ các biến môi trường:
+1. Đăng nhập [Vercel Dashboard](https://vercel.com) và nhập (Import) repository `Sweetie-Cake-Web`.
+2. Trong mục **Environment Variables**, cấu hình đầy đủ các biến môi trường:
    - `NEXTAUTH_URL`: Tên miền chính thức của bạn (ví dụ: `https://sweetiecake.vn`).
    - `NEXTAUTH_SECRET`: Khóa ngẫu nhiên bảo mật cao (sinh bằng `openssl rand -base64 32`).
-   - `DATABASE_URL`: Sử dụng Vercel Postgres, Supabase hoặc PlanetScale khi chạy đa khu vực.
-   - `PAYMENT_WEBHOOK_SECRET`: Khóa bí mật đồng bộ với ngân hàng.
-4. Bấm **Deploy**. Vercel sẽ tự động tối ưu hóa các trang SSG/SSR và cấu hình Edge CDN.
+   - `WEBHOOK_SECRET`: Khóa bí mật HMAC-SHA256 đồng bộ với ngân hàng VietQR.
+   - `CHAT_SESSION_SECRET`: Khóa bí mật HMAC-SHA256 ký và xác minh phiên chat khách.
+   - `DATABASE_URL`: Đường dẫn kết nối database (SQLite cục bộ hoặc PostgreSQL lưu trữ đám mây).
+3. Bấm **Deploy**. Vercel sẽ tự động tối ưu hóa các trang SSG/SSR và cấu hình Edge CDN.
 
 ### Triển khai trên Máy Chủ Riêng (VPS / Ubuntu / Nginx / PM2)
 1. Cài đặt Node.js 20 LTS và PM2 trên máy chủ:

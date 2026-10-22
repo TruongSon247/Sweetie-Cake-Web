@@ -1,6 +1,16 @@
 import crypto from "crypto";
 
-const DEFAULT_SECRET = process.env.WEBHOOK_SECRET || "sweetie_webhook_secret_2026";
+function getWebhookSecret(customSecret?: string): string {
+  if (customSecret) return customSecret;
+  const secret = process.env.WEBHOOK_SECRET || process.env.PAYMENT_WEBHOOK_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Missing WEBHOOK_SECRET environment variable in production!");
+    }
+    throw new Error("Missing required WEBHOOK_SECRET environment variable!");
+  }
+  return secret;
+}
 
 /**
  * Canonicalize payload into a deterministic string for signature hashing.
@@ -27,10 +37,11 @@ export function canonicalizePayload(payload: string | Record<string, any>): stri
  */
 export function createHmacSignature(
   payload: string | Record<string, any>,
-  secret: string = DEFAULT_SECRET
+  secret?: string
 ): string {
   const content = canonicalizePayload(payload);
-  return crypto.createHmac("sha256", secret).update(content).digest("hex");
+  const activeSecret = getWebhookSecret(secret);
+  return crypto.createHmac("sha256", activeSecret).update(content).digest("hex");
 }
 
 /**
@@ -39,7 +50,7 @@ export function createHmacSignature(
 export function verifyHmacSignature(
   payload: string | Record<string, any>,
   signature: string,
-  secret: string = DEFAULT_SECRET
+  secret?: string
 ): boolean {
   if (!signature || typeof signature !== "string") {
     return false;
