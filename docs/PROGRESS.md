@@ -1,9 +1,9 @@
 # TIẾN ĐỘ DỰ ÁN (PROJECT PROGRESS)
 ## HỆ THỐNG THƯƠNG MẠI ĐIỆN TỬ SWEETIE CAKE
 
-> **Thời điểm cập nhật:** 22/10/2026  
-> **Trạng thái tổng thể:** Hoàn thành 100% kế hoạch Khắc phục & Nâng cấp Chất lượng Hệ thống (PLAN_ANTIGRAVITY.md / PLAN_CODEX.md): Loại bỏ hoàn toàn lỗ hổng x-dev-admin, bảo vệ phiên Live Chat khách vãng lai bằng Guest Possession Token & che PII số điện thoại, bảo vệ lịch sử hóa đơn khi xóa sản phẩm bằng Soft-Delete lưu trữ, đồng bộ hóa 100% Voucher vào SQLite Database, chuẩn hóa giao diện báo lỗi thật cho Đặt bánh theo mẫu, loại bỏ mock data fallback, chống Race Condition & âm tồn kho bằng Atomic Conditional Transaction, bắt buộc xác thực 10 chữ số điện thoại khi tra cứu đơn hàng, cải thiện chuẩn Accessibility (a11y) & Focus Ring, và tích hợp bộ kiểm thử trình duyệt Playwright E2E hoàn toàn miễn phí 0 đồng.  
-> **Chất lượng kiểm thử:** **75/75 Unit/Integration/API Security tests passed (100%)**, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, Production Build 35/35 trang thành công 100%.
+> **Thời điểm cập nhật:** 23/10/2026<br>
+> **Trạng thái tổng thể:** Hoàn thành 100% kế hoạch Rà soát & Khắc phục Toàn diện Đợt 2 (PLAN_ROUND_2.md): Loại bỏ secret fallback & thực thi kiểm tra biến môi trường thời gian chạy (SEC-NEW-01), cô lập 100% database test (TEST-NEW-01), loại bỏ fake product creation fallback (DATA-NEW-01), triển khai soft delete với `isActive` (DATA-NEW-02), loại bỏ `adminNotes` khỏi schema khách vãng lai (DATA-NEW-03), kiểm toán phân quyền & fail-closed 25 API routes (AUTH-NEW-01), nâng cấp kịch bản Playwright E2E có chiều sâu với mutation thật, polling realtime và console guards (TEST-NEW-02/03/04), chuẩn hóa truyền chat token qua HTTP headers (`x-chat-token`, `Authorization: Bearer`), củng cố reset SQLite an toàn chống EBUSY, làm sạch whitespace và đồng bộ tài liệu hệ thống.<br>
+> **Chất lượng kiểm thử:** **84/84 Unit/Integration/API Security tests passed (100%)**, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, Production Build 35/35 trang thành công 100%.
 
 ---
 
@@ -11,7 +11,16 @@
 
 | Commit Hash | Tên Commit | Nội dung thực hiện chi tiết |
 | :--- | :--- | :--- |
-| `HEAD` | `docs: update PROGRESS.md and README.md with audit resolutions and verification results (U5)` | Cập nhật tài liệu tiến độ, hướng dẫn kiểm thử tự động, kết quả 75 tests Node.js và 6 tests Playwright E2E trên database cách ly. |
+| `HEAD` | `chore: transfer chat token to request headers, clean whitespace and align documentation` | Chuẩn hóa truyền chat token qua headers (`x-chat-token`, `Authorization: Bearer`), cơ chế reset SQLite EBUSY an toàn, làm sạch whitespace và đồng bộ tài liệu README. |
+| `380ec6f` | `test(e2e): deepen Playwright scenarios with real status mutation, polling verification, and console guards (TEST-NEW-02/03/04)` | Thay thế VERIFY-BUG-DATA-01 bằng TEST-NEW-02 gọi handler DELETE /api/products/[id], nâng cấp TC-E2E-02, TC-E2E-04, TC-E2E-06 với polling tự động và console guards. |
+| `bc99169` | `fix(security): rate limit /api/chat/message and enforce payload size limits (AUTH-NEW-01)` | Bổ sung rate limiting theo IP và giới hạn payload size cho route gửi tin nhắn chat. |
+| `f9fd09c` | `test(auth): verify HMAC token required for guest chat session and phone masking (AUTH-NEW-01)` | Xác minh token sở hữu HMAC-SHA256 bắt buộc để truy cập phiên chat khách và che số điện thoại PII. |
+| `fb30c24` | `fix(auth): enforce fail-closed authorization across all 25 API routes and harden webhook security (AUTH-NEW-01)` | Kiểm toán và bảo vệ 25/25 API routes với cơ chế từ chối mặc định khi session lỗi, xác thực webhook HMAC zero-side-effects. |
+| `eb610ff` | `fix(custom-cake): remove adminNotes from public schema and enforce server whitelist (DATA-NEW-03)` | Loại bỏ adminNotes khỏi schema công khai, bảo vệ endpoint quản trị chỉ cho phép ADMIN cập nhật ghi chú và báo giá. |
+| `d13cfbf` | `feat(products): implement soft delete with isActive field and hide archived products (DATA-NEW-02)` | Bổ sung isActive vào Product schema, ẩn sản phẩm lưu trữ khỏi sitemap, tìm kiếm, giỏ hàng và danh mục công khai. |
+| `26b86bd` | `fix(admin): eliminate fake product creation fallback and display real error states (DATA-NEW-01)` | Loại bỏ mock fallback khi tạo sản phẩm thất bại trong trang quản trị, hiển thị thông báo lỗi thật từ máy chủ. |
+| `f36b870` | `test(db): isolate test database generation from dev.db and enforce safety guard (TEST-NEW-01)` | Cô lập hoàn toàn cơ sở dữ liệu test `test.db` khỏi `dev.db`, bổ sung Safety Guard bảo vệ dev.db. |
+| `02d7942` | `fix(security): eliminate hardcoded fallback secrets and enforce runtime validation (SEC-NEW-01)` | Loại bỏ hardcoded secret fallbacks, thực thi kiểm tra biến môi trường nghiêm ngặt thời gian chạy. |
 | `adc09ea` | `test(e2e): refine product slugs and strict role selectors for Playwright suite` | Chuẩn hóa selector tiêu đề vai trò và slug sản phẩm `strawberry-chantilly-crown` cho bộ kiểm thử E2E. |
 | `2a35ad4` | `test(e2e): add automated Playwright suite for customer, admin, and sync journeys (U1)` | Xây dựng bộ test Playwright E2E 3 luồng: Khách hàng mua & mở khóa PII, Quản trị viên duyệt đơn & danh mục, Đồng bộ dữ liệu đa ngữ cảnh trình duyệt chạy trên SQLite `test.db`. |
 | `7986907` | `feat(a11y): add accessible labels, focus rings and transparent simulation disclaimers (U3, U4)` | Bổ sung `aria-label`, visible focus rings (`focus-visible:ring-2`) cho Chatbot, Giỏ hàng, nút tăng giảm số lượng; thêm nhãn mô phỏng Sandbox rõ ràng trên nút bắn webhook. |

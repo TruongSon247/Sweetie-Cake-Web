@@ -90,10 +90,15 @@ export default function ChatbotWidget() {
       }
 
       const url = savedSessionId && savedToken
-        ? `/api/chat/session?sessionId=${encodeURIComponent(savedSessionId)}&token=${encodeURIComponent(savedToken)}`
+        ? `/api/chat/session?sessionId=${encodeURIComponent(savedSessionId)}`
         : "/api/chat/session";
 
-      const res = await fetch(url);
+      const headers: Record<string, string> = {};
+      if (savedSessionId && savedToken) {
+        headers["x-chat-token"] = savedToken;
+      }
+
+      const res = await fetch(url, { headers });
       const data = await res.json();
 
       if (res.ok && data.success && data.data?.session) {
@@ -170,8 +175,13 @@ export default function ChatbotWidget() {
     const interval = setInterval(async () => {
       try {
         const savedToken = typeof window !== "undefined" ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+        const headers: Record<string, string> = {};
+        if (savedToken) {
+          headers["x-chat-token"] = savedToken;
+        }
         const res = await fetch(
-          `/api/chat/session?sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(savedToken || "")}`
+          `/api/chat/session?sessionId=${encodeURIComponent(sessionId)}`,
+          { headers }
         );
         const data = await res.json();
         if (res.ok && data.success && data.data?.session) {
@@ -250,9 +260,13 @@ export default function ChatbotWidget() {
       }
 
       const savedToken = typeof window !== "undefined" ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (savedToken) {
+        headers["x-chat-token"] = savedToken;
+      }
       const res = await fetch("/api/chat/message", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           sessionId: curSessionId,
           token: savedToken,
@@ -317,9 +331,13 @@ export default function ChatbotWidget() {
     try {
       setIsRequestingStaff(true);
       const savedToken = typeof window !== "undefined" ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (savedToken) {
+        headers["x-chat-token"] = savedToken;
+      }
       const res = await fetch("/api/chat/request-staff", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ sessionId, token: savedToken }),
       });
 
@@ -352,6 +370,7 @@ export default function ChatbotWidget() {
     try {
       if (typeof window !== "undefined") {
         localStorage.removeItem(SESSION_STORAGE_KEY);
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
       }
       setSessionId(null);
       setSessionStatus("AI_ACTIVE");

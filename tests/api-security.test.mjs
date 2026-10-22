@@ -231,6 +231,48 @@ test("SEC-06: Chat Guest Possession Token & Customer Phone PII Protection", asyn
   assert.equal(resStolen.status, 403, "Token for session A must not grant access to session B (403)");
   await testPrisma.chatSession.delete({ where: { id: otherSession.id } }).catch(() => {});
 
+  // 4e. Legitimate guest with valid token in Authorization: Bearer header -> 200 OK
+  const reqBearerToken = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${testSessionId}`,
+    {
+      headers: { authorization: `Bearer ${validToken}` },
+    }
+  );
+  const resBearer = await getChatSession(reqBearerToken);
+  assert.equal(resBearer.status, 200, "Valid Authorization: Bearer token must grant 200 OK");
+  const bearerData = await resBearer.json();
+  assert.equal(bearerData.data.session.id, testSessionId);
+
+  // 4f. Header priority: Valid x-chat-token overrides invalid query token -> 200 OK
+  const reqHeaderPriority = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${testSessionId}&token=forged_query_token_fail`,
+    {
+      headers: { "x-chat-token": validToken },
+    }
+  );
+  const resHeaderPriority = await getChatSession(reqHeaderPriority);
+  assert.equal(resHeaderPriority.status, 200, "Valid header token must take precedence over query parameter");
+
+  // 4g. Header priority: Invalid x-chat-token is evaluated over valid query token -> 403 Forbidden
+  const reqInvalidHeaderWithValidQuery = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${testSessionId}&token=${validToken}`,
+    {
+      headers: { "x-chat-token": "invalid_header_token_12345" },
+    }
+  );
+  const resInvalidHeader = await getChatSession(reqInvalidHeaderWithValidQuery);
+  assert.equal(resInvalidHeader.status, 403, "Invalid header token must not fall back to query token when header is present");
+
+  // 4h. Header priority: Valid Authorization Bearer overrides invalid query token -> 200 OK
+  const reqBearerPriority = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${testSessionId}&token=forged_query_token_fail`,
+    {
+      headers: { authorization: `Bearer ${validToken}` },
+    }
+  );
+  const resBearerPriority = await getChatSession(reqBearerPriority);
+  assert.equal(resBearerPriority.status, 200, "Valid Bearer token must take precedence over query parameter");
+
   // 5. Sending message without token or with forged token -> 403 Forbidden
   const reqMsgNoToken = new NextRequest("http://localhost:3000/api/chat/message", {
     method: "POST",
@@ -1297,7 +1339,3 @@ test("AUTH-NEW-04: Public & Special Route Handlers - Parameter validation & beha
   assert.equal(typeof nextAuthGet, "function", "GET /api/auth/[...nextauth] must be exported function");
   assert.equal(typeof nextAuthPost, "function", "POST /api/auth/[...nextauth] must be exported function");
 });
-
-
-
-

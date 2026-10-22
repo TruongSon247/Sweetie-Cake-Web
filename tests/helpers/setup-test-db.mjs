@@ -66,13 +66,38 @@ export async function setupTestDatabase() {
     `${testDbFile}-wal`,
     `${testDbFile}-shm`,
   ];
+
+  // Helper to remove a file with up to 5 retries on EBUSY or locked file
+  const unlinkWithRetry = (filePath, maxRetries = 5, delayMs = 300) => {
+    if (!fs.existsSync(filePath)) return;
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        fs.unlinkSync(filePath);
+        return;
+      } catch (err) {
+        if (attempt < maxRetries && (err.code === "EBUSY" || err.code === "EPERM")) {
+          // Synchronous sleep for backoff
+          const start = Date.now();
+          while (Date.now() - start < delayMs * attempt) {}
+          continue;
+        }
+        throw new Error(
+          `[Safety Guard] CRITICAL: Failed to remove test database file "${filePath}" after ${attempt} attempts (${err.code || err.message}). Another process may be holding a lock. Aborting to prevent dirty state.`
+        );
+      }
+    }
+  };
+
+  for (const f of testDbFiles) {
+    unlinkWithRetry(f);
+  }
+
+  // Strictly verify that no old test database files remain before recreating
   for (const f of testDbFiles) {
     if (fs.existsSync(f)) {
-      try {
-        fs.unlinkSync(f);
-      } catch (err) {
-        console.warn(`[setup-test-db] Notice: Could not remove old ${path.basename(f)}:`, err.message);
-      }
+      throw new Error(
+        `[Safety Guard] CRITICAL: File "${f}" still exists after unlink attempts. Cannot guarantee a clean database reset.`
+      );
     }
   }
 
@@ -137,6 +162,13 @@ export async function setupTestDatabase() {
         phone: FIXTURE_CUSTOMER.phone,
         role: "CUSTOMER",
         passwordHash: fixtureCustHash,
+      },
+    });
+    await testPrisma.order.updateMany({
+      where: { id: "SW-849201" },
+      data: {
+        status: "PENDING",
+        paymentStatus: "UNPAID",
       },
     });
   } finally {

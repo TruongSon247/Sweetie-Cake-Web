@@ -19,11 +19,9 @@ async function main() {
   console.log(`[Safety Guard] Baseline prisma/dev.db SHA256: ${initialDevDbHash || "none"}`);
   console.log(`================================================================`);
 
-  // 1. Setup test database safely without copying dev.db
-  if (!fs.existsSync(testDbPath)) {
-    console.log("[run-tests] test.db does not exist. Initializing fresh test.db...");
-    await setupTestDatabase();
-  }
+  // 1. Setup fresh test database safely without copying dev.db
+  console.log("[run-tests] Initializing fresh test.db...");
+  await setupTestDatabase();
 
   // 2. Double-check dev.db hash after setup
   const postSetupDevDbHash = computeHash(devDbPath);
@@ -60,7 +58,7 @@ async function main() {
 
   console.log(`[run-tests] Running test suite against ${testEnv.DATABASE_URL}...`);
 
-  const child = spawn("npx", ["tsx", "--test", ...testFiles], {
+  const child = spawn("npx", ["tsx", "--test", "--test-concurrency=1", ...testFiles], {
     env: testEnv,
     stdio: "inherit",
     shell: true,

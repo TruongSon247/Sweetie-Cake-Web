@@ -11,7 +11,15 @@ export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
     const sessionId = searchParams.get("sessionId");
-    const token = searchParams.get("token") || req.headers.get("x-chat-token");
+    const headerToken = req.headers.get("x-chat-token");
+    const authHeader = req.headers.get("authorization");
+    const bearerToken = authHeader?.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : null;
+    const queryToken = searchParams.get("token");
+
+    // Strictly prioritized: 1. x-chat-token -> 2. Authorization: Bearer -> 3. query param fallback
+    const token = headerToken || bearerToken || queryToken;
 
     let session: any = null;
     try {

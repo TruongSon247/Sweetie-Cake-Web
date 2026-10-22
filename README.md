@@ -7,7 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.19.3-teal?logo=prisma)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-sky?logo=tailwind-css)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Automated_Tests-75_Passing-success)]()
+[![Tests](https://img.shields.io/badge/Automated_Tests-84_Passing-success)]()
 [![E2E Tests](https://img.shields.io/badge/Playwright_E2E-6_Passing-success)]()
 [![Code Quality](https://img.shields.io/badge/ESLint-0_Warnings-brightgreen)]()
 
@@ -18,7 +18,7 @@
 ### Tech Stack
 - **Framework:** Next.js 14 (App Router) với mô hình React Server Components (RSC) kết hợp Client Components.
 - **Ngôn ngữ:** TypeScript (Strict Mode) an toàn kiểu dữ liệu 100%.
-- **Cơ sở dữ liệu & ORM:** Prisma ORM v6 kết nối SQLite (dễ dàng chuyển đổi sang PostgreSQL / MySQL cho môi trường enterprise).
+- **Cơ sở dữ liệu & ORM:** Prisma ORM v6 kết nối SQLite thuần (nhẹ nhàng, độc lập, không cần cài đặt service ngoài). Khi mở rộng quy mô lớn, có thể chuyển đổi sang PostgreSQL / Supabase bằng cách thay đổi provider trong schema và cập nhật biến kết nối (lưu ý: việc đổi provider không tự động chuyển đổi dữ liệu SQLite hiện có).
 - **Xác thực & Phân quyền:** NextAuth.js v4 (JWT session, Credentials Provider, RBAC Middleware bảo vệ phân hệ `/admin`).
 - **Thanh toán:** VietQR chuẩn Napas 24/7 (MBBank) + Webhook xử lý thanh toán tự động với chữ ký bảo mật HMAC-SHA256.
 - **Trí tuệ nhân tạo (AI):**
@@ -129,15 +129,15 @@ erDiagram
 Tạo tệp `.env` tại thư mục gốc của dự án:
 
 ```env
-# Database
+# Database (Mặc định SQLite cục bộ)
 DATABASE_URL="file:./dev.db"
 
 # NextAuth Configuration
 NEXTAUTH_URL="http://localhost:3000"
-NEXTAUTH_SECRET="sweetie_secret_super_secure_key_2026_bakery"
+NEXTAUTH_SECRET="your-nextauth-secret-key-32-chars-minimum"
 
 # Application Public URL (Production domain)
-NEXTPUBLIC_APP_URL="https://sweetiecake.vn"
+NEXT_PUBLIC_APP_URL="https://sweetiecake.vn"
 NEXT_PUBLIC_APP_ENV="development"
 
 # VietQR Payment Gateway
@@ -146,8 +146,11 @@ VIETQR_ACCOUNT_NO="0909888999"
 VIETQR_ACCOUNT_NAME="TIEM BANH SWEETIE CAKE"
 VIETQR_TEMPLATE="compact"
 
-# Payment Webhook HMAC Secret
-PAYMENT_WEBHOOK_SECRET="sweetie_webhook_napas_secret_2026_secure"
+# Payment Webhook HMAC Secret (Khóa bí mật xác thực webhook thanh toán)
+WEBHOOK_SECRET="your-payment-webhook-secret-32-chars-minimum"
+
+# Chat Session HMAC Secret (Khóa bí mật cấp & xác minh token phiên chat khách)
+CHAT_SESSION_SECRET="your-chat-session-secret-32-chars-minimum"
 ```
 
 ---
@@ -182,19 +185,19 @@ Truy cập ứng dụng tại: `http://localhost:3000`
 
 ## 6. Kiểm Thử Tự Động & Đảm Bảo Chất Lượng (QA)
 
-### Chạy toàn bộ 75 Unit, Integration & API Security Tests:
+### Chạy toàn bộ 84 Unit, Integration & API Security Tests:
 ```bash
 npm test
 ```
 *Bao gồm 6 test suites độc lập:*
-- `tests/api-security.test.mjs`: Kiểm thử phân quyền RBAC Admin, Guest chat possession token, Soft delete bảo toàn OrderItem, đồng bộ Coupon SQLite, Chống Race Condition tồn kho.
-- `tests/admin-features.test.mjs`: Kiểm thử vòng đời sản phẩm, CMS trang chủ, Chat session & takeover.
+- `tests/api-security.test.mjs`: Kiểm thử phân quyền RBAC Admin, fail-closed 25 API routes, Guest chat possession token & header priority (`x-chat-token`, `Authorization: Bearer`), Soft delete bảo toàn OrderItem, đồng bộ Coupon SQLite, chống Race Condition tồn kho.
+- `tests/admin-features.test.mjs`: Kiểm thử vòng đời sản phẩm, CMS trang chủ, Chat session & takeover, hiển thị lỗi thật (loại bỏ fake product creation).
 - `tests/payment-webhook.test.mjs`: Kiểm thử chuẩn VietQR EMVCo, xác thực chữ ký HMAC-SHA256, chuyển dịch State Machine và hủy đơn.
 - `tests/gemini-provider.test.mjs`: Kiểm thử Tool calling SQLite, PII sanitizer, Fallback chống sập khi gặp 429 quota.
 - `tests/ai-eval.test.mjs`: Bộ đánh giá chất lượng phản hồi AI, chống Jailbreak, tư vấn kích thước & hương vị.
 - `tests/business-logic.test.mjs`: Kiểm thử quy tắc kinh doanh, tính phí giao hàng xe lạnh, format tiền tệ VND.
 
-*Kết quả:* **75/75 passed (100%)**, 0 failed, 0 skipped.
+*Kết quả:* **84/84 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
 
 ### Chạy toàn bộ bộ kiểm thử trình duyệt End-to-End (Playwright E2E):
 ```bash
@@ -230,7 +233,8 @@ npm run build
    - `NEXTAUTH_SECRET`: Khóa ngẫu nhiên bảo mật cao (sinh bằng `openssl rand -base64 32`).
    - `WEBHOOK_SECRET`: Khóa bí mật HMAC-SHA256 đồng bộ với ngân hàng VietQR.
    - `CHAT_SESSION_SECRET`: Khóa bí mật HMAC-SHA256 ký và xác minh phiên chat khách.
-   - `DATABASE_URL`: Đường dẫn kết nối database (SQLite cục bộ hoặc PostgreSQL lưu trữ đám mây).
+   - `DATABASE_URL`: Đường dẫn kết nối database (SQLite cục bộ `file:./dev.db` hoặc PostgreSQL lưu trữ đám mây).
+     > **Lưu ý chuyển đổi Database có điều kiện:** Dự án hiện tại chạy hoàn toàn trên **SQLite thuần** qua Prisma ORM, nhẹ nhàng và độc lập. Nếu cần mở rộng quy mô lớn sang PostgreSQL/Supabase, cần đổi `provider = "postgresql"` trong `prisma/schema.prisma` và chạy `npx prisma db push`. Lưu ý rằng việc đổi provider trong schema không tự động chuyển đổi dữ liệu SQLite hiện có; không thực hiện migration tự động sang PostgreSQL trong dự án này.
 3. Bấm **Deploy**. Vercel sẽ tự động tối ưu hóa các trang SSG/SSR và cấu hình Edge CDN.
 
 ### Triển khai trên Máy Chủ Riêng (VPS / Ubuntu / Nginx / PM2)

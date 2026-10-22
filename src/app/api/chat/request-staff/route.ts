@@ -9,7 +9,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { sessionId, token } = body;
     const headerToken = req.headers.get("x-chat-token");
-    const activeToken = token || headerToken;
+    const authHeader = req.headers.get("authorization");
+    const bearerToken = authHeader?.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : null;
+    const activeToken = headerToken || bearerToken || token;
 
     if (!sessionId) {
       return NextResponse.json(
