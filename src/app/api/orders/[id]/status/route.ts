@@ -94,8 +94,7 @@ export async function PATCH(
         const inputPhone = validated.phone?.trim() || req.nextUrl.searchParams.get("phone")?.trim() || "";
         const cleanInputPhone = inputPhone.replace(/[^0-9]/g, "");
         const isPhoneMatch =
-          cleanInputPhone.length >= 4 &&
-          (cleanOrderPhone === cleanInputPhone || cleanOrderPhone.endsWith(cleanInputPhone));
+          cleanInputPhone.length >= 10 && cleanOrderPhone === cleanInputPhone;
 
         if (!isPhoneMatch) {
           const fail = recordPhoneVerificationFailure(orderId);

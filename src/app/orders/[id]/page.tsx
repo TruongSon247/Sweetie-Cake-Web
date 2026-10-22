@@ -437,7 +437,7 @@ export default function OrderTrackingPage() {
               <span>Bảo Vệ Quyền Riêng Tư (PII Protection)</span>
             </div>
             <p className="text-xs text-stone-600 leading-relaxed">
-              Để bảo vệ thông tin cá nhân và tránh người lạ tra cứu mã đơn đoán thông tin, một số trường như họ tên và địa chỉ đã được che mờ. Vui lòng nhập 4 số cuối hoặc toàn bộ số điện thoại nhận hàng để mở khoá toàn bộ.
+              Để bảo vệ thông tin cá nhân và tránh người lạ tra cứu mã đơn đoán thông tin, một số trường như họ tên và địa chỉ đã được che mờ. Vui lòng nhập chính xác số điện thoại nhận hàng (10 chữ số) để mở khoá toàn bộ đơn hàng.
             </p>
             <form onSubmit={handleVerifyPhone} className="flex flex-wrap items-center gap-2 pt-1">
               <input

@@ -295,8 +295,7 @@ export async function executeTool(name: string, args: Record<string, any>): Prom
       const cleanInputPhone = phone.replace(/[^0-9]/g, "");
 
       const isMatch =
-        cleanInputPhone.length >= 4 &&
-        (cleanOrderPhone === cleanInputPhone || cleanOrderPhone.endsWith(cleanInputPhone));
+        cleanInputPhone.length >= 10 && cleanOrderPhone === cleanInputPhone;
 
       if (!isMatch) {
         const fail = recordPhoneVerificationFailure(cleanOrderId);

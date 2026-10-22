@@ -396,7 +396,7 @@ test("TC07: Real Order Route Handler - Phone Verification, Lockout (429) & Cance
       headers: { "Content-Type": "application/json", "x-real-ip": "192.168.1.120" },
       body: JSON.stringify({
         status: "CANCELLED",
-        phone: "5666", // match last 4 digits
+        phone: "0909555666", // match full 10 digits
       }),
     }
   );

@@ -89,9 +89,7 @@ export async function GET(
       const cleanOrderPhone = order.customerPhone.replace(/[^0-9]/g, "");
       const cleanInputPhone = phoneVerify.replace(/[^0-9]/g, "");
       const isPhoneVerified =
-        cleanInputPhone.length >= 4 &&
-        (cleanOrderPhone === cleanInputPhone ||
-          cleanOrderPhone.endsWith(cleanInputPhone));
+        cleanInputPhone.length >= 10 && cleanOrderPhone === cleanInputPhone;
 
       if (isPhoneVerified) {
         recordPhoneVerificationSuccess(orderId);
