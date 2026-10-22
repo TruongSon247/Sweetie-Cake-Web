@@ -18,6 +18,12 @@ import { POST as postCoupon } from "../src/app/api/coupons/route.ts";
 import { POST as simulateWebhook } from "../src/app/api/admin/simulate-webhook/route.ts";
 import { POST as adminAssistant } from "../src/app/api/ai/admin-assistant/route.ts";
 import { PATCH as patchOrderStatus } from "../src/app/api/orders/[id]/status/route.ts";
+import { POST as registerUser } from "../src/app/api/auth/register/route.ts";
+import { POST as postAiChat } from "../src/app/api/ai/chat/route.ts";
+import { POST as postCustomCakeSuggest } from "../src/app/api/ai/custom-cake-suggest/route.ts";
+import { GET as getSemanticSearch } from "../src/app/api/search/semantic/route.ts";
+import { GET as getRecommendations } from "../src/app/api/recommendations/route.ts";
+import { GET as nextAuthGet, POST as nextAuthPost } from "../src/app/api/auth/[...nextauth]/route.ts";
 import { resetRateLimiterForTesting } from "../src/lib/rate-limiter.ts";
 import { StorageService } from "../src/lib/storage.ts";
 
@@ -182,6 +188,48 @@ test("SEC-06: Chat Guest Possession Token & Customer Phone PII Protection", asyn
   const validData = await resValidToken.json();
   assert.equal(validData.data.session.id, testSessionId);
   assert.equal(validData.data.session.customerPhone, "090****456");
+
+  // 4b. Legitimate guest with valid token in x-chat-token header -> 200 OK & phone is masked
+  const reqHeaderToken = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${testSessionId}`,
+    {
+      headers: { "x-chat-token": validToken },
+    }
+  );
+  const resHeaderToken = await getChatSession(reqHeaderToken);
+  assert.equal(resHeaderToken.status, 200);
+  const headerData = await resHeaderToken.json();
+  assert.equal(headerData.data.session.id, testSessionId);
+  assert.equal(headerData.data.session.customerPhone, "090****456");
+
+  // 4c. Malformed / odd-length token in header -> 403 Forbidden
+  const reqMalformedToken = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${testSessionId}`,
+    {
+      headers: { "x-chat-token": "123" },
+    }
+  );
+  const resMalformed = await getChatSession(reqMalformedToken);
+  assert.equal(resMalformed.status, 403, "Malformed odd-length token must be rejected with 403");
+
+  // 4d. Token issued for session A cannot access a different session B -> 403 Forbidden
+  const otherSession = await testPrisma.chatSession.create({
+    data: {
+      customerName: "Khách B",
+      status: "AI_ACTIVE",
+      lastMessage: "Chào",
+      customerPhone: "0988777666",
+    },
+  });
+  const reqStolenToken = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${otherSession.id}`,
+    {
+      headers: { "x-chat-token": validToken },
+    }
+  );
+  const resStolen = await getChatSession(reqStolenToken);
+  assert.equal(resStolen.status, 403, "Token for session A must not grant access to session B (403)");
+  await testPrisma.chatSession.delete({ where: { id: otherSession.id } }).catch(() => {});
 
   // 5. Sending message without token or with forged token -> 403 Forbidden
   const reqMsgNoToken = new NextRequest("http://localhost:3000/api/chat/message", {
@@ -930,60 +978,74 @@ test("AUTH-NEW-02: Zero Side-Effects - Unauthorized mutations leave database 100
   const nextAuth = await import("next-auth/next");
   const originalGetSession = nextAuth.getServerSession;
 
-  // Mock as unauthorized CUSTOMER
-  nextAuth.getServerSession = async () => ({
-    user: { id: "attacker-cust", role: "CUSTOMER", name: "Attacker" },
-  });
+  const failureScenarios = [
+    {
+      name: "Unauthorized CUSTOMER session",
+      sessionFn: async () => ({
+        user: { id: "attacker-cust", role: "CUSTOMER", name: "Attacker" },
+      }),
+    },
+    {
+      name: "Session Error / Exception (Fail-Closed)",
+      sessionFn: async () => {
+        throw new Error("Simulated Database / Auth Provider Failure");
+      },
+    },
+  ];
 
   try {
-    const couponCountBefore = await testPrisma.coupon.count();
-    const productCountBefore = await testPrisma.product.count();
-    const orderBefore = await testPrisma.order.findUnique({ where: { id: "SW-849201" } });
+    for (const scenario of failureScenarios) {
+      nextAuth.getServerSession = scenario.sessionFn;
 
-    // Attempt 1: Unauthorized coupon creation
-    const resCoupon = await postCoupon(new NextRequest("http://localhost:3000/api/coupons", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        code: "UNAUTH_COUPON_100",
-        discountType: "FIXED",
-        discountValue: 100000,
-        description: "Zero side effect test",
-      }),
-    }));
-    assert.equal(resCoupon.status, 403);
-    const couponCountAfter = await testPrisma.coupon.count();
-    assert.equal(couponCountAfter, couponCountBefore, "Coupon table count must NOT increase on 403");
+      const couponCountBefore = await testPrisma.coupon.count();
+      const productCountBefore = await testPrisma.product.count();
+      const orderBefore = await testPrisma.order.findUnique({ where: { id: "SW-849201" } });
 
-    // Attempt 2: Unauthorized product creation
-    const resProduct = await postProduct(new NextRequest("http://localhost:3000/api/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: "Bánh Xâm Nhập Bất Hợp Pháp",
-        categoryId: "banh-sinh-nhat",
-        basePrice: 500000,
-        shortDescription: "Mô tả test",
-        description: "Mô tả chi tiết",
-        storageInstructions: "Bảo quản lạnh",
-        ingredients: ["Bơ", "Sữa"],
-        allergens: ["Sữa"],
-        images: ["/test.jpg"],
-      }),
-    }));
-    assert.equal(resProduct.status, 403);
-    const productCountAfter = await testPrisma.product.count();
-    assert.equal(productCountAfter, productCountBefore, "Product table count must NOT increase on 403");
+      // Attempt 1: Unauthorized coupon creation
+      const resCoupon = await postCoupon(new NextRequest("http://localhost:3000/api/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: `UNAUTH_COUPON_${Date.now()}`,
+          discountType: "FIXED",
+          discountValue: 100000,
+          description: "Zero side effect test",
+        }),
+      }));
+      assert.equal(resCoupon.status, 403, `[${scenario.name}] postCoupon must return 403`);
+      const couponCountAfter = await testPrisma.coupon.count();
+      assert.equal(couponCountAfter, couponCountBefore, `[${scenario.name}] Coupon table count must NOT increase on 403`);
 
-    // Attempt 3: Unauthorized order status change
-    const resOrder = await patchOrderStatus(new NextRequest("http://localhost:3000/api/orders/SW-849201/status", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "READY" }),
-    }), { params: { id: "SW-849201" } });
-    assert.equal(resOrder.status, 403);
-    const orderAfter = await testPrisma.order.findUnique({ where: { id: "SW-849201" } });
-    assert.equal(orderAfter?.status, orderBefore?.status, "Order status in DB must NOT change on 403");
+      // Attempt 2: Unauthorized product creation
+      const resProduct = await postProduct(new NextRequest("http://localhost:3000/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Bánh Xâm Nhập Bất Hợp Pháp",
+          categoryId: "banh-sinh-nhat",
+          basePrice: 500000,
+          shortDescription: "Mô tả test",
+          description: "Mô tả chi tiết",
+          storageInstructions: "Bảo quản lạnh",
+          ingredients: ["Bơ", "Sữa"],
+          allergens: ["Sữa"],
+          images: ["/test.jpg"],
+        }),
+      }));
+      assert.equal(resProduct.status, 403, `[${scenario.name}] postProduct must return 403`);
+      const productCountAfter = await testPrisma.product.count();
+      assert.equal(productCountAfter, productCountBefore, `[${scenario.name}] Product table count must NOT increase on 403`);
+
+      // Attempt 3: Unauthorized order status change
+      const resOrder = await patchOrderStatus(new NextRequest("http://localhost:3000/api/orders/SW-849201/status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "READY" }),
+      }), { params: { id: "SW-849201" } });
+      assert.equal(resOrder.status, 403, `[${scenario.name}] patchOrderStatus must return 403`);
+      const orderAfter = await testPrisma.order.findUnique({ where: { id: "SW-849201" } });
+      assert.equal(orderAfter?.status, orderBefore?.status, `[${scenario.name}] Order status in DB must NOT change on 403`);
+    }
   } finally {
     nextAuth.getServerSession = originalGetSession;
   }
@@ -1084,6 +1146,132 @@ test("AUTH-NEW-03: Rate Limiting & Payload Size Constraints on POST /api/custom-
   } finally {
     resetRateLimiterForTesting();
   }
+});
+
+test("AUTH-NEW-04: Public & Special Route Handlers - Parameter validation & behavior audit", async () => {
+  // 1. POST /api/auth/register
+  // Missing required fields
+  const reqRegBad = new NextRequest("http://localhost:3000/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "invalid-email" }),
+  });
+  const resRegBad = await registerUser(reqRegBad);
+  assert.equal(resRegBad.status, 400, "Register with missing fields must return 400");
+
+  // Duplicate email
+  const reqRegDup = new NextRequest("http://localhost:3000/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Admin Duplicate",
+      email: "admin@sweetiecake.vn",
+      phone: "0909999888",
+      password: "secretpassword123",
+    }),
+  });
+  const resRegDup = await registerUser(reqRegDup);
+  assert.equal(resRegDup.status, 400, "Register with existing email must return 400");
+  const dataRegDup = await resRegDup.json();
+  assert.match(dataRegDup.message, /đã được đăng ký/);
+
+  // 2. POST /api/ai/chat
+  // Empty messages array -> 400
+  const reqAiEmpty = new NextRequest("http://localhost:3000/api/ai/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages: [] }),
+  });
+  const resAiEmpty = await postAiChat(reqAiEmpty);
+  assert.equal(resAiEmpty.status, 400);
+
+  // Oversized user message (> 500 chars) -> 400
+  const reqAiLong = new NextRequest("http://localhost:3000/api/ai/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messages: [{ role: "user", content: "A".repeat(505) }],
+    }),
+  });
+  const resAiLong = await postAiChat(reqAiLong);
+  assert.equal(resAiLong.status, 400);
+  const dataAiLong = await resAiLong.json();
+  assert.match(dataAiLong.message, /vượt quá 500 ký tự/);
+
+  // Valid AI chat request -> 200
+  const reqAiOk = new NextRequest("http://localhost:3000/api/ai/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messages: [{ role: "user", content: "Tiệm có bánh nào ngon giới thiệu mình với?" }],
+    }),
+  });
+  const resAiOk = await postAiChat(reqAiOk);
+  assert.equal(resAiOk.status, 200);
+  const dataAiOk = await resAiOk.json();
+  assert.equal(dataAiOk.success, true);
+  assert.ok(dataAiOk.message);
+
+  // 3. POST /api/ai/custom-cake-suggest
+  // Empty prompt and image -> 400
+  const reqSuggestEmpty = new NextRequest("http://localhost:3000/api/ai/custom-cake-suggest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: "" }),
+  });
+  const resSuggestEmpty = await postCustomCakeSuggest(reqSuggestEmpty);
+  assert.equal(resSuggestEmpty.status, 400);
+
+  // Valid prompt -> 200
+  const reqSuggestOk = new NextRequest("http://localhost:3000/api/ai/custom-cake-suggest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: "Bánh sinh nhật 1 tầng hoa dâu tây thanh nhẹ" }),
+  });
+  const resSuggestOk = await postCustomCakeSuggest(reqSuggestOk);
+  assert.equal(resSuggestOk.status, 200);
+  const dataSuggestOk = await resSuggestOk.json();
+  assert.equal(dataSuggestOk.success, true);
+  assert.ok(dataSuggestOk.data?.tiers);
+
+  // 4. GET /api/search/semantic
+  // Empty query -> 200 with empty array
+  const reqSearchEmpty = new NextRequest("http://localhost:3000/api/search/semantic?q=");
+  const resSearchEmpty = await getSemanticSearch(reqSearchEmpty);
+  assert.equal(resSearchEmpty.status, 200);
+  const dataSearchEmpty = await resSearchEmpty.json();
+  assert.deepEqual(dataSearchEmpty.data, []);
+
+  // Valid search query -> 200 with results
+  const reqSearchMatcha = new NextRequest("http://localhost:3000/api/search/semantic?q=matcha");
+  const resSearchMatcha = await getSemanticSearch(reqSearchMatcha);
+  assert.equal(resSearchMatcha.status, 200);
+  const dataSearchMatcha = await resSearchMatcha.json();
+  assert.equal(dataSearchMatcha.success, true);
+  assert.ok(dataSearchMatcha.data.length > 0);
+
+  // 5. GET /api/recommendations
+  // Missing productId on similar -> 400
+  const reqRecBad = new NextRequest("http://localhost:3000/api/recommendations?type=similar");
+  const resRecBad = await getRecommendations(reqRecBad);
+  assert.equal(resRecBad.status, 400);
+
+  // Invalid recommendation type -> 400
+  const reqRecInvalid = new NextRequest("http://localhost:3000/api/recommendations?type=unknown_type");
+  const resRecInvalid = await getRecommendations(reqRecInvalid);
+  assert.equal(resRecInvalid.status, 400);
+
+  // Valid recommendation -> 200
+  const reqRecOk = new NextRequest("http://localhost:3000/api/recommendations?type=similar&productId=cake-strawberry-shortcake");
+  const resRecOk = await getRecommendations(reqRecOk);
+  assert.equal(resRecOk.status, 200);
+  const dataRecOk = await resRecOk.json();
+  assert.equal(dataRecOk.success, true);
+  assert.ok(dataRecOk.count > 0);
+
+  // 6. NextAuth handler exports check
+  assert.equal(typeof nextAuthGet, "function", "GET /api/auth/[...nextauth] must be exported function");
+  assert.equal(typeof nextAuthPost, "function", "POST /api/auth/[...nextauth] must be exported function");
 });
 
 
