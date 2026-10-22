@@ -508,13 +508,36 @@ test("SEC-09: POST and GET /api/custom-cakes - Database persistence, admin authe
     assert.ok(dataPost.data?.id, "Must return created request ID");
     createdReqId = dataPost.data.id;
 
-    // Verify it actually saved to SQLite database
+    // Verify it actually saved to SQLite database with adminNotes: null
     const dbRecord = await testPrisma.customCakeRequest.findUnique({
       where: { id: createdReqId },
     });
     assert.ok(dbRecord, "Record must exist in SQLite database");
     assert.equal(dbRecord.customerName, "Nguyễn Hải Đăng");
     assert.equal(dbRecord.status, "PENDING_QUOTE");
+    assert.equal(dbRecord.adminNotes, null, "adminNotes must strictly default to null on public creation");
+
+    // 1b. Whitelist validation: Attempt to inject adminNotes, quotedPrice & status via client POST (DATA-NEW-03)
+    const reqInject = new NextRequest("http://localhost:3000/api/custom-cakes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...validPayload,
+        adminNotes: "Hacked note from malicious customer",
+        quotedPrice: 100000,
+        status: "CONFIRMED",
+      }),
+    });
+    const resInject = await postCustomCake(reqInject);
+    assert.equal(resInject.status, 200);
+    const dataInject = await resInject.json();
+    const injectDb = await testPrisma.customCakeRequest.findUnique({
+      where: { id: dataInject.data.id },
+    });
+    assert.equal(injectDb.adminNotes, null, "Server whitelist must discard adminNotes from client input (DATA-NEW-03)");
+    assert.equal(injectDb.quotedPrice, null, "Server must not allow client to set quotedPrice on creation");
+    assert.equal(injectDb.status, "PENDING_QUOTE", "Server must force status PENDING_QUOTE on creation");
+    await testPrisma.customCakeRequest.delete({ where: { id: dataInject.data.id } }).catch(() => {});
 
     // 2. POST with invalid payload (missing customerPhone) -> 400
     const reqInvalid = new NextRequest("http://localhost:3000/api/custom-cakes", {

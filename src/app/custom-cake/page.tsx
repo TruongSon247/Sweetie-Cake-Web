@@ -160,7 +160,6 @@ export default function CustomCakePage() {
       desiredDeliveryTime,
       referenceImageUrl: imagePreview || undefined,
       budgetEstimate: estimatedTotal,
-      adminNotes: notes.trim() || undefined,
     };
 
     try {
@@ -197,7 +196,7 @@ export default function CustomCakePage() {
         referenceImageUrl: imagePreview || undefined,
         budgetEstimate: estimatedTotal,
         status: "pending_quote" as const,
-        adminNotes: notes.trim(),
+        adminNotes: undefined,
       };
 
       StorageService.saveCustomRequest(customReq);

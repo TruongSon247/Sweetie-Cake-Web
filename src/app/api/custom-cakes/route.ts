@@ -19,7 +19,6 @@ const CreateCustomCakeSchema = z.object({
   desiredDeliveryTime: z.string().min(1, "Vui lòng chọn khung giờ giao"),
   referenceImageUrl: z.string().optional(),
   budgetEstimate: z.number().int().min(0).default(500000),
-  adminNotes: z.string().max(500).optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -78,7 +77,7 @@ export async function POST(req: NextRequest) {
         referenceImageUrl: validated.referenceImageUrl || null,
         budgetEstimate: validated.budgetEstimate,
         status: "PENDING_QUOTE",
-        adminNotes: validated.adminNotes?.trim() || null,
+        adminNotes: null,
       },
     });
 
