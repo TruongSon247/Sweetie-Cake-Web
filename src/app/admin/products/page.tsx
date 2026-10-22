@@ -36,6 +36,7 @@ export default function AdminProductsPage() {
   const [newBadgePosition, setNewBadgePosition] = useState<"left" | "right">("left");
   const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isRealPhoto = newImage.startsWith("/uploads/");
@@ -175,9 +176,10 @@ export default function AdminProductsPage() {
       return;
     }
 
-    if (editingProduct) {
-      // UPDATE EXISTING PRODUCT
-      try {
+    setIsSubmitting(true);
+    try {
+      if (editingProduct) {
+        // UPDATE EXISTING PRODUCT
         const res = await fetch(`/api/products/${editingProduct.id}`, {
           method: "PUT",
           headers: {
@@ -196,55 +198,49 @@ export default function AdminProductsPage() {
           }),
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
           toast.success("Cập nhật bánh thành công!", newName);
-          loadProducts();
+          await loadProducts();
           setIsModalOpen(false);
           return;
         } else {
           toast.error(data.message || "Không thể cập nhật lúc này.");
+          return;
         }
-      } catch {
-        toast.error("Lỗi kết nối khi cập nhật bánh.");
       }
-      return;
-    }
 
-    // CREATE NEW PRODUCT
-    const slug = slugifyVietnamese(newName.trim()) || `cake-${Date.now()}`;
+      // CREATE NEW PRODUCT
+      const newCakePayload = {
+        name: newName.trim(),
+        categoryId: newCategory,
+        basePrice: Number(newPrice),
+        images: [newImage],
+        badge: newBadge.trim() || null,
+        badgePosition: newBadgePosition,
+        shortDescription: newDesc.trim() || "Bánh kem tươi thủ công cao cấp nướng mỗi ngày.",
+        description: newDesc.trim() || "Bánh kem tươi hảo hạng của Sweetie Cake.",
+        ingredients: ["Bơ Pháp", "Kem tươi", "Trứng hữu cơ", "Bột mì thượng hạng"],
+        allergens: ["Sữa", "Trứng", "Gluten"],
+        storageInstructions: "Bảo quản ngăn mát 2°C - 6°C.",
+        preparationHours: 2,
+        stock: Number(newStock),
+        variants: [
+          {
+            name: "Size 14cm (2-4 người)",
+            sizeCm: 14,
+            servings: "2-4 người",
+            priceDelta: 0,
+          },
+          {
+            name: "Size 18cm (6-8 người)",
+            sizeCm: 18,
+            servings: "6-8 người",
+            priceDelta: 120000,
+          },
+        ],
+      };
 
-    const newCakePayload = {
-      name: newName.trim(),
-      categoryId: newCategory,
-      basePrice: Number(newPrice),
-      images: [newImage],
-      badge: newBadge.trim() || null,
-      badgePosition: newBadgePosition,
-      shortDescription: newDesc.trim() || "Bánh kem tươi thủ công cao cấp nướng mỗi ngày.",
-      description: newDesc.trim() || "Bánh kem tươi hảo hạng của Sweetie Cake.",
-      ingredients: ["Bơ Pháp", "Kem tươi", "Trứng hữu cơ", "Bột mì thượng hạng"],
-      allergens: ["Sữa", "Trứng", "Gluten"],
-      storageInstructions: "Bảo quản ngăn mát 2°C - 6°C.",
-      preparationHours: 2,
-      stock: Number(newStock),
-      variants: [
-        {
-          name: "Size 14cm (2-4 người)",
-          sizeCm: 14,
-          servings: "2-4 người",
-          priceDelta: 0,
-        },
-        {
-          name: "Size 18cm (6-8 người)",
-          sizeCm: 18,
-          servings: "6-8 người",
-          priceDelta: 120000,
-        },
-      ],
-    };
-
-    try {
       const res = await fetch("/api/products", {
         method: "POST",
         headers: {
@@ -252,46 +248,22 @@ export default function AdminProductsPage() {
         },
         body: JSON.stringify(newCakePayload),
       });
-      const data = await res.json();
+
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         toast.success("Thêm bánh mới thành công!", newName);
-        loadProducts();
+        await loadProducts();
         setIsModalOpen(false);
         return;
+      } else {
+        toast.error(data.message || "Không thể tạo bánh mới lúc này. Vui lòng kiểm tra lại thông tin.");
+        return;
       }
-    } catch {}
-
-    const newCake: Product = {
-      id: `cake-${Date.now()}`,
-      name: newName,
-      slug: slug || `cake-${Date.now()}`,
-      categoryId: newCategory,
-      basePrice: Number(newPrice),
-      images: [newImage],
-      shortDescription: newDesc || "Bánh kem tươi nướng mỗi ngày",
-      description: newDesc || "Bánh kem hảo hạng làm từ nguyên liệu cao cấp",
-      ingredients: ["Bơ Pháp", "Kem tươi", "Trứng hữu cơ"],
-      allergens: ["Sữa", "Trứng"],
-      storageInstructions: "Bảo quản ngăn mát 2°C - 6°C",
-      preparationHours: 2,
-      stock: Number(newStock),
-      variants: [
-        {
-          id: `var-${Date.now()}-1`,
-          name: "Tiêu chuẩn (16cm)",
-          sizeCm: 16,
-          servings: "4-6 người",
-          priceDelta: 0,
-        },
-      ],
-      rating: 5.0,
-      reviewCount: 0,
-    };
-
-    StorageService.saveProduct(newCake);
-    loadProducts();
-    setIsModalOpen(false);
-    toast.success("Thêm bánh mới thành công!", newName);
+    } catch {
+      toast.error("Lỗi kết nối khi gửi yêu cầu lưu sản phẩm. Vui lòng thử lại.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -666,9 +638,10 @@ export default function AdminProductsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm cursor-pointer"
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm cursor-pointer disabled:opacity-50"
                 >
-                  {editingProduct ? "Lưu Thay Đổi" : "Lưu Sản Phẩm"}
+                  {isSubmitting ? "Đang xử lý..." : editingProduct ? "Lưu Thay Đổi" : "Lưu Sản Phẩm"}
                 </button>
               </div>
             </form>
