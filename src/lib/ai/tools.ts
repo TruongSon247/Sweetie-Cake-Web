@@ -105,7 +105,7 @@ export async function executeTool(name: string, args: Record<string, any>): Prom
   switch (name) {
     case "searchProducts": {
       const { query = "", categoryId, maxPrice, dietaryNeed } = args;
-      const where: any = {};
+      const where: any = { isActive: true };
 
       if (categoryId && categoryId !== "all") {
         where.categoryId = categoryId;
@@ -154,15 +154,14 @@ export async function executeTool(name: string, args: Record<string, any>): Prom
       const { productId, productName = "" } = args;
 
       const products = await prisma.product.findMany({
+        where: { isActive: true },
         include: { variants: true },
       });
 
       let product: any = null;
       if (productId) {
         product = products.find((p: any) => p.id === productId || p.slug === productId);
-      }
-
-      if (!product && productName) {
+      } else if (productName) {
         const needle = productName.toLowerCase().trim();
         // Exact or substring match
         product = products.find((p: any) => {
@@ -173,11 +172,14 @@ export async function executeTool(name: string, args: Record<string, any>): Prom
 
         // If not found, match by significant words
         if (!product) {
-          const words = needle.split(/\s+/).filter((w: string) => w.length > 3);
-          product = products.find((p: any) => {
-            const nameLower = p.name.toLowerCase();
-            return words.some((w: string) => nameLower.includes(w));
-          });
+          const stopWords = ["bánh", "kem", "cake", "sweetie", "tiệm", "loại", "ngọt", "bao", "nhiêu", "giá"];
+          const words = needle.split(/\s+/).filter((w: string) => w.length > 3 && !stopWords.includes(w));
+          if (words.length > 0) {
+            product = products.find((p: any) => {
+              const nameLower = p.name.toLowerCase();
+              return words.some((w: string) => nameLower.includes(w));
+            });
+          }
         }
       }
 

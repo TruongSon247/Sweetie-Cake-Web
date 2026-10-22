@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
     let products: any[] = [];
     try {
       products = await prisma.product.findMany({
+        where: { isActive: true },
         include: {
           category: true,
           variants: true,

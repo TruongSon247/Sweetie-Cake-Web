@@ -111,6 +111,17 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      // Check soft-deleted / archived status for old carts
+      if (product.isActive === false) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Sản phẩm "${product.name}" trong giỏ hàng đã ngừng kinh doanh. Vui lòng xóa sản phẩm này khỏi giỏ hàng để tiếp tục đặt hàng.`,
+          },
+          { status: 400 }
+        );
+      }
+
       // Check product inventory
       if (product.stock < item.quantity) {
         return NextResponse.json(
@@ -214,11 +225,12 @@ export async function POST(req: NextRequest) {
 
     // 8. Execute Database Transaction: Save Order + OrderItems + Decrement Stock atomically
     const createdOrder = await prisma.$transaction(async (tx: any) => {
-      // 8a. Atomically decrement stock with conditional check (stock >= quantity)
+      // 8a. Atomically decrement stock with conditional check (isActive = true and stock >= quantity)
       for (const update of stockUpdates) {
         const updateResult = await tx.product.updateMany({
           where: {
             id: update.id,
+            isActive: true,
             stock: { gte: update.quantity },
           },
           data: {
@@ -227,6 +239,10 @@ export async function POST(req: NextRequest) {
         });
 
         if (updateResult.count === 0) {
+          const currentProd = await tx.product.findUnique({ where: { id: update.id } });
+          if (!currentProd || !currentProd.isActive) {
+            throw new Error(`PRODUCT_INACTIVE:${update.productName}`);
+          }
           throw new Error(`INSUFFICIENT_STOCK:${update.productName}`);
         }
       }
@@ -286,6 +302,16 @@ export async function POST(req: NextRequest) {
           success: false,
           message: error.issues[0]?.message || "Dữ liệu đặt hàng không hợp lệ.",
           errors: error.issues,
+        },
+        { status: 400 }
+      );
+    }
+    if (typeof error?.message === "string" && error.message.startsWith("PRODUCT_INACTIVE:")) {
+      const prodName = error.message.replace("PRODUCT_INACTIVE:", "");
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Sản phẩm "${prodName}" trong giỏ hàng đã ngừng kinh doanh. Vui lòng xóa sản phẩm này khỏi giỏ hàng để tiếp tục đặt hàng.`,
         },
         { status: 400 }
       );

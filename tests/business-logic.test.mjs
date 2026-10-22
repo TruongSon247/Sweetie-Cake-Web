@@ -185,7 +185,7 @@ test("SEO Robots Configuration Compliance", async () => {
 
 test("SEO Dynamic Sitemap Structure", async () => {
   const sitemapModule = await import("../src/app/sitemap.ts");
-  const entries = sitemapModule.default();
+  const entries = await sitemapModule.default();
 
   assert.ok(Array.isArray(entries), "Sitemap must return an array of entries");
   assert.ok(entries.length >= 10, "Sitemap must contain static, product, and category routes");

@@ -49,6 +49,7 @@ model Product {
   isBestSeller        Boolean       @default(false)
   isNewArrival        Boolean       @default(false)
   isFeatured          Boolean       @default(false)
+  isActive            Boolean       @default(true)
   badge               String?       // Custom badge text: e.g. "Ảnh thật", "Mới ra lò", "Hot"
   badgePosition       String?       @default("left") // "left" or "right"
   rating              Float         @default(5.0)

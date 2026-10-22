@@ -55,6 +55,7 @@ async function main() {
     "tests/gemini-provider.test.mjs",
     "tests/admin-features.test.mjs",
     "tests/api-security.test.mjs",
+    "tests/soft-delete.test.mjs",
   ];
 
   console.log(`[run-tests] Running test suite against ${testEnv.DATABASE_URL}...`);

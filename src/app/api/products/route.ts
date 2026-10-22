@@ -37,8 +37,24 @@ export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const category = searchParams.get("category");
     const search = searchParams.get("search");
+    const includeArchivedParam = searchParams.get("includeArchived") === "true";
+
+    let isAdmin = false;
+    try {
+      const session = await getServerSession(authOptions);
+      if (session?.user?.role === "ADMIN") {
+        isAdmin = true;
+      }
+    } catch {
+      isAdmin = false;
+    }
 
     const where: any = {};
+    // Only Admin with explicit includeArchived=true can see soft-deleted / archived products
+    if (!isAdmin || !includeArchivedParam) {
+      where.isActive = true;
+    }
+
     if (category && category !== "all") {
       where.categoryId = category;
     }
@@ -132,6 +148,7 @@ export async function POST(req: NextRequest) {
         storageInstructions: validated.storageInstructions,
         preparationHours: validated.preparationHours,
         stock: validated.stock,
+        isActive: true,
         rating: 5.0,
         reviewCount: 0,
         variants: {

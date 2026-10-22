@@ -45,6 +45,7 @@ export interface Product {
   rating: number; // e.g. 4.9
   reviewCount: number;
   stock: number;
+  isActive?: boolean;
   variants: CakeVariant[];
 }
 

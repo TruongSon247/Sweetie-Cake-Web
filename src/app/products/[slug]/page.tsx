@@ -31,6 +31,11 @@ async function getProduct(slugParam: string): Promise<Product | null> {
     });
 
     if (dbProduct) {
+      // Disallow public access to archived / soft-deleted products
+      if (!dbProduct.isActive) {
+        return null;
+      }
+
       let images: string[] = [];
       let ingredients: string[] = [];
       let allergens: string[] = [];
