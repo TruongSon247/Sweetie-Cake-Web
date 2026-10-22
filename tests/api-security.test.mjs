@@ -115,3 +115,83 @@ test("SEC-05: GET and POST /api/admin/chats rejects unauthenticated and x-dev-ad
   const resPostChat = await postChatMessage(reqPostChat, { params: { id: "session-1" } });
   assert.equal(resPostChat.status, 403, "POST /api/admin/chats/[id] must reject x-dev-admin with 403");
 });
+
+test("SEC-06: Chat Guest Possession Token & Customer Phone PII Protection", async () => {
+  const { GET: getChatSession, POST: createChatSession } = await import(
+    "../src/app/api/chat/session/route.ts"
+  );
+  const { POST: postClientMsg } = await import(
+    "../src/app/api/chat/message/route.ts"
+  );
+  const { POST: postReqStaff } = await import(
+    "../src/app/api/chat/request-staff/route.ts"
+  );
+  const { generateChatToken } = await import("../src/lib/chat-auth.ts");
+
+  // 1. Create a session with a sensitive phone number
+  const createReq = new NextRequest("http://localhost:3000/api/chat/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      customerName: "Nguyễn Thị Hương",
+      customerPhone: "0909123456",
+    }),
+  });
+  const createRes = await createChatSession(createReq);
+  assert.equal(createRes.status, 200);
+  const createData = await createRes.json();
+  assert.ok(createData.data?.session?.id);
+  assert.ok(createData.data?.token, "Must return session possession token");
+  const testSessionId = createData.data.session.id;
+  const validToken = createData.data.token;
+
+  // Phone must be masked in response to guest
+  assert.equal(createData.data.session.customerPhone, "090****456");
+
+  // 2. An attacker tries to retrieve chat session WITHOUT token -> 403 Forbidden
+  const reqNoToken = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${testSessionId}`
+  );
+  const resNoToken = await getChatSession(reqNoToken);
+  assert.equal(resNoToken.status, 403, "Access without token must be forbidden with 403");
+
+  // 3. An attacker tries to retrieve chat session with INVALID token -> 403 Forbidden
+  const reqBadToken = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${testSessionId}&token=invalid_forged_token_123`
+  );
+  const resBadToken = await getChatSession(reqBadToken);
+  assert.equal(resBadToken.status, 403, "Access with forged token must be forbidden with 403");
+
+  // 4. Legitimate guest with valid token -> 200 OK & phone is masked
+  const reqValidToken = new NextRequest(
+    `http://localhost:3000/api/chat/session?sessionId=${testSessionId}&token=${validToken}`
+  );
+  const resValidToken = await getChatSession(reqValidToken);
+  assert.equal(resValidToken.status, 200);
+  const validData = await resValidToken.json();
+  assert.equal(validData.data.session.id, testSessionId);
+  assert.equal(validData.data.session.customerPhone, "090****456");
+
+  // 5. Sending message without token or with forged token -> 403 Forbidden
+  const reqMsgNoToken = new NextRequest("http://localhost:3000/api/chat/message", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sessionId: testSessionId,
+      content: "Spam tin nhắn không phép",
+    }),
+  });
+  const resMsgNoToken = await postClientMsg(reqMsgNoToken);
+  assert.equal(resMsgNoToken.status, 403, "Message without token must be rejected with 403");
+
+  // 6. Requesting staff without token -> 403 Forbidden
+  const reqStaffNoToken = new NextRequest("http://localhost:3000/api/chat/request-staff", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sessionId: testSessionId,
+    }),
+  });
+  const resStaffNoToken = await postReqStaff(reqStaffNoToken);
+  assert.equal(resStaffNoToken.status, 403, "Staff request without token must be rejected with 403");
+});

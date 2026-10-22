@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAIProvider, checkRateLimit } from "@/lib/ai/provider";
 import { AIMessage } from "@/lib/ai/types";
+import { verifyChatToken } from "@/lib/chat-auth";
 
 const HUMAN_REQUEST_REGEX =
   /(gặp|nói chuyện|trao đổi|tư vấn trực tiếp|kết nối).*(quản lý|chủ tiệm|nhân viên|người thật|tư vấn viên|bếp trưởng)|(quản lý|nhân viên|người thật).*(hỗ trợ|tư vấn|nói chuyện|giúp)/i;
@@ -24,12 +27,32 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { sessionId, content } = body;
+    const { sessionId, content, token } = body;
+    const headerToken = req.headers.get("x-chat-token");
+    const activeToken = token || headerToken;
 
     if (!sessionId || typeof sessionId !== "string") {
       return NextResponse.json(
         { success: false, message: "Thiếu mã phiên chat (sessionId)." },
         { status: 400 }
+      );
+    }
+
+    let sessionAuth: any = null;
+    try {
+      sessionAuth = await getServerSession(authOptions);
+    } catch {
+      sessionAuth = null;
+    }
+    const isAdmin = sessionAuth?.user?.role === "ADMIN";
+
+    if (!isAdmin && !verifyChatToken(sessionId, activeToken)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Quyền truy cập bị từ chối. Token phiên chat không hợp lệ.",
+        },
+        { status: 403 }
       );
     }
 
