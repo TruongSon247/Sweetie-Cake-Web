@@ -1048,6 +1048,39 @@ test("AUTH-NEW-03: Rate Limiting & Payload Size Constraints on POST /api/custom-
       }
     }
     assert.equal(hitRateLimit, true, "Rapid requests from same IP must trigger 429 Too Many Requests");
+
+    // 3. IP Rate limiting on POST /api/orders (30 requests limit)
+    const testOrderIp = "203.0.113.99";
+    let hitOrderRateLimit = false;
+    for (let i = 0; i < 35; i++) {
+      const reqOrderRate = new NextRequest("http://localhost:3000/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": testOrderIp,
+        },
+        body: JSON.stringify({
+          items: [{ productId: "cake-strawberry-shortcake", variantId: "var-1", quantity: 1, customization: {} }],
+          delivery: {
+            fullName: "Khách Rate Limit",
+            phone: "0901234567",
+            city: "Hồ Chí Minh",
+            district: "Quận 1",
+            ward: "Bến Nghé",
+            address: "123 Lê Lợi",
+            deliveryDate: "2026-11-20",
+            deliveryTimeSlot: "10:00 - 12:00",
+          },
+        }),
+      });
+      const resOrderRate = await postOrder(reqOrderRate);
+      if (resOrderRate.status === 429) {
+        hitOrderRateLimit = true;
+        assert.ok(resOrderRate.headers.get("Retry-After"), "Rate-limited response on /api/orders must include Retry-After header");
+        break;
+      }
+    }
+    assert.equal(hitOrderRateLimit, true, "Rapid requests on POST /api/orders must trigger 429 Too Many Requests");
   } finally {
     resetRateLimiterForTesting();
   }
