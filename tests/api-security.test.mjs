@@ -13,6 +13,7 @@ import { POST as validateCoupon } from "../src/app/api/coupons/validate/route.ts
 import { POST as postCustomCake, GET as getCustomCakes } from "../src/app/api/custom-cakes/route.ts";
 import { PATCH as patchCustomCake } from "../src/app/api/custom-cakes/[id]/route.ts";
 import { GET as getOrder } from "../src/app/api/orders/[id]/route.ts";
+import { POST as postOrder } from "../src/app/api/orders/route.ts";
 import { StorageService } from "../src/lib/storage.ts";
 
 test("SEC-01: POST /api/products blocks unauthenticated requests and rejects x-dev-admin header", async () => {
@@ -643,6 +644,141 @@ test("SEC-11: Order Tracking & StorageService - Non-existent orders return 404, 
   const data404 = await res404.json();
   assert.equal(data404.success, false);
 });
+
+test("SEC-12: POST /api/orders atomic conditional transactions prevent race conditions and over-selling", async () => {
+  const prodId = `prod-atomic-${Date.now()}`;
+  const varId = `var-atomic-${Date.now()}`;
+  const createdOrderIds = [];
+
+  // 1. Seed product with stock = 1
+  await testPrisma.product.create({
+    data: {
+      id: prodId,
+      name: "Bánh Tồn Kho Giới Hạn",
+      slug: `banh-ton-kho-gioi-han-${Date.now()}`,
+      categoryId: "banh-sinh-nhat",
+      basePrice: 320000,
+      images: JSON.stringify(["/cake.png"]),
+      shortDescription: "Bánh giới hạn 1 chiếc",
+      description: "Chi tiết bánh giới hạn 1 chiếc",
+      ingredients: JSON.stringify(["Bột mì", "Bơ"]),
+      allergens: JSON.stringify(["Gluten"]),
+      storageInstructions: "Bảo quản ngăn mát",
+      stock: 1,
+      variants: {
+        create: [
+          {
+            id: varId,
+            name: "Size 16cm",
+            sizeCm: 16,
+            servings: "4 - 6 người",
+            priceDelta: 0,
+          },
+        ],
+      },
+    },
+  });
+
+  const makeOrderPayload = (name, phone) => ({
+    items: [
+      {
+        productId: prodId,
+        variantId: varId,
+        quantity: 1,
+        customization: {
+          variantName: "Size 16cm",
+          sweetnessLevel: "50%",
+        },
+      },
+    ],
+    delivery: {
+      fullName: name,
+      phone: phone,
+      email: "atomic@test.vn",
+      city: "TP. Hồ Chí Minh",
+      district: "Quận 1",
+      ward: "Bến Nghé",
+      address: "100 Pasteur",
+      deliveryDate: "2026-11-20",
+      deliveryTimeSlot: "14:00 - 16:00",
+    },
+    paymentMethod: "COD",
+  });
+
+  try {
+    // Phase 1: Order 1 buys the single item -> 200, stock becomes 0
+    const req1 = new NextRequest("http://localhost:3000/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(makeOrderPayload("Khách Đặt Hàng 1", "0901111222")),
+    });
+    const res1 = await postOrder(req1);
+    assert.equal(res1.status, 200);
+    const data1 = await res1.json();
+    assert.equal(data1.success, true);
+    createdOrderIds.push(data1.data.orderId);
+
+    const prodAfter1 = await testPrisma.product.findUnique({ where: { id: prodId } });
+    assert.equal(prodAfter1.stock, 0, "Stock must decrement to 0");
+
+    // Phase 2: Order 2 tries to buy while stock is 0 -> MUST FAIL with 400
+    const req2 = new NextRequest("http://localhost:3000/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(makeOrderPayload("Khách Đặt Hàng 2", "0903333444")),
+    });
+    const res2 = await postOrder(req2);
+    assert.equal(res2.status, 400);
+    const data2 = await res2.json();
+    assert.equal(data2.success, false);
+    assert.match(data2.message, /không đủ số lượng/i);
+
+    const prodAfter2 = await testPrisma.product.findUnique({ where: { id: prodId } });
+    assert.equal(prodAfter2.stock, 0, "Stock must remain 0, never negative");
+
+    // Phase 3: Reset stock to 1 and simulate high-concurrency race condition (Promise.all)
+    await testPrisma.product.update({
+      where: { id: prodId },
+      data: { stock: 1 },
+    });
+
+    const reqA = new NextRequest("http://localhost:3000/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(makeOrderPayload("Khách Concurrency A", "0905555666")),
+    });
+    const reqB = new NextRequest("http://localhost:3000/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(makeOrderPayload("Khách Concurrency B", "0907777888")),
+    });
+
+    const [resA, resB] = await Promise.all([postOrder(reqA), postOrder(reqB)]);
+    const statuses = [resA.status, resB.status];
+    assert.ok(statuses.includes(200), "Exactly one concurrent request must succeed");
+    assert.ok(statuses.includes(400), "The other concurrent request must be rejected with 400");
+
+    if (resA.status === 200) {
+      const dataA = await resA.json();
+      createdOrderIds.push(dataA.data.orderId);
+    }
+    if (resB.status === 200) {
+      const dataB = await resB.json();
+      createdOrderIds.push(dataB.data.orderId);
+    }
+
+    const prodFinal = await testPrisma.product.findUnique({ where: { id: prodId } });
+    assert.equal(prodFinal.stock, 0, "Final stock must be exactly 0 (no over-selling)");
+  } finally {
+    for (const ordId of createdOrderIds) {
+      await testPrisma.orderItem.deleteMany({ where: { orderId: ordId } }).catch(() => {});
+      await testPrisma.order.delete({ where: { id: ordId } }).catch(() => {});
+    }
+    await testPrisma.cakeVariant.deleteMany({ where: { productId: prodId } }).catch(() => {});
+    await testPrisma.product.delete({ where: { id: prodId } }).catch(() => {});
+  }
+});
+
 
 
 

@@ -8,7 +8,10 @@ import { z } from "zod";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    let session = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {}
     const searchParams = req.nextUrl.searchParams;
     const status = searchParams.get("status");
     const query = searchParams.get("query");
@@ -71,7 +74,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    let session = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {}
     const body = await req.json();
 
     // 1. Validate payload structure using Zod
@@ -94,7 +100,7 @@ export async function POST(req: NextRequest) {
     // 3. Recalculate 100% of prices & check stock on the SERVER
     let serverSubtotal = 0;
     const orderItemsToCreate: any[] = [];
-    const stockUpdates: { id: string; quantity: number }[] = [];
+    const stockUpdates: { id: string; quantity: number; productName: string }[] = [];
 
     for (const item of validated.items) {
       const product = dbProducts.find((p: (typeof dbProducts)[number]) => p.id === item.productId);
@@ -150,7 +156,7 @@ export async function POST(req: NextRequest) {
         }),
       });
 
-      stockUpdates.push({ id: product.id, quantity: item.quantity });
+      stockUpdates.push({ id: product.id, quantity: item.quantity, productName: product.name });
     }
 
     // 4. Calculate Coupon discount on SERVER
@@ -206,9 +212,26 @@ export async function POST(req: NextRequest) {
       },
     ];
 
-    // 8. Execute Database Transaction: Save Order + OrderItems + Decrement Stock
+    // 8. Execute Database Transaction: Save Order + OrderItems + Decrement Stock atomically
     const createdOrder = await prisma.$transaction(async (tx: any) => {
-      // Create Order
+      // 8a. Atomically decrement stock with conditional check (stock >= quantity)
+      for (const update of stockUpdates) {
+        const updateResult = await tx.product.updateMany({
+          where: {
+            id: update.id,
+            stock: { gte: update.quantity },
+          },
+          data: {
+            stock: { decrement: update.quantity },
+          },
+        });
+
+        if (updateResult.count === 0) {
+          throw new Error(`INSUFFICIENT_STOCK:${update.productName}`);
+        }
+      }
+
+      // 8b. Create Order
       const newOrder = await tx.order.create({
         data: {
           id: orderId,
@@ -242,14 +265,6 @@ export async function POST(req: NextRequest) {
         include: { items: true },
       });
 
-      // Decrement product stock
-      for (const update of stockUpdates) {
-        await tx.product.update({
-          where: { id: update.id },
-          data: { stock: { decrement: update.quantity } },
-        });
-      }
-
       return newOrder;
     });
 
@@ -271,6 +286,16 @@ export async function POST(req: NextRequest) {
           success: false,
           message: error.issues[0]?.message || "Dữ liệu đặt hàng không hợp lệ.",
           errors: error.issues,
+        },
+        { status: 400 }
+      );
+    }
+    if (typeof error?.message === "string" && error.message.startsWith("INSUFFICIENT_STOCK:")) {
+      const prodName = error.message.replace("INSUFFICIENT_STOCK:", "");
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Sản phẩm "${prodName}" không đủ số lượng tồn kho để thực hiện đơn hàng.`,
         },
         { status: 400 }
       );
