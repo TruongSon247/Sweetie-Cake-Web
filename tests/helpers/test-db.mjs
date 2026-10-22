@@ -9,16 +9,17 @@ const testDbPath = path.resolve(prismaDir, testDbFileName);
 const devBackupPath = path.resolve(prismaDir, "dev.backup.db");
 const devDbPath = path.resolve(prismaDir, "dev.db");
 
-// Initialize test.db from backup/dev.db if it does not exist
-if (!fs.existsSync(testDbPath)) {
-  const source = fs.existsSync(devBackupPath) ? devBackupPath : devDbPath;
-  if (fs.existsSync(source)) {
-    fs.copyFileSync(source, testDbPath);
-  }
+// Strict Safety Guard: ensure DATABASE_URL strictly points to test.db
+const currentDbUrl = process.env.DATABASE_URL || `file:./${testDbFileName}`;
+if (!currentDbUrl.includes("test.db")) {
+  throw new Error(`[CRITICAL SAFETY VIOLATION] DATABASE_URL must point to test.db! Current: ${currentDbUrl}`);
 }
+process.env.DATABASE_URL = currentDbUrl;
 
-// Guarantee DATABASE_URL points exclusively to test.db for test processes
-process.env.DATABASE_URL = `file:./${testDbFileName}`;
+// Guarantee test secrets are defined for unit/integration tests
+process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || "test-nextauth-secret-key-32-chars-minimum-length";
+process.env.WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || "test-payment-webhook-secret-fixed-key";
+process.env.CHAT_SESSION_SECRET = process.env.CHAT_SESSION_SECRET || "test-chat-session-secret-fixed-key";
 
 export const testPrisma = new PrismaClient({
   datasources: {
