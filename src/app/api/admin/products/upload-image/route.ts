@@ -16,12 +16,14 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    const isDev = process.env.NODE_ENV !== "production";
-    const devHeader = req.headers.get("x-dev-admin");
+    let session: any = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      session = null;
+    }
 
-    // Authenticate admin (allow in dev if session is admin or devHeader set)
-    if (session?.user?.role !== "ADMIN" && !(isDev && (devHeader === "true" || !session))) {
+    if (session?.user?.role !== "ADMIN") {
       return NextResponse.json(
         {
           success: false,

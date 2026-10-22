@@ -7,11 +7,14 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    const isDev = process.env.NODE_ENV !== "production";
-    const devHeader = req.headers.get("x-dev-admin");
+    let session: any = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      session = null;
+    }
 
-    if (session?.user?.role !== "ADMIN" && !(isDev && (devHeader === "true" || !session))) {
+    if (session?.user?.role !== "ADMIN") {
       return NextResponse.json(
         { success: false, message: "Yêu cầu quyền Quản trị viên (ADMIN)." },
         { status: 403 }

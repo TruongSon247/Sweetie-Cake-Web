@@ -10,12 +10,14 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
-    const isDev = process.env.NODE_ENV !== "production";
-    const devHeader = req.headers.get("x-dev-admin");
-    const isAdmin = session?.user?.role === "ADMIN" || isDev || devHeader === "true";
+    let session: any = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      session = null;
+    }
 
-    if (!isAdmin) {
+    if (session?.user?.role !== "ADMIN") {
       return NextResponse.json(
         { success: false, message: "Yêu cầu quyền Quản trị viên." },
         { status: 403 }
@@ -80,12 +82,14 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
-    const isDev = process.env.NODE_ENV !== "production";
-    const devHeader = req.headers.get("x-dev-admin");
-    const isAdmin = session?.user?.role === "ADMIN" || isDev || devHeader === "true";
+    let session: any = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      session = null;
+    }
 
-    if (!isAdmin) {
+    if (session?.user?.role !== "ADMIN") {
       return NextResponse.json(
         { success: false, message: "Yêu cầu quyền Quản trị viên." },
         { status: 403 }

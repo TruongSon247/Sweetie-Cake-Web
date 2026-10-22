@@ -150,7 +150,6 @@ export default function AdminProductsPage() {
           method: "DELETE",
           headers: {
             "Content-Type": "application/json",
-            "x-dev-admin": "true",
           },
         });
         const data = await res.json();
@@ -183,7 +182,6 @@ export default function AdminProductsPage() {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
-            "x-dev-admin": "true",
           },
           body: JSON.stringify({
             name: newName.trim(),
@@ -251,7 +249,6 @@ export default function AdminProductsPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-dev-admin": "true",
         },
         body: JSON.stringify(newCakePayload),
       });
