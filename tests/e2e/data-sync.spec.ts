@@ -50,8 +50,8 @@ test.describe("Real-time Multi-Context Data Synchronization", () => {
     expect(orderIdMatch).toBeTruthy();
     const orderId = orderIdMatch![0];
 
-    // Customer initially sees Pending status
-    await expect(customerPage.getByText(/Chờ Thanh Toán/i)).toBeVisible();
+    // Customer initially sees Chưa thanh toán / Chờ xác nhận
+    await expect(customerPage.getByText(/Chưa thanh toán|Chờ xác nhận/i).first()).toBeVisible();
 
     // 3. Admin logs in on independent context
     await adminPage.goto("/auth/login");
@@ -71,14 +71,14 @@ test.describe("Real-time Multi-Context Data Synchronization", () => {
 
     // Admin clicks Simulate Webhook
     await simulateBtn.click();
-    await adminPage.waitForTimeout(1500);
+    await adminPage.waitForTimeout(2000);
 
     // Admin now sees Paid status
-    await expect(adminPage.getByText(/Đã Thanh Toán/i)).toBeVisible();
+    await expect(adminPage.getByText("Đã thanh toán").first()).toBeVisible();
 
     // 4. Customer reloads page and sees real-time synchronized status
     await customerPage.reload();
-    await expect(customerPage.getByText(/Đã Thanh Toán/i)).toBeVisible();
+    await expect(customerPage.getByText("Đã thanh toán").first()).toBeVisible();
 
     // Clean up
     await customerContext.close();

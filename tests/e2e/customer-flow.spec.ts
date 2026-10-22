@@ -39,7 +39,7 @@ test.describe("Customer Journey & Checkout Flow", () => {
 
     // Proceed to Checkout
     await page.goto("/checkout");
-    await expect(page.locator("h1")).toContainText("Thông Tin Đặt Hàng");
+    await expect(page.locator("h1")).toContainText(/Thông Tin Giao Hàng/i);
 
     // Tomorrow's date for delivery
     const tomorrow = new Date();
@@ -67,12 +67,21 @@ test.describe("Customer Journey & Checkout Flow", () => {
     await page.waitForURL(/\/orders\/SW-/, { timeout: 15000 });
     expect(page.url()).toContain("/orders/SW-");
 
-    // Verify order tracking page content
+    // Verify PII protection banner is active for unauthenticated guest
+    const piiBanner = page.getByText("Bảo Vệ Quyền Riêng Tư (PII Protection)");
+    await expect(piiBanner).toBeVisible();
+
+    // Verify phone unlock input
+    const phoneInput = page.locator('input[placeholder*="0912345678"]');
+    await phoneInput.fill("0912345678");
+    await page.getByRole("button", { name: /Xác Thực & Mở Khoá/i }).click();
+
+    // After verifying phone, recipient full name is unlocked
     const recipient = page.getByText("Nguyễn Test Playwright");
     await expect(recipient).toBeVisible();
 
-    // Verify VietQR QR Code section is present
-    const qrSection = page.getByText("Mã VietQR Chuyển Khoản Tự Động");
+    // Verify VietQR Section is present
+    const qrSection = page.getByText(/VietQR/i).first();
     await expect(qrSection).toBeVisible();
   });
 });

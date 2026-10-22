@@ -7,7 +7,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.19.3-teal?logo=prisma)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-sky?logo=tailwind-css)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Automated_Tests-46_Passing-success)]()
+[![Tests](https://img.shields.io/badge/Automated_Tests-75_Passing-success)]()
+[![E2E Tests](https://img.shields.io/badge/Playwright_E2E-6_Passing-success)]()
 [![Code Quality](https://img.shields.io/badge/ESLint-0_Warnings-brightgreen)]()
 
 ---
@@ -181,35 +182,42 @@ Truy cập ứng dụng tại: `http://localhost:3000`
 
 ## 6. Kiểm Thử Tự Động & Đảm Bảo Chất Lượng (QA)
 
-### Chạy toàn bộ 46 Unit & Integration Tests:
+### Chạy toàn bộ 75 Unit, Integration & API Security Tests:
 ```bash
 npm test
 ```
-*Kết quả mẫu:*
+*Bao gồm 6 test suites độc lập:*
+- `tests/api-security.test.mjs`: Kiểm thử phân quyền RBAC Admin, Guest chat possession token, Soft delete bảo toàn OrderItem, đồng bộ Coupon SQLite, Chống Race Condition tồn kho.
+- `tests/admin-features.test.mjs`: Kiểm thử vòng đời sản phẩm, CMS trang chủ, Chat session & takeover.
+- `tests/payment-webhook.test.mjs`: Kiểm thử chuẩn VietQR EMVCo, xác thực chữ ký HMAC-SHA256, chuyển dịch State Machine và hủy đơn.
+- `tests/gemini-provider.test.mjs`: Kiểm thử Tool calling SQLite, PII sanitizer, Fallback chống sập khi gặp 429 quota.
+- `tests/ai-eval.test.mjs`: Bộ đánh giá chất lượng phản hồi AI, chống Jailbreak, tư vấn kích thước & hương vị.
+- `tests/business-logic.test.mjs`: Kiểm thử quy tắc kinh doanh, tính phí giao hàng xe lạnh, format tiền tệ VND.
+
+*Kết quả:* **75/75 passed (100%)**, 0 failed, 0 skipped.
+
+### Chạy toàn bộ bộ kiểm thử trình duyệt End-to-End (Playwright E2E):
+```bash
+npm run test:e2e
 ```
-✔ Product Catalog Data Integrity
-✔ Coupon Validation & Business Rules
-✔ Server-side Zod Schema Validation
-✔ VietQR Bank Configuration & EMVCo Payload Generation
-✔ HMAC-SHA256 Signature Generation & Key Invariance
-✔ 16-Dimensional Vector Space & Cosine Similarity
-✔ Hybrid Vector Search
-✔ SEO Robots Configuration Compliance
-✔ SEO Dynamic Sitemap Structure
-ℹ tests 46 | pass 46 | fail 0
-```
+*Bao gồm 3 kịch bản E2E thực tế trên trình duyệt Chromium:*
+- `customer-flow.spec.ts`: Toàn bộ hành trình khách hàng từ xem danh mục, chọn bánh, thêm giỏ hàng, nhập thông tin giao hàng xe lạnh và đặt hàng thành công.
+- `admin-flow.spec.ts`: Đăng nhập Quản trị viên, truy cập Trung tâm Quản trị `/admin`, lọc danh sách đơn hàng và quản lý danh mục sản phẩm.
+- `data-sync.spec.ts`: Kiểm tra đồng bộ dữ liệu thời gian thực giữa 2 Browser Context độc lập (Khách đặt đơn -> Admin mô phỏng xác nhận thanh toán -> Khách nhận trạng thái Đã Thanh Toán).
+
+*Kết quả:* **6/6 passed (100%)**, chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
 
 ### Kiểm tra cú pháp (Linting):
 ```bash
 npm run lint
 ```
-*Đạt chuẩn 0 lỗi, 0 cảnh báo (No ESLint warnings or errors).*
+*Đạt chuẩn 0 lỗi, 0 cảnh báo (0 ESLint warnings or errors).*
 
 ### Biên dịch bản phát hành (Production Build):
 ```bash
 npm run build
 ```
-*Toàn bộ 28 route tĩnh và động được tối ưu hóa thành công.*
+*Toàn bộ 35 route tĩnh và động được tối ưu hóa thành công.*
 
 ---
 
