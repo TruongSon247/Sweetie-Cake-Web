@@ -17,7 +17,7 @@ import { formatVND } from "@/lib/formatters";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/context/ToastContext";
 import { Product } from "@/lib/types";
-import AIRecommendationsSection from "@/components/products/AIRecommendationsSection";
+import AIRecommendationsSection from "@/components/sections/products/AIRecommendationsSection";
 
 interface ProductDetailClientProps {
   product: Product;

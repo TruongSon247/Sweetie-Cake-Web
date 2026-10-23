@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Sparkles, Heart, Flame, Compass, RefreshCw, ChefHat } from "lucide-react";
-import ProductCard from "./ProductCard";
+import ProductCard from "@/components/products/ProductCard";
 import { Product } from "@/lib/types";
 
 interface RecommendationItem {

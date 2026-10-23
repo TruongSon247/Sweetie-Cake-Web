@@ -1,11 +1,11 @@
 import React from "react";
-import HeroSection from "@/components/home/HeroSection";
-import CategoryGrid from "@/components/home/CategoryGrid";
-import FeaturedProducts from "@/components/home/FeaturedProducts";
-import CustomCakeCta from "@/components/home/CustomCakeCta";
-import BrandStory from "@/components/home/BrandStory";
-import Testimonials from "@/components/home/Testimonials";
-import FaqSection from "@/components/home/FaqSection";
+import HeroSection from "@/components/sections/home/HeroSection";
+import CategoryGrid from "@/components/sections/home/CategoryGrid";
+import FeaturedProducts from "@/components/sections/home/FeaturedProducts";
+import CustomCakeCta from "@/components/sections/home/CustomCakeCta";
+import BrandStory from "@/components/sections/home/BrandStory";
+import Testimonials from "@/components/sections/home/Testimonials";
+import FaqSection from "@/components/sections/home/FaqSection";
 import { PRODUCTS } from "@/data/products";
 import { prisma } from "@/lib/prisma";
 import { getHomepageConfig } from "@/lib/homepage-config";
