@@ -3,24 +3,21 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
-  ShoppingBag,
-  Filter,
-  CheckCircle2,
-  Clock,
-  XCircle,
   ExternalLink,
   Search,
   Printer,
-  FileText,
   Send,
   Sparkles,
   X,
-  ShieldCheck,
-  AlertTriangle,
 } from "lucide-react";
 import { mapDbOrderToClient } from "@/lib/order-mapper";
 import { Order, OrderStatus, PaymentStatus } from "@/lib/types";
-import { formatVND, formatDateTime, getOrderStatusBadge, getOrderStatusLabel, getPaymentStatusLabel } from "@/lib/formatters";
+import {
+  formatVND,
+  formatDateTime,
+  getOrderStatusLabel,
+  getPaymentStatusLabel,
+} from "@/lib/formatters";
 import { canTransitionOrder } from "@/lib/payment/state-machine";
 import { useToast } from "@/context/ToastContext";
 
@@ -31,7 +28,7 @@ export default function AdminOrdersPage() {
   const toast = useToast();
 
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
-  const [simOrderId, setSimOrderId] = useState<string>("" );
+  const [simOrderId, setSimOrderId] = useState<string>("");
   const [simGateway, setSimGateway] = useState<string>("VIETQR");
   const [simScenario, setSimScenario] = useState<string>("SUCCESS");
   const [simResult, setSimResult] = useState<any>(null);
@@ -56,6 +53,17 @@ export default function AdminOrdersPage() {
     const interval = setInterval(loadOrders, 10000);
     return () => clearInterval(interval);
   }, [loadOrders]);
+
+  useEffect(() => {
+    if (!isSimulatorOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSimulating) {
+        setIsSimulatorOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSimulatorOpen, isSimulating]);
 
   const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
     const currentOrder = orders.find((o) => o.id === orderId);
@@ -195,35 +203,38 @@ export default function AdminOrdersPage() {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <button
+            type="button"
             onClick={() => {
               if (orders.length > 0 && !simOrderId) {
                 setSimOrderId(orders[0].id);
               }
               setIsSimulatorOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/10 text-amber-900 border border-amber-300 text-xs font-bold hover:bg-amber-500/20 transition shrink-0"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500/10 text-amber-900 border border-amber-300 text-xs font-bold hover:bg-amber-500/20 transition shrink-0"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+            <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             <span>Giả Lập Webhook Ngân Hàng</span>
           </button>
 
           <div className="relative w-full sm:w-64">
             <input
+              id="admin-orders-search"
               type="text"
+              aria-label="Tìm theo mã đơn hoặc khách hàng"
               placeholder="Tìm theo mã đơn hoặc khách..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-stone-200 rounded-xl px-4 py-2 pl-9 text-xs outline-none focus:border-bakery-chocolate"
+              className="w-full min-h-[44px] bg-white border border-stone-200 rounded-xl px-4 py-2.5 pl-9 text-xs outline-none focus:border-bakery-chocolate text-stone-800"
             />
-            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-1.5 bg-stone-200/60 p-1 rounded-xl">
+      <div className="flex flex-wrap gap-1.5 bg-stone-200/60 p-1.5 rounded-2xl">
         {[
           { id: "all", label: "Tất cả" },
           { id: "pending", label: "Chờ xác nhận" },
@@ -236,11 +247,12 @@ export default function AdminOrdersPage() {
         ].map((tab) => (
           <button
             key={tab.id}
+            type="button"
             onClick={() => setFilterStatus(tab.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
               filterStatus === tab.id
-                ? "bg-white text-bakery-chocolate shadow-xs"
-                : "text-stone-600 hover:text-stone-900"
+                ? "bg-white text-bakery-chocolate shadow-sm"
+                : "text-stone-600 hover:text-stone-900 hover:bg-white/50"
             }`}
           >
             {tab.label}
@@ -249,14 +261,14 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* Orders Table */}
-      <div className="bg-white rounded-3xl border border-stone-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-3xl border border-stone-200/80 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[820px] text-left text-xs">
             <thead>
-              <tr className="bg-bakery-paper border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-[11px]">
-                <th className="p-4">Mã Đơn & Thời Gian</th>
-                <th className="p-4">Khách Hàng & Địa Chỉ</th>
-                <th className="p-4">Sản Phẩm & Yêu Cầu</th>
+              <tr className="bg-bakery-paper border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-xs">
+                <th className="p-4">Mã Đơn &amp; Thời Gian</th>
+                <th className="p-4">Khách Hàng &amp; Địa Chỉ</th>
+                <th className="p-4">Sản Phẩm &amp; Yêu Cầu</th>
                 <th className="p-4">Tổng Tiền</th>
                 <th className="p-4">Thanh Toán</th>
                 <th className="p-4">Trạng Thái Đơn Hàng</th>
@@ -266,123 +278,123 @@ export default function AdminOrdersPage() {
             <tbody className="divide-y divide-stone-100">
               {filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-12 text-center text-stone-400">
+                  <td colSpan={7} className="p-12 text-center text-stone-500">
                     Không tìm thấy đơn hàng nào.
                   </td>
                 </tr>
               ) : (
-                filteredOrders.map((order) => {
-                  const badge = getOrderStatusBadge(order.status);
+                filteredOrders.map((order) => (
+                  <tr
+                    key={order.id}
+                    className="hover:bg-stone-50/60 transition"
+                  >
+                    <td className="p-4 whitespace-nowrap">
+                      <span className="font-mono font-bold text-stone-900 block text-sm">
+                        #{order.id}
+                      </span>
+                      <span className="text-xs text-stone-500 mt-0.5 block">
+                        {formatDateTime(order.createdAt)}
+                      </span>
+                    </td>
 
-                  return (
-                    <tr
-                      key={order.id}
-                      className="hover:bg-stone-50/60 transition"
-                    >
-                      <td className="p-4">
-                        <span className="font-mono font-bold text-stone-900 block text-sm">
-                          #{order.id}
-                        </span>
-                        <span className="text-[11px] text-stone-400 mt-0.5 block">
-                          {formatDateTime(order.createdAt)}
-                        </span>
-                      </td>
+                    <td className="p-4">
+                      <p className="font-semibold text-stone-900">
+                        {order.customer.fullName}
+                      </p>
+                      <p className="text-stone-600">{order.customer.phone}</p>
+                      <p className="text-xs text-stone-500 max-w-xs truncate">
+                        {order.delivery.address}, {order.delivery.ward}
+                      </p>
+                    </td>
 
-                      <td className="p-4">
-                        <p className="font-semibold text-stone-900">
-                          {order.customer.fullName}
-                        </p>
-                        <p className="text-stone-500">{order.customer.phone}</p>
-                        <p className="text-[11px] text-stone-400 max-w-xs truncate">
-                          {order.delivery.address}, {order.delivery.ward}
-                        </p>
-                      </td>
+                    <td className="p-4 max-w-xs">
+                      {order.items.map((i, idx) => (
+                        <div key={idx} className="mb-1">
+                          <span className="font-bold text-stone-800">
+                            {i.quantity}&times; {i.productName}
+                          </span>{" "}
+                          <span className="text-stone-500">
+                            ({i.variantName})
+                          </span>
+                          {i.customization.cakeMessage && (
+                            <p className="text-xs text-bakery-chocolate italic">
+                              &ldquo;{i.customization.cakeMessage}&rdquo;
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </td>
 
-                      <td className="p-4 max-w-xs">
-                        {order.items.map((i, idx) => (
-                          <div key={idx} className="mb-1">
-                            <span className="font-bold text-stone-800">
-                              {i.quantity}&times; {i.productName}
-                            </span>{" "}
-                            <span className="text-stone-400">
-                              ({i.variantName})
-                            </span>
-                            {i.customization.cakeMessage && (
-                              <p className="text-[11px] text-bakery-chocolate italic">
-                                &ldquo;{i.customization.cakeMessage}&rdquo;
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      </td>
+                    <td className="p-4 font-bold text-bakery-chocolate text-sm whitespace-nowrap tabular-nums">
+                      {formatVND(order.totalAmount)}
+                    </td>
 
-                      <td className="p-4 font-bold text-bakery-chocolate text-sm whitespace-nowrap">
-                        {formatVND(order.totalAmount)}
-                      </td>
+                    <td className="p-4 whitespace-nowrap">
+                      <select
+                        aria-label={`Trạng thái thanh toán đơn ${order.id}`}
+                        value={order.paymentStatus}
+                        onChange={(e) =>
+                          handlePaymentStatusChange(
+                            order.id,
+                            e.target.value as PaymentStatus
+                          )
+                        }
+                        className={`min-h-[44px] text-xs font-bold px-3 py-2 rounded-xl border cursor-pointer outline-none ${
+                          order.paymentStatus === "paid"
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            : "bg-amber-50 text-amber-800 border-amber-200"
+                        }`}
+                      >
+                        <option value="unpaid">Chưa thanh toán</option>
+                        <option value="paid">Đã thanh toán</option>
+                        <option value="refunded">Hoàn tiền</option>
+                      </select>
+                    </td>
 
-                      <td className="p-4 whitespace-nowrap">
-                        <select
-                          value={order.paymentStatus}
-                          onChange={(e) =>
-                            handlePaymentStatusChange(
-                              order.id,
-                              e.target.value as PaymentStatus
-                            )
-                          }
-                          className={`text-[11px] font-bold px-2 py-1 rounded-lg border cursor-pointer outline-none ${
-                            order.paymentStatus === "paid"
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                              : "bg-amber-50 text-amber-800 border-amber-200"
-                          }`}
-                        >
-                          <option value="unpaid">Chưa thanh toán</option>
-                          <option value="paid">Đã thanh toán</option>
-                          <option value="refunded">Hoàn tiền</option>
-                        </select>
-                      </td>
+                    <td className="p-4 whitespace-nowrap">
+                      <select
+                        aria-label={`Trạng thái đơn hàng ${order.id}`}
+                        value={order.status}
+                        onChange={(e) =>
+                          handleStatusChange(
+                            order.id,
+                            e.target.value as OrderStatus
+                          )
+                        }
+                        className="min-h-[44px] text-xs font-semibold px-3 py-2 rounded-xl border border-stone-200 bg-white cursor-pointer outline-none focus:border-bakery-chocolate text-stone-800"
+                      >
+                        <option value="pending">Chờ xác nhận</option>
+                        <option value="confirmed">Đã xác nhận</option>
+                        <option value="preparing">Đang làm bánh</option>
+                        <option value="ready">Bánh hoàn thành</option>
+                        <option value="delivering">Đang giao hàng</option>
+                        <option value="delivered">Đã giao hàng</option>
+                        <option value="cancelled">Đã hủy đơn</option>
+                      </select>
+                    </td>
 
-                      <td className="p-4 whitespace-nowrap">
-                        <select
-                          value={order.status}
-                          onChange={(e) =>
-                            handleStatusChange(
-                              order.id,
-                              e.target.value as OrderStatus
-                            )
-                          }
-                          className="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-stone-200 bg-white cursor-pointer outline-none focus:border-bakery-chocolate"
-                        >
-                          <option value="pending">Chờ xác nhận</option>
-                          <option value="confirmed">Đã xác nhận</option>
-                          <option value="preparing">Đang làm bánh</option>
-                          <option value="ready">Bánh hoàn thành</option>
-                          <option value="delivering">Đang giao hàng</option>
-                          <option value="delivered">Đã giao hàng</option>
-                          <option value="cancelled">Đã hủy đơn</option>
-                        </select>
-                      </td>
-
-                      <td className="p-4 text-right whitespace-nowrap space-x-1.5">
+                    <td className="p-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         <Link
                           href={`/orders/${order.id}/invoice`}
                           target="_blank"
                           title="In phiếu giao hàng & hóa đơn bánh"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-stone-700 hover:text-bakery-chocolate bg-stone-100 hover:bg-stone-200/80 px-2.5 py-1.5 rounded-xl transition"
+                          className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold text-stone-700 hover:text-bakery-chocolate bg-stone-100 hover:bg-stone-200/80 px-3 py-2 rounded-xl transition"
                         >
-                          <Printer className="w-3 h-3 text-stone-500" />
+                          <Printer className="w-3.5 h-3.5 text-stone-500" />
                           <span>Phiếu Giao</span>
                         </Link>
                         <Link
                           href={`/orders/${order.id}`}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-bakery-chocolate hover:text-bakery-pink bg-bakery-cream px-3 py-1.5 rounded-xl transition"
+                          className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold text-bakery-chocolate hover:text-bakery-pink bg-bakery-cream px-3.5 py-2 rounded-xl transition"
                         >
                           <span>Xem</span>
-                          <ExternalLink className="w-3 h-3" />
+                          <ExternalLink className="w-3.5 h-3.5" />
                         </Link>
-                      </td>
-                    </tr>
-                  );
-                })
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -391,15 +403,23 @@ export default function AdminOrdersPage() {
 
       {/* Webhook Simulator Modal */}
       {isSimulatorOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-stone-200 space-y-5 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-start justify-between">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="webhook-sim-title"
+        >
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-stone-200 space-y-5 animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-700 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-700 flex items-center justify-center font-bold shrink-0">
                   <Sparkles className="w-5 h-5 text-amber-600" />
                 </div>
                 <div>
-                  <h3 className="font-serif text-lg font-bold text-stone-900">
+                  <h3
+                    id="webhook-sim-title"
+                    className="font-serif text-lg font-bold text-stone-900"
+                  >
                     Giả Lập Webhook Thanh Toán (NAPAS / MoMo / ZaloPay)
                   </h3>
                   <p className="text-xs text-stone-500">
@@ -408,8 +428,10 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Đóng hộp thoại giả lập webhook"
                 onClick={() => setIsSimulatorOpen(false)}
-                className="w-8 h-8 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-400 hover:text-stone-700 transition"
+                className="min-w-[44px] min-h-[44px] rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-500 hover:text-stone-800 transition shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -417,13 +439,17 @@ export default function AdminOrdersPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="sim-order-select"
+                  className="block font-semibold text-stone-700 mb-1.5"
+                >
                   Chọn Đơn Hàng Thử Nghiệm
                 </label>
                 <select
+                  id="sim-order-select"
                   value={simOrderId}
                   onChange={(e) => setSimOrderId(e.target.value)}
-                  className="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-xs font-mono font-medium outline-none focus:border-bakery-chocolate"
+                  className="w-full min-h-[44px] bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-xs font-mono font-medium outline-none focus:border-bakery-chocolate text-stone-800"
                 >
                   {orders.map((o) => (
                     <option key={o.id} value={o.id}>
@@ -434,13 +460,17 @@ export default function AdminOrdersPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="sim-gateway-select"
+                  className="block font-semibold text-stone-700 mb-1.5"
+                >
                   Cổng Thanh Toán Giả Lập
                 </label>
                 <select
+                  id="sim-gateway-select"
                   value={simGateway}
                   onChange={(e) => setSimGateway(e.target.value)}
-                  className="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-bakery-chocolate"
+                  className="w-full min-h-[44px] bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-xs outline-none focus:border-bakery-chocolate text-stone-800"
                 >
                   <option value="VIETQR">VietQR (NAPAS 247 - MBBank)</option>
                   <option value="MOMO">Ví Điện Tử MoMo</option>
@@ -449,13 +479,17 @@ export default function AdminOrdersPage() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="sim-scenario-select"
+                  className="block font-semibold text-stone-700 mb-1.5"
+                >
                   Kịch Bản Kiểm Thử (Test Scenario)
                 </label>
                 <select
+                  id="sim-scenario-select"
                   value={simScenario}
                   onChange={(e) => setSimScenario(e.target.value)}
-                  className="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-bakery-chocolate"
+                  className="w-full min-h-[44px] bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-bakery-chocolate text-stone-800"
                 >
                   <option value="SUCCESS">
                     🟢 [SUCCESS] Khách chuyển đúng số tiền -&gt; Tự động kích hoạt ĐÃ THANH TOÁN &amp; Gửi Email
@@ -476,14 +510,18 @@ export default function AdminOrdersPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-stone-100">
-              <span className="text-[11px] text-stone-400">
-                Endpoint: <code className="bg-stone-100 px-1 py-0.5 rounded font-mono">POST /api/webhooks/payment</code>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-stone-100">
+              <span className="text-xs text-stone-500">
+                Endpoint:{" "}
+                <code className="bg-stone-100 px-1.5 py-0.5 rounded font-mono">
+                  POST /api/webhooks/payment
+                </code>
               </span>
               <button
+                type="button"
                 disabled={isSimulating}
                 onClick={handleRunSimulator}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-bold hover:bg-bakery-dark transition disabled:opacity-50 shadow-md shadow-bakery-chocolate/10"
+                className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-bold hover:bg-bakery-chocolate-light transition disabled:opacity-50 shadow-warm"
               >
                 {isSimulating ? (
                   <>
@@ -500,14 +538,22 @@ export default function AdminOrdersPage() {
             </div>
 
             {simResult && (
-              <div className="bg-stone-900 rounded-2xl p-4 text-stone-100 font-mono text-[11px] space-y-2 overflow-x-auto max-h-56">
+              <div className="bg-stone-900 rounded-2xl p-4 text-stone-100 font-mono text-xs space-y-2 overflow-x-auto max-h-56">
                 <div className="flex items-center justify-between pb-1 border-b border-stone-800 text-stone-400">
                   <span>Phản Hồi Từ API Endpoint:</span>
-                  <span className={simResult.statusCode === 200 ? "text-emerald-400 font-bold" : "text-amber-400 font-bold"}>
+                  <span
+                    className={
+                      simResult.statusCode === 200
+                        ? "text-emerald-400 font-bold"
+                        : "text-amber-400 font-bold"
+                    }
+                  >
                     HTTP {simResult.statusCode || "ERR"}
                   </span>
                 </div>
-                <pre className="whitespace-pre-wrap">{JSON.stringify(simResult, null, 2)}</pre>
+                <pre className="whitespace-pre-wrap">
+                  {JSON.stringify(simResult, null, 2)}
+                </pre>
               </div>
             )}
           </div>

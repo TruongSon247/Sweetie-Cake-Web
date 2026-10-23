@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Tag, Plus, Check, Copy, Sparkles, Percent } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Plus, Check, Copy } from "lucide-react";
 import { COUPONS } from "@/data/coupons";
 import { Coupon } from "@/lib/types";
 import { formatVND } from "@/lib/formatters";
@@ -37,9 +37,20 @@ export default function AdminCouponsPage() {
     } catch {}
   };
 
-  React.useEffect(() => {
+  useEffect(() => {
     loadCoupons();
   }, []);
+
+  useEffect(() => {
+    if (!isAddOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsAddOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isAddOpen]);
 
   const handleCopy = (code: string) => {
     navigator.clipboard.writeText(code);
@@ -108,7 +119,7 @@ export default function AdminCouponsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-bakery-chocolate">
-            Mã Giảm Giá & Voucher Khuyến Mãi
+            Mã Giảm Giá &amp; Voucher Khuyến Mãi
           </h1>
           <p className="text-xs sm:text-sm text-stone-500 mt-1">
             Quản lý các chương trình ưu đãi, voucher giảm phần trăm hoặc chiết khấu cố định.
@@ -116,8 +127,9 @@ export default function AdminCouponsPage() {
         </div>
 
         <button
+          type="button"
           onClick={() => setIsAddOpen(true)}
-          className="px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 self-start sm:self-auto"
+          className="min-h-[44px] px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Tạo Mã Mới</span>
@@ -129,14 +141,14 @@ export default function AdminCouponsPage() {
         {coupons.map((coupon) => (
           <div
             key={coupon.code}
-            className="p-6 rounded-3xl bg-white border border-stone-200/80 shadow-xs hover:border-bakery-chocolate/30 transition-all flex flex-col justify-between space-y-4"
+            className="p-6 rounded-3xl bg-white border border-stone-200/80 shadow-sm hover:border-bakery-chocolate/30 transition-all flex flex-col justify-between space-y-4"
           >
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="font-mono text-base font-bold text-bakery-chocolate bg-bakery-cream px-3 py-1 rounded-xl tracking-wider">
                   {coupon.code}
                 </span>
-                <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase">
+                <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase">
                   Đang hoạt động
                 </span>
               </div>
@@ -152,14 +164,15 @@ export default function AdminCouponsPage() {
               </p>
             </div>
 
-            <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-xs">
-              <span className="text-stone-400">
-                Đơn tối thiểu: <strong>{formatVND(coupon.minSpend)}</strong>
+            <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-xs gap-2">
+              <span className="text-stone-500">
+                Đơn tối thiểu: <strong className="tabular-nums">{formatVND(coupon.minSpend)}</strong>
               </span>
 
               <button
+                type="button"
                 onClick={() => handleCopy(coupon.code)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-bakery-chocolate hover:text-bakery-pink transition"
+                className="min-h-[44px] px-3 py-2 rounded-xl inline-flex items-center gap-1.5 text-xs font-semibold text-bakery-chocolate hover:text-bakery-pink hover:bg-stone-50 transition"
               >
                 {copiedCode === coupon.code ? (
                   <>
@@ -180,42 +193,58 @@ export default function AdminCouponsPage() {
 
       {/* Add Coupon Modal */}
       {isAddOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-coupon-modal-title"
+        >
           <div
-            className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm"
             onClick={() => setIsAddOpen(false)}
           />
-          <div className="relative w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
-            <h3 className="font-serif font-bold text-lg text-stone-900 pb-3 border-b border-stone-100">
+          <div className="relative w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+            <h3
+              id="add-coupon-modal-title"
+              className="font-serif font-bold text-lg text-stone-900 pb-3 border-b border-stone-100"
+            >
               Tạo Mã Ưu Đãi Mới
             </h3>
 
             <form onSubmit={handleCreateCoupon} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="coupon-code-input"
+                  className="block font-semibold text-stone-700 mb-1"
+                >
                   Mã Voucher (Code) *
                 </label>
                 <input
+                  id="coupon-code-input"
                   type="text"
                   required
                   placeholder="Ví dụ: BANHMOI20, TRIAN50K..."
                   value={newCode}
                   onChange={(e) => setNewCode(e.target.value.toUpperCase())}
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate font-mono uppercase text-sm"
+                  className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate font-mono uppercase text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">
+                  <label
+                    htmlFor="coupon-type-select"
+                    className="block font-semibold text-stone-700 mb-1"
+                  >
                     Loại giảm giá
                   </label>
                   <select
+                    id="coupon-type-select"
                     value={discountType}
                     onChange={(e) =>
                       setDiscountType(e.target.value as "percent" | "fixed")
                     }
-                    className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white"
+                    className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white"
                   >
                     <option value="percent">Phần trăm (%)</option>
                     <option value="fixed">Số tiền cố định (₫)</option>
@@ -223,44 +252,56 @@ export default function AdminCouponsPage() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">
+                  <label
+                    htmlFor="coupon-value-input"
+                    className="block font-semibold text-stone-700 mb-1"
+                  >
                     Mức giảm *
                   </label>
                   <input
+                    id="coupon-value-input"
                     type="number"
                     required
                     min={1}
                     value={discountValue}
                     onChange={(e) => setDiscountValue(Number(e.target.value))}
-                    className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                    className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="coupon-minspend-input"
+                  className="block font-semibold text-stone-700 mb-1"
+                >
                   Đơn hàng tối thiểu (VND)
                 </label>
                 <input
+                  id="coupon-minspend-input"
                   type="number"
                   min={0}
                   step={50000}
                   value={minSpend}
                   onChange={(e) => setMinSpend(Number(e.target.value))}
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                  className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="coupon-desc-input"
+                  className="block font-semibold text-stone-700 mb-1"
+                >
                   Mô tả ưu đãi
                 </label>
                 <input
+                  id="coupon-desc-input"
                   type="text"
                   placeholder="Ví dụ: Giảm 15% mừng sinh nhật..."
                   value={desc}
                   onChange={(e) => setDesc(e.target.value)}
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                  className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
                 />
               </div>
 
@@ -268,13 +309,13 @@ export default function AdminCouponsPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-stone-200 text-stone-600 font-semibold"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-stone-200 text-stone-600 font-semibold hover:bg-stone-50 transition"
                 >
                   Huỷ
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm"
+                  className="min-h-[44px] px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm"
                 >
                   Tạo Mã
                 </button>

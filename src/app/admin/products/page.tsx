@@ -3,12 +3,23 @@
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Plus, Trash2, Edit2, Check, X, Cake, Sparkles, Upload, Camera, ImageIcon } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Edit2,
+  Check,
+  X,
+  Sparkles,
+  Upload,
+  Camera,
+  ImageIcon,
+} from "lucide-react";
 import { StorageService } from "@/lib/storage";
 import { Product, CategoryId } from "@/lib/types";
-import { formatVND, slugifyVietnamese } from "@/lib/formatters";
+import { formatVND } from "@/lib/formatters";
 import { CATEGORIES } from "@/data/categories";
 import { useToast } from "@/context/ToastContext";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 const PRESET_IMAGES = [
   { label: "Dâu tây Shortcake", url: "/images/cakes/cake-strawberry-shortcake.jpg" },
@@ -23,6 +34,11 @@ export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [pendingArchiveProduct, setPendingArchiveProduct] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [isArchiving, setIsArchiving] = useState(false);
   const toast = useToast();
 
   // Form states
@@ -167,26 +183,34 @@ export default function AdminProductsPage() {
     setIsModalOpen(true);
   };
 
-  const handleDelete = async (productId: string, productName: string) => {
-    if (confirm(`Bạn có chắc muốn chuyển sản phẩm "${productName}" vào danh sách ngừng kinh doanh không?`)) {
-      try {
-        const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          toast.info(data.message || "Đã chuyển sản phẩm vào danh sách ngừng bán", productName);
-          await loadProducts();
-          return;
-        } else {
-          toast.error(data.message || "Không thể xoá sản phẩm lúc này.");
-        }
-      } catch {
-        toast.error("Lỗi kết nối máy chủ khi xoá sản phẩm.");
+  const handleDelete = (productId: string, productName: string) => {
+    setPendingArchiveProduct({ id: productId, name: productName });
+  };
+
+  const confirmArchiveProduct = async () => {
+    if (!pendingArchiveProduct || isArchiving) return;
+    const { id: productId, name: productName } = pendingArchiveProduct;
+    try {
+      setIsArchiving(true);
+      const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.info(data.message || "Đã chuyển sản phẩm vào danh sách ngừng bán", productName);
+        setPendingArchiveProduct(null);
+        await loadProducts();
+        return;
+      } else {
+        toast.error(data.message || "Không thể xoá sản phẩm lúc này.");
       }
+    } catch {
+      toast.error("Lỗi kết nối máy chủ khi xoá sản phẩm.");
+    } finally {
+      setIsArchiving(false);
     }
   };
 
@@ -277,7 +301,10 @@ export default function AdminProductsPage() {
         setIsModalOpen(false);
         return;
       } else {
-        toast.error(data.message || "Không thể tạo bánh mới lúc này. Vui lòng kiểm tra lại thông tin.");
+        toast.error(
+          data.message ||
+            "Không thể tạo bánh mới lúc này. Vui lòng kiểm tra lại thông tin."
+        );
         return;
       }
     } catch {
@@ -301,8 +328,9 @@ export default function AdminProductsPage() {
         </div>
 
         <button
+          type="button"
           onClick={openAddModal}
-          className="px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+          className="min-h-[44px] px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Thêm Mẫu Bánh Mới</span>
@@ -310,32 +338,35 @@ export default function AdminProductsPage() {
       </div>
 
       {/* Status Filter Tabs */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           onClick={() => setStatusFilter("all")}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
             statusFilter === "all"
-              ? "bg-bakery-chocolate text-white shadow-xs"
+              ? "bg-bakery-chocolate text-white shadow-sm"
               : "bg-white text-stone-600 border border-stone-200 hover:bg-stone-50"
           }`}
         >
           Tất cả ({products.length})
         </button>
         <button
+          type="button"
           onClick={() => setStatusFilter("active")}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
             statusFilter === "active"
-              ? "bg-emerald-600 text-white shadow-xs"
+              ? "bg-emerald-600 text-white shadow-sm"
               : "bg-white text-stone-600 border border-stone-200 hover:bg-stone-50"
           }`}
         >
           Đang bán ({products.filter((p) => p.isActive !== false).length})
         </button>
         <button
+          type="button"
           onClick={() => setStatusFilter("archived")}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
             statusFilter === "archived"
-              ? "bg-rose-600 text-white shadow-xs"
+              ? "bg-rose-600 text-white shadow-sm"
               : "bg-white text-stone-600 border border-stone-200 hover:bg-stone-50"
           }`}
         >
@@ -344,12 +375,12 @@ export default function AdminProductsPage() {
       </div>
 
       {/* Products Table Card */}
-      <div className="bg-white rounded-3xl border border-stone-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-3xl border border-stone-200/80 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[800px] text-left text-xs">
             <thead>
-              <tr className="bg-bakery-paper border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-[11px]">
-                <th className="p-4">Hình Ảnh & Tên Bánh</th>
+              <tr className="bg-bakery-paper border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-xs">
+                <th className="p-4">Hình Ảnh &amp; Tên Bánh</th>
                 <th className="p-4">Trạng Thái</th>
                 <th className="p-4">Loại Ảnh</th>
                 <th className="p-4">Danh Mục</th>
@@ -399,52 +430,52 @@ export default function AdminProductsPage() {
                             >
                               {p.name}
                             </Link>
-                            <p className="text-[11px] text-stone-400">
+                            <p className="text-xs text-stone-500">
                               {p.variants?.length || 1} biến thể size
                             </p>
                           </div>
                         </div>
                       </td>
 
-                      <td className="p-4">
+                      <td className="p-4 whitespace-nowrap">
                         {isActive ? (
-                          <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
                             <Check className="w-3 h-3 text-emerald-600" />
                             <span>Đang bán</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
                             <X className="w-3 h-3 text-rose-600" />
                             <span>Đã ngừng bán</span>
                           </span>
                         )}
                       </td>
 
-                      <td className="p-4">
+                      <td className="p-4 whitespace-nowrap">
                         {isItemRealPhoto ? (
-                          <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
                             <Camera className="w-3 h-3 text-amber-600" />
                             <span>Ảnh thật tại tiệm</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 bg-stone-100 text-stone-600 text-[10px] font-medium px-2 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 bg-stone-100 text-stone-600 text-xs font-medium px-2.5 py-0.5 rounded-full">
                             <ImageIcon className="w-3 h-3 text-stone-400" />
                             <span>Ảnh minh họa</span>
                           </span>
                         )}
                       </td>
 
-                      <td className="p-4">
-                        <span className="bg-bakery-cream text-bakery-chocolate px-2.5 py-1 rounded-full text-[11px] font-semibold">
+                      <td className="p-4 whitespace-nowrap">
+                        <span className="bg-bakery-cream text-bakery-chocolate px-2.5 py-1 rounded-full text-xs font-semibold">
                           {cat?.name || p.categoryId}
                         </span>
                       </td>
 
-                      <td className="p-4 font-bold text-bakery-chocolate">
+                      <td className="p-4 font-bold text-bakery-chocolate whitespace-nowrap tabular-nums">
                         {formatVND(p.basePrice)}
                       </td>
 
-                      <td className="p-4">
+                      <td className="p-4 whitespace-nowrap">
                         <span
                           className={`font-semibold ${
                             p.stock < 10 ? "text-rose-600 font-bold" : "text-stone-700"
@@ -453,38 +484,44 @@ export default function AdminProductsPage() {
                           {p.stock} cái
                         </span>
                         {p.stock < 10 && (
-                          <span className="text-[10px] text-rose-500 block">
+                          <span className="text-xs text-rose-500 block">
                             Sắp hết bánh
                           </span>
                         )}
                       </td>
 
-                      <td className="p-4 text-stone-600">
+                      <td className="p-4 text-stone-600 whitespace-nowrap">
                         ★ {p.rating} ({p.reviewCount})
                       </td>
 
-                      <td className="p-4 text-right">
+                      <td className="p-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
                           <button
+                            type="button"
                             onClick={() => openEditModal(p)}
-                            className="p-1.5 rounded-lg text-stone-500 hover:text-bakery-chocolate hover:bg-stone-100 transition cursor-pointer"
+                            aria-label={`Chỉnh sửa ${p.name}`}
                             title="Chỉnh sửa bánh & ảnh thực tế"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-stone-500 hover:text-bakery-chocolate hover:bg-stone-100 transition cursor-pointer"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
                           {!isActive ? (
                             <button
+                              type="button"
                               onClick={() => handleRestore(p.id, p.name)}
-                              className="p-1.5 rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
+                              aria-label={`Khôi phục ${p.name}`}
                               title="Khôi phục kinh doanh bánh này"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
                             >
                               <Check className="w-4 h-4" />
                             </button>
                           ) : (
                             <button
+                              type="button"
                               onClick={() => handleDelete(p.id, p.name)}
-                              className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                              aria-label={`Ngừng bán ${p.name}`}
                               title="Ngừng bán bánh này"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-stone-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -499,26 +536,59 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
+      {/* Archive / Soft-Delete Confirm Modal */}
+      <ConfirmModal
+        isOpen={!!pendingArchiveProduct}
+        title="Ngừng kinh doanh sản phẩm?"
+        description={
+          pendingArchiveProduct
+            ? `Bạn có chắc muốn chuyển sản phẩm "${pendingArchiveProduct.name}" vào danh sách ngừng kinh doanh không? Sản phẩm sẽ ẩn khỏi cửa hàng khách nhưng các đơn hàng cũ vẫn được giữ nguyên.`
+            : ""
+        }
+        confirmLabel="Xác nhận ngừng bán"
+        cancelLabel="Hủy"
+        variant="danger"
+        isLoading={isArchiving}
+        onConfirm={confirmArchiveProduct}
+        onCancel={() => {
+          if (!isArchiving) setPendingArchiveProduct(null);
+        }}
+      />
+
       {/* Product Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="product-modal-title"
+        >
           <div
-            className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm"
             onClick={() => setIsModalOpen(false)}
           />
           <div className="relative w-full max-w-xl bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-stone-100">
               <div>
-                <h3 className="font-serif font-bold text-lg text-stone-900">
-                  {editingProduct ? "Chỉnh Sửa Thông Tin & Ảnh Bánh" : "Thêm Mẫu Bánh Mới Vào Thực Đơn"}
+                <h3
+                  id="product-modal-title"
+                  className="font-serif font-bold text-lg text-stone-900"
+                >
+                  {editingProduct
+                    ? "Chỉnh Sửa Thông Tin & Ảnh Bánh"
+                    : "Thêm Mẫu Bánh Mới Vào Thực Đơn"}
                 </h3>
-                <p className="text-[11px] text-stone-500">
-                  {editingProduct ? `Cập nhật thông số cho #${editingProduct.id}` : "Nhập thông tin và tải ảnh chụp thực tế tại tiệm."}
+                <p className="text-xs text-stone-500">
+                  {editingProduct
+                    ? `Cập nhật thông số cho #${editingProduct.id}`
+                    : "Nhập thông tin và tải ảnh chụp thực tế tại tiệm."}
                 </p>
               </div>
               <button
+                type="button"
+                aria-label="Đóng hộp thoại sản phẩm"
                 onClick={() => setIsModalOpen(false)}
-                className="text-stone-400 hover:text-stone-700 p-1 rounded-lg"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-stone-500 hover:text-stone-800 hover:bg-stone-100 rounded-xl transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -526,28 +596,36 @@ export default function AdminProductsPage() {
 
             <form onSubmit={handleSubmitProduct} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="prod-name-input"
+                  className="block font-semibold text-stone-700 mb-1"
+                >
                   Tên sản phẩm bánh *
                 </label>
                 <input
+                  id="prod-name-input"
                   type="text"
                   required
                   placeholder="Ví dụ: Strawberry Chantilly Crown, Valrhona Mousse..."
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-xs"
+                  className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-xs"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">
+                  <label
+                    htmlFor="prod-category-select"
+                    className="block font-semibold text-stone-700 mb-1"
+                  >
                     Danh mục bánh
                   </label>
                   <select
+                    id="prod-category-select"
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value as CategoryId)}
-                    className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white"
+                    className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -558,43 +636,51 @@ export default function AdminProductsPage() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">
+                  <label
+                    htmlFor="prod-price-input"
+                    className="block font-semibold text-stone-700 mb-1"
+                  >
                     Giá bán khởi điểm (VND) *
                   </label>
                   <input
+                    id="prod-price-input"
                     type="number"
                     required
                     min={50000}
                     step={10000}
                     value={newPrice}
                     onChange={(e) => setNewPrice(Number(e.target.value))}
-                    className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-xs"
+                    className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="prod-stock-input"
+                  className="block font-semibold text-stone-700 mb-1"
+                >
                   Số lượng bánh tồn trong kho
                 </label>
                 <input
+                  id="prod-stock-input"
                   type="number"
                   min={0}
                   value={newStock}
                   onChange={(e) => setNewStock(Number(e.target.value))}
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-xs"
+                  className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-xs"
                 />
               </div>
 
               {/* Real Photo Upload & Selection Section */}
               <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-200/80 space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="font-semibold text-stone-800 flex items-center gap-1.5">
+                  <span className="font-semibold text-stone-800 flex items-center gap-1.5">
                     <Camera className="w-4 h-4 text-bakery-chocolate" />
                     <span>Hình ảnh sản phẩm bánh</span>
-                  </label>
+                  </span>
                   {isRealPhoto && (
-                    <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full flex items-center gap-1">
                       📸 Ảnh thật tại tiệm
                     </span>
                   )}
@@ -602,15 +688,16 @@ export default function AdminProductsPage() {
 
                 <div className="flex flex-col sm:flex-row gap-3 items-center">
                   {/* Image Preview */}
-                  <div className="relative w-24 h-24 rounded-2xl overflow-hidden bg-white border-2 border-stone-200 shrink-0 shadow-xs">
+                  <div className="relative w-24 h-24 rounded-2xl overflow-hidden bg-white border-2 border-stone-200 shrink-0 shadow-sm">
                     <Image
                       src={newImage}
                       alt="Xem trước ảnh bánh"
                       fill
+                      sizes="96px"
                       className="object-cover"
                     />
                     {isUploadingImage && (
-                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white text-[10px] font-medium backdrop-blur-2xs">
+                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white text-xs font-medium backdrop-blur-sm">
                         Đang tải...
                       </div>
                     )}
@@ -623,26 +710,36 @@ export default function AdminProductsPage() {
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       onChange={handleUploadRealPhoto}
-                      className="hidden"
+                      className="sr-only"
                       id="real-cake-file-upload"
                     />
 
                     <label
                       htmlFor="real-cake-file-upload"
-                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition cursor-pointer shadow-xs"
+                      className="min-h-[44px] inline-flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition cursor-pointer shadow-sm"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{isUploadingImage ? "Đang xử lý ảnh..." : "Tải ảnh chụp thực tế từ máy / điện thoại"}</span>
+                      <span>
+                        {isUploadingImage
+                          ? "Đang xử lý ảnh..."
+                          : "Tải ảnh chụp thực tế từ máy / điện thoại"}
+                      </span>
                     </label>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] text-stone-400 shrink-0">Hoặc chọn ảnh mẫu:</span>
+                      <label
+                        htmlFor="prod-preset-image"
+                        className="text-xs text-stone-500 shrink-0"
+                      >
+                        Hoặc chọn ảnh mẫu:
+                      </label>
                       <select
+                        id="prod-preset-image"
                         value={PRESET_IMAGES.some((p) => p.url === newImage) ? newImage : ""}
                         onChange={(e) => {
                           if (e.target.value) setNewImage(e.target.value);
                         }}
-                        className="flex-1 border border-stone-200 rounded-lg p-1.5 outline-none focus:border-bakery-chocolate bg-white text-[11px] truncate"
+                        className="flex-1 min-h-[44px] border border-stone-200 rounded-xl px-2.5 py-2 outline-none focus:border-bakery-chocolate bg-white text-xs truncate"
                       >
                         <option value="" disabled>
                           -- Danh sách ảnh mẫu có sẵn --
@@ -661,27 +758,36 @@ export default function AdminProductsPage() {
               {/* Badge Customization */}
               <div className="bg-stone-50 p-3.5 rounded-2xl border border-stone-200/80 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="font-semibold text-stone-800 flex items-center gap-1.5">
+                  <label
+                    htmlFor="prod-badge-input"
+                    className="font-semibold text-stone-800 flex items-center gap-1.5"
+                  >
                     <span>🏷️ Nhãn / Huy hiệu sản phẩm (Badge)</span>
                   </label>
-                  <span className="text-[10px] text-stone-500">Tùy biến nhãn hiển thị trên ảnh bánh</span>
+                  <span className="text-xs text-stone-500">
+                    Tùy biến nhãn hiển thị trên ảnh bánh
+                  </span>
                 </div>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className="sm:col-span-2">
                     <input
+                      id="prod-badge-input"
                       type="text"
                       placeholder="VD: Bánh mới nướng, Ảnh thật, Bán chạy, Hot... (để trống nếu không gắn)"
                       value={newBadge}
                       onChange={(e) => setNewBadge(e.target.value)}
-                      className="w-full border border-stone-200 rounded-xl p-2.5 outline-none focus:border-bakery-chocolate bg-white text-xs"
+                      className="w-full min-h-[44px] border border-stone-200 rounded-xl p-2.5 outline-none focus:border-bakery-chocolate bg-white text-xs"
                     />
                   </div>
                   <div>
                     <select
+                      aria-label="Vị trí nhãn sản phẩm"
                       value={newBadgePosition}
-                      onChange={(e) => setNewBadgePosition(e.target.value as "left" | "right")}
-                      className="w-full border border-stone-200 rounded-xl p-2.5 outline-none focus:border-bakery-chocolate bg-white text-xs"
+                      onChange={(e) =>
+                        setNewBadgePosition(e.target.value as "left" | "right")
+                      }
+                      className="w-full min-h-[44px] border border-stone-200 rounded-xl p-2.5 outline-none focus:border-bakery-chocolate bg-white text-xs"
                     >
                       <option value="left">Góc trên bên trái</option>
                       <option value="right">Góc trên bên phải</option>
@@ -690,37 +796,47 @@ export default function AdminProductsPage() {
                 </div>
 
                 {newBadge.trim() && (
-                  <div className="flex items-center gap-2 pt-1 text-[11px] text-stone-600">
-                    <span className="text-stone-400">Xem trước nhãn:</span>
-                    <span className="bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                  <div className="flex items-center gap-2 pt-1 text-xs text-stone-600">
+                    <span className="text-stone-500">Xem trước nhãn:</span>
+                    <span className="bg-amber-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-sm">
                       {newBadge.trim()}
                     </span>
-                    <span className="text-stone-400">({newBadgePosition === "right" ? "hiện góc phải" : "hiện góc trái"})</span>
+                    <span className="text-stone-500">
+                      ({newBadgePosition === "right" ? "hiện góc phải" : "hiện góc trái"})
+                    </span>
                   </div>
                 )}
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="font-semibold text-stone-700">
-                    Mô tả hương vị & nguyên liệu
+                <div className="flex items-center justify-between mb-1.5">
+                  <label
+                    htmlFor="prod-desc-textarea"
+                    className="font-semibold text-stone-700"
+                  >
+                    Mô tả hương vị &amp; nguyên liệu
                   </label>
                   <button
                     type="button"
                     onClick={handleGenerateAIDesc}
                     disabled={isGeneratingDesc}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-semibold hover:bg-amber-100 transition disabled:opacity-50 cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100 transition disabled:opacity-50 cursor-pointer"
                   >
-                    <Sparkles className={`w-3.5 h-3.5 text-amber-600 ${isGeneratingDesc ? "animate-spin" : ""}`} />
+                    <Sparkles
+                      className={`w-3.5 h-3.5 text-amber-600 ${
+                        isGeneratingDesc ? "animate-spin" : ""
+                      }`}
+                    />
                     <span>{isGeneratingDesc ? "Đang viết..." : "✨ AI Viết Mô Tả"}</span>
                   </button>
                 </div>
                 <textarea
+                  id="prod-desc-textarea"
                   rows={3}
                   placeholder="Cốt bánh xốp mịn, lớp kem tươi nhập khẩu, trang trí quả mọng tươi..."
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-xs leading-relaxed"
+                  className="w-full min-h-[80px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-xs leading-relaxed"
                 />
               </div>
 
@@ -728,16 +844,20 @@ export default function AdminProductsPage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-stone-200 text-stone-600 font-semibold cursor-pointer"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-stone-200 text-stone-600 font-semibold cursor-pointer hover:bg-stone-50 transition"
                 >
                   Huỷ
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm cursor-pointer disabled:opacity-50"
                 >
-                  {isSubmitting ? "Đang xử lý..." : editingProduct ? "Lưu Thay Đổi" : "Lưu Sản Phẩm"}
+                  {isSubmitting
+                    ? "Đang xử lý..."
+                    : editingProduct
+                    ? "Lưu Thay Đổi"
+                    : "Lưu Sản Phẩm"}
                 </button>
               </div>
             </form>

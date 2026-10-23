@@ -3,14 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import {
-  Palette,
   Phone,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  MessageSquare,
-  Edit,
   X,
 } from "lucide-react";
 import { StorageService } from "@/lib/storage";
@@ -36,7 +29,10 @@ export default function AdminCustomCakesPage() {
         const mapped = data.data.map((r: any) => ({
           ...r,
           status: (r.status?.toLowerCase() || "pending_quote") as any,
-          createdAt: typeof r.createdAt === "string" ? r.createdAt : new Date(r.createdAt).toISOString(),
+          createdAt:
+            typeof r.createdAt === "string"
+              ? r.createdAt
+              : new Date(r.createdAt).toISOString(),
         }));
         setRequests(mapped);
       } else {
@@ -58,6 +54,17 @@ export default function AdminCustomCakesPage() {
   useEffect(() => {
     loadRequests();
   }, [loadRequests]);
+
+  useEffect(() => {
+    if (!selectedReq) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedReq(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedReq]);
 
   const openQuoteModal = (req: CustomCakeRequest) => {
     setSelectedReq(req);
@@ -95,7 +102,10 @@ export default function AdminCustomCakesPage() {
         );
         setSelectedReq(null);
       } else {
-        toast.error("Cập nhật thất bại", data.message || "Lỗi máy chủ khi cập nhật báo giá.");
+        toast.error(
+          "Cập nhật thất bại",
+          data.message || "Lỗi máy chủ khi cập nhật báo giá."
+        );
       }
     } catch (err) {
       console.error("Error saving custom cake quote:", err);
@@ -115,15 +125,15 @@ export default function AdminCustomCakesPage() {
       </div>
 
       {/* Requests Table */}
-      <div className="bg-white rounded-3xl border border-stone-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-3xl border border-stone-200/80 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[820px] text-left text-xs">
             <thead>
-              <tr className="bg-bakery-paper border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-[11px]">
-                <th className="p-4">Mã & Ngày Gửi</th>
-                <th className="p-4">Khách Hàng & Liên Hệ</th>
-                <th className="p-4">Dịp & Quy Mô Bánh</th>
-                <th className="p-4">Hương Vị & Kiểu Dáng</th>
+              <tr className="bg-bakery-paper border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-xs">
+                <th className="p-4">Mã &amp; Ngày Gửi</th>
+                <th className="p-4">Khách Hàng &amp; Liên Hệ</th>
+                <th className="p-4">Dịp &amp; Quy Mô Bánh</th>
+                <th className="p-4">Hương Vị &amp; Kiểu Dáng</th>
                 <th className="p-4">Ảnh Mẫu</th>
                 <th className="p-4">Dự Toán / Báo Giá</th>
                 <th className="p-4">Trạng Thái</th>
@@ -133,35 +143,35 @@ export default function AdminCustomCakesPage() {
             <tbody className="divide-y divide-stone-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="p-12 text-center text-stone-400">
+                  <td colSpan={8} className="p-12 text-center text-stone-500">
                     Đang tải danh sách yêu cầu từ máy chủ...
                   </td>
                 </tr>
               ) : requests.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-12 text-center text-stone-400">
+                  <td colSpan={8} className="p-12 text-center text-stone-500">
                     Chưa có yêu cầu làm bánh nào từ khách hàng.
                   </td>
                 </tr>
               ) : (
                 requests.map((req) => (
                   <tr key={req.id} className="hover:bg-stone-50/60 transition">
-                    <td className="p-4">
+                    <td className="p-4 whitespace-nowrap">
                       <span className="font-mono font-bold text-bakery-chocolate text-sm">
                         #{req.id}
                       </span>
-                      <span className="text-[11px] text-stone-400 block mt-0.5">
+                      <span className="text-xs text-stone-500 block mt-0.5">
                         {formatDate(req.createdAt)}
                       </span>
                     </td>
 
-                    <td className="p-4">
+                    <td className="p-4 whitespace-nowrap">
                       <p className="font-semibold text-stone-900">
                         {req.customerName}
                       </p>
                       <a
                         href={`tel:${req.customerPhone}`}
-                        className="text-stone-500 hover:text-bakery-pink flex items-center gap-1 mt-0.5"
+                        className="text-stone-600 hover:text-bakery-pink inline-flex items-center gap-1 mt-0.5"
                       >
                         <Phone className="w-3 h-3" />
                         <span>{req.customerPhone}</span>
@@ -170,8 +180,10 @@ export default function AdminCustomCakesPage() {
 
                     <td className="p-4">
                       <p className="font-bold text-stone-800">{req.occasion}</p>
-                      <p className="text-stone-500">{req.tiers} ({req.servingsGuests})</p>
-                      <p className="text-[11px] text-stone-400 mt-0.5">
+                      <p className="text-stone-600">
+                        {req.tiers} ({req.servingsGuests})
+                      </p>
+                      <p className="text-xs text-stone-500 mt-0.5">
                         Ngày nhận: {req.desiredDeliveryDate}
                       </p>
                     </td>
@@ -180,39 +192,40 @@ export default function AdminCustomCakesPage() {
                       <p className="font-medium text-stone-800 truncate">
                         {req.flavor}
                       </p>
-                      <p className="text-stone-500 truncate">{req.frostingStyle}</p>
+                      <p className="text-stone-600 truncate">{req.frostingStyle}</p>
                       {req.messageOnCake && (
-                        <p className="text-[11px] text-bakery-chocolate italic truncate">
+                        <p className="text-xs text-bakery-chocolate italic truncate">
                           Chữ: &ldquo;{req.messageOnCake}&rdquo;
                         </p>
                       )}
                     </td>
 
-                    <td className="p-4">
+                    <td className="p-4 whitespace-nowrap">
                       {req.referenceImageUrl ? (
-                        <div className="relative w-12 h-12 rounded-lg overflow-hidden border">
+                        <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-stone-200">
                           <Image
                             src={req.referenceImageUrl}
                             alt="Ảnh mẫu"
                             fill
+                            sizes="48px"
                             className="object-cover"
                           />
                         </div>
                       ) : (
-                        <span className="text-stone-400 text-[11px]">Không có</span>
+                        <span className="text-stone-500 text-xs">Không có</span>
                       )}
                     </td>
 
                     <td className="p-4 whitespace-nowrap">
-                      <p className="text-stone-500 text-[11px]">
+                      <p className="text-stone-600 text-xs tabular-nums">
                         Dự toán: {formatVND(req.budgetEstimate)}
                       </p>
                       {req.quotedPrice ? (
-                        <p className="font-bold text-emerald-700 text-sm">
+                        <p className="font-bold text-emerald-700 text-sm tabular-nums">
                           Giá báo: {formatVND(req.quotedPrice)}
                         </p>
                       ) : (
-                        <span className="text-amber-600 font-semibold text-[11px]">
+                        <span className="text-amber-600 font-semibold text-xs">
                           Chưa báo giá
                         </span>
                       )}
@@ -220,7 +233,7 @@ export default function AdminCustomCakesPage() {
 
                     <td className="p-4 whitespace-nowrap">
                       <span
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                           req.status === "confirmed"
                             ? "bg-emerald-100 text-emerald-800"
                             : req.status === "quoted"
@@ -242,10 +255,11 @@ export default function AdminCustomCakesPage() {
 
                     <td className="p-4 text-right whitespace-nowrap">
                       <button
+                        type="button"
                         onClick={() => openQuoteModal(req)}
-                        className="px-3 py-1.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition shadow-xs"
+                        className="min-h-[44px] px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition shadow-sm"
                       >
-                        Báo giá & Note
+                        Báo giá &amp; Note
                       </button>
                     </td>
                   </tr>
@@ -258,26 +272,36 @@ export default function AdminCustomCakesPage() {
 
       {/* Quote & Review Modal */}
       {selectedReq && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="custom-quote-modal-title"
+        >
           <div
-            className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm"
             onClick={() => setSelectedReq(null)}
           />
-          <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
+          <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-              <h3 className="font-serif font-bold text-lg text-stone-900">
+              <h3
+                id="custom-quote-modal-title"
+                className="font-serif font-bold text-lg text-stone-900"
+              >
                 Xử Lý Yêu Cầu #{selectedReq.id}
               </h3>
               <button
+                type="button"
+                aria-label="Đóng hộp thoại xử lý yêu cầu"
                 onClick={() => setSelectedReq(null)}
-                className="text-stone-400 hover:text-stone-700"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-stone-500 hover:text-stone-800 hover:bg-stone-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSaveQuote} className="space-y-4 text-xs">
-              <div className="p-3 rounded-2xl bg-bakery-paper border space-y-1.5 text-stone-600">
+              <div className="p-3.5 rounded-2xl bg-bakery-paper border space-y-1.5 text-stone-600">
                 <p>
                   Khách hàng: <strong>{selectedReq.customerName}</strong> &bull; SĐT:{" "}
                   <strong>{selectedReq.customerPhone}</strong>
@@ -296,48 +320,60 @@ export default function AdminCustomCakesPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="quote-price-input"
+                  className="block font-semibold text-stone-700 mb-1"
+                >
                   Giá báo chính thức cho khách (VND) *
                 </label>
                 <input
+                  id="quote-price-input"
                   type="number"
                   required
                   min={100000}
                   step={50000}
                   value={quotePrice}
                   onChange={(e) => setQuotePrice(Number(e.target.value))}
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-sm font-bold text-bakery-chocolate"
+                  className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate text-sm font-bold text-bakery-chocolate"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="quote-status-select"
+                  className="block font-semibold text-stone-700 mb-1"
+                >
                   Cập nhật trạng thái yêu cầu
                 </label>
                 <select
+                  id="quote-status-select"
                   value={quoteStatus}
                   onChange={(e) =>
                     setQuoteStatus(e.target.value as CustomCakeRequest["status"])
                   }
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white font-medium"
+                  className="w-full min-h-[44px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white font-medium"
                 >
                   <option value="pending_quote">Chờ báo giá</option>
                   <option value="quoted">Đã báo giá qua Zalo/Điện thoại</option>
-                  <option value="confirmed">Khách đã chốt đơn & cọc</option>
+                  <option value="confirmed">Khách đã chốt đơn &amp; cọc</option>
                   <option value="rejected">Từ chối / Khách huỷ yêu cầu</option>
                 </select>
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="quote-admin-note"
+                  className="block font-semibold text-stone-700 mb-1"
+                >
                   Ghi chú nội bộ của thợ bánh
                 </label>
                 <textarea
+                  id="quote-admin-note"
                   rows={2}
                   placeholder="Ghi chú màu sắc hoa, phụ kiện, thỏa thuận với khách..."
                   value={adminNote}
                   onChange={(e) => setAdminNote(e.target.value)}
-                  className="w-full border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                  className="w-full min-h-[68px] border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
                 />
               </div>
 
@@ -345,15 +381,15 @@ export default function AdminCustomCakesPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedReq(null)}
-                  className="px-4 py-2.5 rounded-xl border border-stone-200 text-stone-600 font-semibold"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-stone-200 text-stone-600 font-semibold hover:bg-stone-50 transition"
                 >
                   Đóng
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm"
+                  className="min-h-[44px] px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm"
                 >
-                  Lưu & Cập Nhật
+                  Lưu &amp; Cập Nhật
                 </button>
               </div>
             </form>

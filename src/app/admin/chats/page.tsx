@@ -7,16 +7,9 @@ import {
   Bot,
   User,
   Send,
-  RotateCcw,
-  Sparkles,
-  ShieldCheck,
-  Check,
-  Clock,
   Bell,
-  Search,
-  Filter,
-  Cake,
   RefreshCw,
+  ArrowLeft,
 } from "lucide-react";
 import { useToast } from "@/context/ToastContext";
 import { formatVND } from "@/lib/formatters";
@@ -54,6 +47,7 @@ export default function AdminLiveChatPage() {
   const [isSending, setIsSending] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [mobilePanel, setMobilePanel] = useState<"list" | "chat">("chat");
 
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = useRef(true);
@@ -262,8 +256,8 @@ export default function AdminLiveChatPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-stone-200">
         <div>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-bakery-chocolate flex items-center gap-2.5">
-            <MessageSquare className="w-6 h-6 text-bakery-chocolate" />
-            <span>Trung Tâm Live Chat & Hỗ Trợ Khách Hàng</span>
+            <MessageSquare className="w-6 h-6 text-bakery-chocolate shrink-0" />
+            <span>Trung Tâm Live Chat &amp; Hỗ Trợ Khách Hàng</span>
           </h1>
           <p className="text-xs text-stone-500 mt-1">
             Theo dõi AI tư vấn cho khách và trực tiếp tiếp quản cuộc trò chuyện khi khách yêu cầu gặp Quản lý.
@@ -272,8 +266,9 @@ export default function AdminLiveChatPage() {
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
+            type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
               soundEnabled
                 ? "bg-amber-50 border-amber-200 text-amber-900"
                 : "bg-stone-100 border-stone-200 text-stone-500"
@@ -285,34 +280,67 @@ export default function AdminLiveChatPage() {
           </button>
 
           <button
+            type="button"
             onClick={() => loadSessions()}
-            className="p-2 rounded-xl border border-stone-200 text-stone-600 hover:bg-stone-50 transition cursor-pointer"
+            aria-label="Làm mới danh sách hội thoại"
             title="Làm mới danh sách"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border border-stone-200 text-stone-600 hover:bg-stone-50 transition cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         </div>
       </div>
 
+      {/* Mobile Panel Switcher (<1024px) */}
+      <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-stone-200/60 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobilePanel("list")}
+          className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold transition ${
+            mobilePanel === "list"
+              ? "bg-white text-bakery-chocolate shadow-sm"
+              : "text-stone-600 hover:text-stone-900"
+          }`}
+        >
+          Danh sách ({sessions.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePanel("chat")}
+          className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold transition ${
+            mobilePanel === "chat"
+              ? "bg-white text-bakery-chocolate shadow-sm"
+              : "text-stone-600 hover:text-stone-900"
+          }`}
+        >
+          Cửa sổ chat {currentSession ? `(#${currentSession.id.slice(-4)})` : ""}
+        </button>
+      </div>
+
       {/* Main Chat Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[750px] bg-white rounded-3xl border border-stone-200/80 shadow-xs overflow-hidden">
-        {/* Left Column: Sessions List (4 cols) */}
-        <div className="lg:col-span-4 border-r border-stone-200/80 flex flex-col h-full bg-bakery-paper/60">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 lg:h-[750px] bg-white rounded-3xl border border-stone-200/80 shadow-sm overflow-hidden">
+        {/* Left Column: Sessions List (4 cols on desktop, full panel on mobile when mobilePanel === 'list') */}
+        <div
+          className={`lg:col-span-4 lg:border-r border-stone-200/80 flex-col h-[560px] lg:h-full bg-bakery-paper/60 ${
+            mobilePanel === "list" ? "flex" : "hidden lg:flex"
+          }`}
+        >
           {/* Filter Bar */}
-          <div className="p-3.5 border-b border-stone-200/80 space-y-2 bg-white">
+          <div className="p-3.5 border-b border-stone-200/80 space-y-2.5 bg-white">
             <div className="flex items-center justify-between text-xs font-semibold text-stone-700">
               <span>Hội thoại ({sessions.length})</span>
               {prevWaitingCountRef.current > 0 && (
-                <span className="bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full animate-bounce">
+                <span className="bg-rose-500 text-white text-xs font-bold px-2.5 py-0.5 rounded-full animate-bounce">
                   {prevWaitingCountRef.current} chờ quản lý
                 </span>
               )}
             </div>
 
-            <div className="flex gap-1 overflow-x-auto text-[11px]">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 text-xs">
               <button
+                type="button"
                 onClick={() => setFilterStatus("ALL")}
-                className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl font-medium whitespace-nowrap transition cursor-pointer ${
                   filterStatus === "ALL"
                     ? "bg-bakery-chocolate text-white"
                     : "bg-stone-100 text-stone-600 hover:bg-stone-200"
@@ -321,8 +349,9 @@ export default function AdminLiveChatPage() {
                 Tất cả
               </button>
               <button
+                type="button"
                 onClick={() => setFilterStatus("WAITING")}
-                className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl font-medium whitespace-nowrap transition cursor-pointer ${
                   filterStatus === "WAITING"
                     ? "bg-amber-600 text-white"
                     : "bg-amber-50 text-amber-800 hover:bg-amber-100"
@@ -331,8 +360,9 @@ export default function AdminLiveChatPage() {
                 Chờ Quản lý
               </button>
               <button
+                type="button"
                 onClick={() => setFilterStatus("STAFF")}
-                className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl font-medium whitespace-nowrap transition cursor-pointer ${
                   filterStatus === "STAFF"
                     ? "bg-emerald-600 text-white"
                     : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
@@ -341,8 +371,9 @@ export default function AdminLiveChatPage() {
                 Đang hỗ trợ
               </button>
               <button
+                type="button"
                 onClick={() => setFilterStatus("AI")}
-                className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl font-medium whitespace-nowrap transition cursor-pointer ${
                   filterStatus === "AI"
                     ? "bg-stone-700 text-white"
                     : "bg-stone-100 text-stone-600 hover:bg-stone-200"
@@ -356,9 +387,13 @@ export default function AdminLiveChatPage() {
           {/* Session Items List */}
           <div className="flex-1 overflow-y-auto divide-y divide-stone-100">
             {isLoadingList && sessions.length === 0 ? (
-              <div className="p-8 text-center text-xs text-stone-400">Đang tải danh sách hội thoại...</div>
+              <div className="p-8 text-center text-xs text-stone-500">
+                Đang tải danh sách hội thoại...
+              </div>
             ) : filteredSessions.length === 0 ? (
-              <div className="p-8 text-center text-xs text-stone-400">Chưa có phiên chat nào theo bộ lọc này.</div>
+              <div className="p-8 text-center text-xs text-stone-500">
+                Chưa có phiên chat nào theo bộ lọc này.
+              </div>
             ) : (
               filteredSessions.map((s) => {
                 const isSelected = s.id === selectedSessionId;
@@ -368,17 +403,21 @@ export default function AdminLiveChatPage() {
                 return (
                   <button
                     key={s.id}
-                    onClick={() => setSelectedSessionId(s.id)}
-                    className={`w-full text-left p-3.5 transition flex items-start gap-3 cursor-pointer ${
+                    type="button"
+                    onClick={() => {
+                      setSelectedSessionId(s.id);
+                      setMobilePanel("chat");
+                    }}
+                    className={`w-full min-h-[44px] text-left p-3.5 transition flex items-start gap-3 cursor-pointer ${
                       isSelected
-                        ? "bg-white shadow-xs border-l-4 border-l-bakery-chocolate"
+                        ? "bg-white shadow-sm border-l-4 border-l-bakery-chocolate"
                         : "hover:bg-white/80"
                     }`}
                   >
                     <div className="relative w-10 h-10 rounded-2xl bg-bakery-cream text-bakery-chocolate flex items-center justify-center shrink-0 font-bold text-xs border border-stone-200">
                       {isWaiting ? "🛎️" : isStaff ? "👨‍🍳" : "🤖"}
                       {s.unreadAdminCount > 0 && (
-                        <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                        <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
                           {s.unreadAdminCount}
                         </span>
                       )}
@@ -389,7 +428,7 @@ export default function AdminLiveChatPage() {
                         <span className="font-bold text-xs text-stone-900 truncate">
                           {s.customerName || "Khách hàng"}
                         </span>
-                        <span className="text-[10px] text-stone-400 shrink-0">
+                        <span className="text-xs text-stone-400 shrink-0">
                           {new Date(s.updatedAt).toLocaleTimeString("vi-VN", {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -397,23 +436,23 @@ export default function AdminLiveChatPage() {
                         </span>
                       </div>
 
-                      <p className="text-[11px] text-stone-500 truncate mt-0.5">
+                      <p className="text-xs text-stone-500 truncate mt-0.5">
                         {s.lastMessage || "Chưa có tin nhắn"}
                       </p>
 
                       <div className="mt-1.5 flex items-center gap-1.5">
                         {isWaiting && (
-                          <span className="bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <span className="bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold px-2 py-0.5 rounded-full">
                             🟡 Chờ Quản lý
                           </span>
                         )}
                         {isStaff && (
-                          <span className="bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <span className="bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold px-2 py-0.5 rounded-full">
                             🟢 Đang chat trực tiếp
                           </span>
                         )}
                         {s.status === "AI_ACTIVE" && (
-                          <span className="bg-stone-100 text-stone-600 text-[10px] font-medium px-2 py-0.5 rounded-full">
+                          <span className="bg-stone-100 text-stone-600 text-xs font-medium px-2 py-0.5 rounded-full">
                             🤖 AI tự động
                           </span>
                         )}
@@ -426,38 +465,50 @@ export default function AdminLiveChatPage() {
           </div>
         </div>
 
-        {/* Right Column: Chat Box & Interventions (8 cols) */}
-        <div className="lg:col-span-8 flex flex-col h-full bg-white">
+        {/* Right Column: Chat Box & Interventions (8 cols on desktop, full panel on mobile when mobilePanel === 'chat') */}
+        <div
+          className={`lg:col-span-8 flex-col h-[580px] lg:h-full bg-white ${
+            mobilePanel === "chat" ? "flex" : "hidden lg:flex"
+          }`}
+        >
           {currentSession ? (
             <>
               {/* Chat Session Header */}
               <div className="p-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2 bg-bakery-paper/80">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-bakery-chocolate text-bakery-gold flex items-center justify-center font-bold text-sm shadow-xs">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setMobilePanel("list")}
+                    aria-label="Quay lại danh sách hội thoại"
+                    className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 shrink-0"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                  <div className="w-10 h-10 rounded-2xl bg-bakery-chocolate text-bakery-gold flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
                     {currentSession.status === "WAITING_STAFF" ? "🛎️" : "👨‍🍳"}
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-sm text-stone-900">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold text-sm text-stone-900 truncate">
                         {currentSession.customerName || "Khách hàng vãng lai"}
                       </h3>
                       {currentSession.customerPhone && (
-                        <span className="text-[11px] text-stone-500 font-mono">
+                        <span className="text-xs text-stone-500 font-mono">
                           • SĐT: {currentSession.customerPhone}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-[10px] text-stone-400 font-mono">
+                    <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                      <span className="text-xs text-stone-500 font-mono">
                         Mã phiên: #{currentSession.id.slice(-8)}
                       </span>
                       {currentSession.status === "WAITING_STAFF" && (
-                        <span className="bg-amber-100 text-amber-900 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                        <span className="bg-amber-100 text-amber-900 text-xs font-bold px-2 py-0.5 rounded-full">
                           Khách đang chờ Quản lý trả lời
                         </span>
                       )}
                       {currentSession.status === "STAFF_ACTIVE" && (
-                        <span className="bg-emerald-100 text-emerald-900 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                        <span className="bg-emerald-100 text-emerald-900 text-xs font-bold px-2 py-0.5 rounded-full">
                           Quản lý đang trực tiếp hỗ trợ
                         </span>
                       )}
@@ -469,8 +520,9 @@ export default function AdminLiveChatPage() {
                 <div className="flex items-center gap-2">
                   {currentSession.status === "STAFF_ACTIVE" && (
                     <button
+                      type="button"
                       onClick={handleHandoverToAI}
-                      className="px-3 py-1.5 rounded-xl border border-stone-200 text-stone-700 bg-white text-xs font-semibold hover:bg-stone-50 transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl border border-stone-200 text-stone-700 bg-white text-xs font-semibold hover:bg-stone-50 transition shadow-sm flex items-center gap-1.5 cursor-pointer"
                       title="Chuyển lại cho AI tiếp tục tư vấn bánh"
                     >
                       <Bot className="w-3.5 h-3.5 text-bakery-chocolate" />
@@ -492,12 +544,15 @@ export default function AdminLiveChatPage() {
                 className="flex-1 overflow-y-auto p-4 space-y-4 bg-bakery-paper/30"
               >
                 {isLoadingMessages && messages.length === 0 ? (
-                  <div className="text-center text-xs text-stone-400 py-12">Đang tải cuộc trò chuyện...</div>
+                  <div className="text-center text-xs text-stone-500 py-12">
+                    Đang tải cuộc trò chuyện...
+                  </div>
                 ) : messages.length === 0 ? (
-                  <div className="text-center text-xs text-stone-400 py-12">Chưa có tin nhắn trong phiên này.</div>
+                  <div className="text-center text-xs text-stone-500 py-12">
+                    Chưa có tin nhắn trong phiên này.
+                  </div>
                 ) : (
                   messages.map((m) => {
-                    const isUser = m.sender === "USER";
                     const isStaff = m.sender === "ADMIN";
                     const isAI = m.sender === "AI";
 
@@ -505,12 +560,12 @@ export default function AdminLiveChatPage() {
                       <div
                         key={m.id}
                         className={`flex gap-2.5 max-w-[85%] ${
-                          isStaff ? "ml-auto flex-row-reverse" : isUser ? "" : ""
+                          isStaff ? "ml-auto flex-row-reverse" : ""
                         }`}
                       >
                         {/* Avatar */}
                         <div
-                          className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-xs shadow-2xs ${
+                          className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-xs shadow-sm ${
                             isStaff
                               ? "bg-bakery-chocolate text-white"
                               : isAI
@@ -522,8 +577,12 @@ export default function AdminLiveChatPage() {
                         </div>
 
                         {/* Bubble */}
-                        <div className="space-y-1">
-                          <div className={`flex items-center gap-1.5 text-[10px] text-stone-400 ${isStaff ? "justify-end" : ""}`}>
+                        <div className="space-y-1 min-w-0">
+                          <div
+                            className={`flex items-center gap-1.5 text-xs text-stone-500 ${
+                              isStaff ? "justify-end" : ""
+                            }`}
+                          >
                             <span className="font-semibold text-stone-700">{m.senderName}</span>
                             <span>•</span>
                             <span>
@@ -535,20 +594,20 @@ export default function AdminLiveChatPage() {
                           </div>
 
                           <div
-                            className={`p-3.5 rounded-2xl text-xs leading-relaxed shadow-2xs ${
+                            className={`p-3.5 rounded-2xl text-xs leading-relaxed shadow-sm ${
                               isStaff
-                                ? "bg-bakery-chocolate text-white rounded-tr-xs"
+                                ? "bg-bakery-chocolate text-white rounded-tr-sm"
                                 : isAI
-                                ? "bg-amber-50/80 text-stone-800 border border-amber-200/60 rounded-tl-xs"
-                                : "bg-white text-stone-900 border border-stone-200/80 rounded-tl-xs"
+                                ? "bg-amber-50/80 text-stone-800 border border-amber-200/60 rounded-tl-sm"
+                                : "bg-white text-stone-900 border border-stone-200/80 rounded-tl-sm"
                             }`}
                           >
-                            <p className="whitespace-pre-line">{m.content}</p>
+                            <p className="whitespace-pre-line break-words">{m.content}</p>
 
                             {/* Render Attached Products if any */}
                             {m.products && m.products.length > 0 && (
                               <div className="mt-2.5 pt-2 border-t border-amber-200/40 space-y-2">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">
+                                <span className="text-xs font-bold uppercase tracking-wider text-amber-800 block">
                                   Thẻ bánh AI đề xuất:
                                 </span>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -562,12 +621,15 @@ export default function AdminLiveChatPage() {
                                           src={p.image || "/images/cakes/hero-cake.jpg"}
                                           alt={p.name}
                                           fill
+                                          sizes="40px"
                                           className="object-cover"
                                         />
                                       </div>
                                       <div className="min-w-0">
-                                        <p className="font-bold text-[11px] truncate text-stone-900">{p.name}</p>
-                                        <p className="text-[10px] text-bakery-chocolate font-bold">
+                                        <p className="font-bold text-xs truncate text-stone-900">
+                                          {p.name}
+                                        </p>
+                                        <p className="text-xs text-bakery-chocolate font-bold tabular-nums">
                                           {formatVND(p.price)}
                                         </p>
                                       </div>
@@ -587,8 +649,10 @@ export default function AdminLiveChatPage() {
               {/* Quick Reply Templates & Reply Box */}
               <div className="p-3.5 border-t border-stone-200 bg-white space-y-2.5">
                 {/* Quick Templates */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]">
-                  <span className="text-stone-400 shrink-0 text-[10px] font-semibold">Mẫu phản hồi nhanh:</span>
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+                  <span className="text-stone-500 shrink-0 text-xs font-semibold">
+                    Mẫu phản hồi nhanh:
+                  </span>
                   <button
                     type="button"
                     onClick={() =>
@@ -597,9 +661,9 @@ export default function AdminLiveChatPage() {
                         "Dạ Sweetie Cake xin chào anh/chị! Em là Quản lý tiệm bánh đây ạ, em có thể hỗ trợ anh/chị chọn vị bánh nhé! 🎂✨"
                       )
                     }
-                    className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 whitespace-nowrap transition cursor-pointer"
+                    className="min-h-[44px] px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 whitespace-nowrap transition cursor-pointer"
                   >
-                    👋 Chào khách & hỗ trợ
+                    👋 Chào khách &amp; hỗ trợ
                   </button>
                   <button
                     type="button"
@@ -609,7 +673,7 @@ export default function AdminLiveChatPage() {
                         "Dạ tiệm có nhận làm bánh theo mẫu riêng và giao hỏa tốc xe lạnh trong 2 giờ tại TP.HCM & Hà Nội ạ! 🛵💨"
                       )
                     }
-                    className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 whitespace-nowrap transition cursor-pointer"
+                    className="min-h-[44px] px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 whitespace-nowrap transition cursor-pointer"
                   >
                     ⏰ Báo thời gian giao gấp 2h
                   </button>
@@ -621,7 +685,7 @@ export default function AdminLiveChatPage() {
                         "Dạ tặng anh/chị mã giảm giá BANHMOI10 (giảm 10% cho đơn bánh đầu tiên) để trải nghiệm bánh tươi của tiệm nhé ạ! 🎟️"
                       )
                     }
-                    className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 whitespace-nowrap transition cursor-pointer"
+                    className="min-h-[44px] px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 whitespace-nowrap transition cursor-pointer"
                   >
                     🎟️ Tặng mã giảm giá 10%
                   </button>
@@ -630,16 +694,18 @@ export default function AdminLiveChatPage() {
                 {/* Reply Form */}
                 <form onSubmit={handleSendReply} className="flex gap-2">
                   <input
+                    id="admin-chat-reply-input"
                     type="text"
+                    aria-label="Nhập tin nhắn phản hồi cho khách hàng"
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     placeholder="Nhập tin nhắn phản hồi trực tiếp với tư cách Quản Lý..."
-                    className="flex-1 border border-stone-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:border-bakery-chocolate"
+                    className="flex-1 min-w-0 min-h-[44px] border border-stone-200 rounded-2xl px-4 py-2.5 text-xs outline-none focus:border-bakery-chocolate"
                   />
                   <button
                     type="submit"
                     disabled={!replyText.trim() || isSending}
-                    className="px-5 py-2.5 rounded-2xl bg-bakery-chocolate text-white text-xs font-bold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="min-h-[44px] px-5 py-2.5 rounded-2xl bg-bakery-chocolate text-white text-xs font-bold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
                   >
                     <Send className={`w-3.5 h-3.5 ${isSending ? "animate-spin" : ""}`} />
                     <span>{isSending ? "Đang gửi..." : "Gửi Khách"}</span>
@@ -648,9 +714,11 @@ export default function AdminLiveChatPage() {
               </div>
             </>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-stone-400 space-y-2">
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-stone-500 space-y-2">
               <MessageSquare className="w-12 h-12 text-stone-300" />
-              <p className="text-xs font-semibold">Chọn một cuộc trò chuyện ở cột bên trái để xem và hỗ trợ khách hàng.</p>
+              <p className="text-xs font-semibold">
+                Chọn một cuộc trò chuyện ở cột bên trái để xem và hỗ trợ khách hàng.
+              </p>
             </div>
           )}
         </div>
