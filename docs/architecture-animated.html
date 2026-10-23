@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sơ Đồ Tương Tác Động — Kiến Trúc Hệ Thống Sweetie Cake</title>
+  <style>
+    :root {
+      --color-primary: #4a2c11;
+      --color-primary-light: #6d421d;
+      --color-accent: #d4a373;
+      --color-accent-light: #faebd7;
+      --color-bg: #fcf9f5;
+      --color-card-bg: #ffffff;
+      --color-border: #ede0d4;
+      --color-text: #332211;
+      --color-text-muted: #7c6853;
+      --color-green: #2a9d8f;
+      --color-coral: #e76f51;
+      --color-purple: #8338ec;
+      --color-gold: #c59b27;
+      --shadow-sm: 0 2px 6px rgba(74, 44, 17, 0.05);
+      --shadow-md: 0 6px 16px rgba(74, 44, 17, 0.08);
+      --shadow-lg: 0 12px 28px rgba(74, 44, 17, 0.12);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-primary: #faebd7;
+        --color-primary-light: #f5d7b5;
+        --color-accent: #e0b589;
+        --color-accent-light: #3a2717;
+        --color-bg: #18110b;
+        --color-card-bg: #241910;
+        --color-border: #3d2b1c;
+        --color-text: #f7ede2;
+        --color-text-muted: #bda691;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--color-bg);
+      color: var(--color-text);
+      line-height: 1.5;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    header {
+      text-align: center;
+      max-width: 900px;
+      margin-bottom: 24px;
+      padding: 0 10px;
+    }
+
+    h1 {
+      font-family: Georgia, "Playfair Display", serif;
+      color: var(--color-primary);
+      font-size: clamp(20px, 4vw, 30px);
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--color-text-muted);
+      font-size: clamp(13px, 2vw, 15px);
+      line-height: 1.5;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1140px;
+      background: var(--color-card-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Tabs Navigation */
+    .tabs-bar {
+      display: flex;
+      background: var(--color-accent-light);
+      border-bottom: 1px solid var(--color-border);
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding: 8px 12px 0;
+      gap: 6px;
+    }
+    .tabs-bar::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tab-btn:hover {
+      color: var(--color-primary);
+      background: rgba(255, 255, 255, 0.4);
+    }
+
+    .tab-btn.active {
+      color: var(--color-primary);
+      background: var(--color-card-bg);
+      border-color: var(--color-border);
+      border-bottom: 2px solid var(--color-card-bg);
+      margin-bottom: -1px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-btn:focus-visible {
+      outline: 2px solid var(--color-coral);
+      outline-offset: -2px;
+    }
+
+    /* Controls Bar */
+    .controls-panel {
+      padding: 14px 20px;
+      background: var(--color-card-bg);
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background: var(--color-card-bg);
+      color: var(--color-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: var(--color-accent-light);
+      border-color: var(--color-accent);
+    }
+
+    .ctrl-btn.primary {
+      background: var(--color-primary);
+      color: #ffffff;
+      border-color: var(--color-primary);
+    }
+    .ctrl-btn.primary:hover {
+      background: var(--color-primary-light);
+    }
+
+    .ctrl-btn:focus-visible {
+      outline: 2px solid var(--color-green);
+    }
+
+    .step-counter {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--color-primary);
+      padding: 6px 12px;
+      background: var(--color-accent-light);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+    }
+
+    /* Visualizer & Stage */
+    .stage-wrapper {
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 900px) {
+      .stage-wrapper {
+        grid-template-columns: 1.4fr 1fr;
+      }
+    }
+
+    .diagram-container {
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 380px;
+      position: relative;
+    }
+
+    .svg-flow-diagram {
+      width: 100%;
+      height: 100%;
+      max-height: 420px;
+    }
+
+    /* Explanation & Code Evidence Panel */
+    .info-container {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .step-card {
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      transition: all 0.3s ease;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    .badge-green { background: rgba(42, 157, 143, 0.15); color: var(--color-green); }
+    .badge-coral { background: rgba(231, 111, 81, 0.15); color: var(--color-coral); }
+    .badge-gold { background: rgba(197, 155, 39, 0.15); color: var(--color-gold); }
+    .badge-purple { background: rgba(131, 56, 236, 0.15); color: var(--color-purple); }
+
+    .step-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--color-primary);
+      margin-bottom: 8px;
+    }
+
+    .step-desc {
+      font-size: 13.5px;
+      color: var(--color-text);
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .evidence-box {
+      background: var(--color-card-bg);
+      border-left: 3px solid var(--color-accent);
+      padding: 10px 14px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: 12px;
+      color: var(--color-text-muted);
+    }
+
+    .evidence-box strong {
+      color: var(--color-primary);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .code-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(0, 0, 0, 0.05);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--color-coral);
+      font-size: 11.5px;
+    }
+
+    /* Keyboard navigation help */
+    .footer-help {
+      padding: 12px 20px;
+      background: var(--color-bg);
+      border-top: 1px solid var(--color-border);
+      font-size: 12px;
+      color: var(--color-text-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Node highlight animation */
+    .node-box {
+      transition: all 0.3s ease;
+    }
+    .node-box.active {
+      filter: drop-shadow(0 0 8px rgba(231, 111, 81, 0.6));
+    }
+    .node-box.active rect {
+      stroke: var(--color-coral) !important;
+      stroke-width: 2.5 !important;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>SWEETIE CAKE — KIẾN TRÚC &amp; LUỒNG ĐỘNG TƯƠNG TÁC</h1>
+    <p class="subtitle">Khám phá chi tiết các luồng xử lý thực tế: Đặt hàng Atomic, Thanh toán VietQR HMAC, Quản trị đơn hàng và Trợ lý AI Gemini với cơ chế Fallback tự động.</p>
+  </header>
+
+  <main class="container">
+    <!-- Tabs Header -->
+    <nav class="tabs-bar" role="tablist" aria-label="Các luồng kiến trúc hệ thống">
+      <button class="tab-btn active" role="tab" aria-selected="true" id="tab-0" onclick="switchScenario(0)">
+        <span>🎂</span> 1. Đặt Hàng &amp; Trừ Kho Atomic
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" id="tab-1" onclick="switchScenario(1)">
+        <span>💳</span> 2. Thanh Toán VietQR &amp; Webhook HMAC
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" id="tab-2" onclick="switchScenario(2)">
+        <span>📋</span> 3. Admin Xử Lý &amp; Polling Realtime
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" id="tab-3" onclick="switchScenario(3)">
+        <span>🤖</span> 4. Chatbot AI Gemini &amp; Fallback
+      </button>
+    </nav>
+
+    <!-- Interactive Controls Bar -->
+    <section class="controls-panel" aria-label="Bảng điều khiển hoạt ảnh">
+      <div class="btn-group">
+        <button class="ctrl-btn primary" id="btnPlayPause" onclick="togglePlayPause()">
+          <span id="playIcon">⏸</span> <span id="playText">Tạm Dừng</span>
+        </button>
+        <button class="ctrl-btn" onclick="prevStep()">⏮ Bước Trước</button>
+        <button class="ctrl-btn" onclick="nextStep()">Bước Tiếp ⏭</button>
+        <button class="ctrl-btn" onclick="resetFlow()">🔄 Bắt Đầu Lại</button>
+      </div>
+
+      <div class="step-counter" id="stepCounter" aria-live="polite">
+        Bước 1 / 4
+      </div>
+    </section>
+
+    <!-- Stage & Description Panel -->
+    <div class="stage-wrapper">
+      <!-- Diagram Viewport (Inline SVG) -->
+      <div class="diagram-container">
+        <svg class="svg-flow-diagram" viewBox="0 0 540 380" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 8 5 L 0 9 z" fill="#d4a373" />
+            </marker>
+            <marker id="arrow-active" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 8 5 L 0 9 z" fill="#e76f51" />
+            </marker>
+          </defs>
+
+          <!-- Node 1: Client Browser -->
+          <g id="svg-node-client" class="node-box" transform="translate(20, 40)">
+            <rect width="130" height="75" rx="10" fill="#ffffff" stroke="#cbb49e" stroke-width="1.5" />
+            <text x="65" y="32" text-anchor="middle" font-weight="700" font-size="12" fill="#4a2c11">Trình Duyệt</text>
+            <text x="65" y="50" text-anchor="middle" font-size="10.5" fill="#7c6853">Khách / Admin</text>
+          </g>
+
+          <!-- Node 2: Next.js Gateway & Router -->
+          <g id="svg-node-gateway" class="node-box" transform="translate(200, 40)">
+            <rect width="140" height="75" rx="10" fill="#ffffff" stroke="#cbb49e" stroke-width="1.5" />
+            <text x="70" y="30" text-anchor="middle" font-weight="700" font-size="12" fill="#4a2c11">Next.js 14 API</text>
+            <text x="70" y="46" text-anchor="middle" font-size="10.5" fill="#7c6853">Zod + Rate Limiter</text>
+            <text x="70" y="62" text-anchor="middle" font-size="9" fill="#2a9d8f">Fail-Closed Guard</text>
+          </g>
+
+          <!-- Node 3: Service Engine -->
+          <g id="svg-node-service" class="node-box" transform="translate(200, 180)">
+            <rect width="140" height="75" rx="10" fill="#ffffff" stroke="#cbb49e" stroke-width="1.5" />
+            <text x="70" y="30" text-anchor="middle" font-weight="700" font-size="12" fill="#4a2c11">Logic Nghiệp Vụ</text>
+            <text x="70" y="46" text-anchor="middle" font-size="10.5" fill="#7c6853">Tính Giá / State</text>
+            <text x="70" y="62" text-anchor="middle" font-size="9" fill="#d4a373">HMAC / RAG Tools</text>
+          </g>
+
+          <!-- Node 4: Prisma & SQLite Database -->
+          <g id="svg-node-db" class="node-box" transform="translate(390, 180)">
+            <rect width="130" height="75" rx="10" fill="#ffffff" stroke="#4a2c11" stroke-width="1.8" />
+            <text x="65" y="32" text-anchor="middle" font-weight="700" font-size="12" fill="#4a2c11">SQLite (dev.db)</text>
+            <text x="65" y="50" text-anchor="middle" font-size="10" fill="#7c6853">Prisma Transaction</text>
+            <text x="65" y="65" text-anchor="middle" font-size="9" fill="#e76f51">Atomic Rollback</text>
+          </g>
+
+          <!-- Node 5: External / Sidecar Service (Gemini / VietQR / Mail) -->
+          <g id="svg-node-ext" class="node-box" transform="translate(20, 180)">
+            <rect width="130" height="75" rx="10" fill="#ffffff" stroke="#cbb49e" stroke-width="1.5" />
+            <text x="65" y="30" text-anchor="middle" font-weight="700" font-size="12" fill="#4a2c11">Ngoại Vi / Mock</text>
+            <text x="65" y="46" text-anchor="middle" font-size="10" fill="#8338ec">Gemini / Fallback</text>
+            <text x="65" y="62" text-anchor="middle" font-size="9" fill="#e76f51">VietQR / Email Log</text>
+          </g>
+
+          <!-- Connection Arrows -->
+          <!-- Client -> Gateway -->
+          <line id="link-c-g" x1="150" y1="77" x2="192" y2="77" stroke="#d4a373" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Gateway -> Service -->
+          <line id="link-g-s" x1="270" y1="115" x2="270" y2="172" stroke="#d4a373" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Service -> Database -->
+          <line id="link-s-db" x1="340" y1="217" x2="382" y2="217" stroke="#d4a373" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Service -> External -->
+          <line id="link-s-ext" x1="200" y1="217" x2="158" y2="217" stroke="#d4a373" stroke-width="2" marker-end="url(#arrow)" />
+
+          <!-- Pulse token -->
+          <circle id="pulse-token" cx="150" cy="77" r="6" fill="#e76f51" opacity="0">
+            <animate attributeName="opacity" values="0.8;0.2;0.8" dur="1s" repeatCount="indefinite" />
+          </circle>
+        </svg>
+      </div>
+
+      <!-- Explanation & Step Info -->
+      <div class="info-container">
+        <div class="step-card">
+          <span class="step-badge badge-green" id="stepBadge">GIAI ĐOẠN 1 / 4</span>
+          <h2 class="step-title" id="stepTitle">1. Khách Hàng Gửi Yêu Cầu Đặt Hàng</h2>
+          <p class="step-desc" id="stepDesc">
+            Khách hàng lựa chọn bánh kèm các tùy biến chi tiết (kích thước, độ ngọt, thông điệp viết bánh, thiệp chúc mừng). Dữ liệu gửi lên thông qua yêu cầu HTTP POST tới máy chủ Next.js.
+          </p>
+
+          <div class="evidence-box">
+            <strong>Bằng chứng mã nguồn:</strong>
+            <span class="code-tag" id="codeEvidence">src/app/api/orders/route.ts:98-102</span>
+            <p id="evidenceDetail" style="margin-top: 5px;">Zod schema <span class="code-tag">CreateOrderSchema.parse(body)</span> kiểm tra tính hợp lệ của số điện thoại, ngày giao và giỏ hàng.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Accessibility & Keyboard Help -->
+    <footer class="footer-help">
+      <span>⌨️ Điều khiển bàn phím: <strong>Phím Mũi tên Trái/Phải</strong>: Chuyển bước • <strong>Space</strong>: Phát/Tạm dừng • <strong>1-4</strong>: Đổi luồng</span>
+      <span>Dự án Sweetie Cake Web • Next.js 14 App Router + Prisma SQLite</span>
+    </footer>
+  </main>
+
+  <script>
+    // Scenarios Data
+    const SCENARIOS = [
+      {
+        name: "Đặt Hàng & Trừ Kho Atomic",
+        badgeClass: "badge-green",
+        steps: [
+          {
+            badge: "BƯỚC 1: SUBMIT GIỎ HÀNG",
+            title: "Khách Hàng Gửi Yêu Cầu Đặt Hàng",
+            desc: "Khách hàng hoàn tất form đặt bánh (chọn size, độ ngọt, chữ viết lên bánh, voucher). Trình duyệt gửi POST /api/orders kèm payload JSON.",
+            evidenceFile: "src/app/api/orders/route.ts:76-102",
+            evidenceDetail: "CreateOrderSchema trong src/lib/validations/order.ts bắt buộc kiểm tra chặt chẽ cấu trúc items và thông tin giao hàng.",
+            activeNodes: ["svg-node-client", "svg-node-gateway"],
+            activeLink: "link-c-g",
+            tokenPos: { cx: 170, cy: 77 }
+          },
+          {
+            badge: "BƯỚC 2: SERVER RE-CALCULATION",
+            title: "Máy Chủ Tính Lại 100% Giá & Voucher",
+            desc: "Server bỏ qua hoàn toàn giá client gửi. Truy vấn SQLite lấy basePrice, variant delta, kiểm tra voucher còn hạn trong bảng Coupon, tính phí ship (freeship nếu >= 500k).",
+            evidenceFile: "src/app/api/orders/route.ts:161-230",
+            evidenceDetail: "Giá thành tổng đơn và chiết khấu được tính toán tuyệt đối trên server, chống gian lận thay đổi giá từ DevTools.",
+            activeNodes: ["svg-node-gateway", "svg-node-service"],
+            activeLink: "link-g-s",
+            tokenPos: { cx: 270, cy: 145 }
+          },
+          {
+            badge: "BƯỚC 3: CONDITIONAL STOCK DECREMENT",
+            title: "Trừ Tồn Kho Có Điều Kiện & Kiểm Tra isActive",
+            desc: "Thực hiện updateMany có điều kiện: stock = stock - qty VỚI điều kiện stock >= qty VÀ isActive = true. Nếu có người mua trước làm hết hàng, throw Error lập tức.",
+            evidenceFile: "src/app/api/orders/route.ts:243-264",
+            evidenceDetail: "updateMany({ where: { id, isActive: true, stock: { gte: quantity } }, data: { stock: { decrement } } }). Chống race condition tồn kho.",
+            activeNodes: ["svg-node-service", "svg-node-db"],
+            activeLink: "link-s-db",
+            tokenPos: { cx: 360, cy: 217 }
+          },
+          {
+            badge: "BƯỚC 4: ATOMIC COMMIT & SNAPSHOT",
+            title: "Tạo Bản Ghi Đơn Hàng & Snapshot OrderItem",
+            desc: "Lưu Order và snapshot chi tiết bánh (tên, ảnh, giá, customization) vào OrderItem trong cùng một Prisma $transaction. Dù bánh sau này có bị xóa hay đổi giá, đơn cũ vẫn nguyên vẹn 100%.",
+            evidenceFile: "src/app/api/orders/route.ts:266-302",
+            evidenceDetail: "Tạo mã đơn SW-XXXXXX, ghi statusHistory khởi tạo PENDING, trả về kết quả 200 cho khách hàng chuyển hướng trang theo dõi.",
+            activeNodes: ["svg-node-db", "svg-node-client"],
+            activeLink: "link-c-g",
+            tokenPos: { cx: 450, cy: 217 }
+          }
+        ]
+      },
+      {
+        name: "Thanh Toán VietQR & Webhook HMAC",
+        badgeClass: "badge-coral",
+        steps: [
+          {
+            badge: "BƯỚC 1: SINH MÃ VIETQR EMVCO",
+            title: "Khách Xem Trang Đơn & Quét Mã QR",
+            desc: "Hệ thống sinh chuỗi mã chuẩn NAPAS 247 EMVCo (Tag 00, 38, 54 số tiền, Tag 62 chứa OrderId, Tag 63 tính mã băm CRC-16/CCITT-FALSE). Khách quét app ngân hàng.",
+            evidenceFile: "src/lib/payment/vietqr.ts:52-83",
+            evidenceDetail: "generateVietQrEMVCo(orderId, amount) tạo chuỗi thanh toán động chuẩn xác cho mọi ứng dụng Mobile Banking tại Việt Nam.",
+            activeNodes: ["svg-node-client", "svg-node-ext"],
+            activeLink: "link-s-ext",
+            tokenPos: { cx: 80, cy: 217 }
+          },
+          {
+            badge: "BƯỚC 2: WEBHOOK KÝ HMAC-SHA256 (MÔ PHỎNG)",
+            title: "Simulator Ngân Hàng Gọi Webhook Khớp Lệnh",
+            desc: "Do đồ án chạy cục bộ không có IP tĩnh Internet công cộng, Admin Webhook Simulator (/api/admin/simulate-webhook) gửi POST /api/webhooks/payment kèm header 'x-signature'. Server tính lại HMAC từ payload và secret môi trường để đối chiếu bằng constant-time.",
+            evidenceFile: "src/app/api/webhooks/payment/route.ts:30-55",
+            evidenceDetail: "verifyHmacSignature() dùng crypto.timingSafeEqual ngăn chặn triệt để tấn công timing attack giả mạo webhook.",
+            activeNodes: ["svg-node-ext", "svg-node-gateway"],
+            activeLink: "link-g-s",
+            tokenPos: { cx: 200, cy: 77 }
+          },
+          {
+            badge: "BƯỚC 3: IDEMPOTENCY & STATUS UPDATE",
+            title: "Chống Thanh Toán Trùng & Cập Nhật Đơn Hàng",
+            desc: "Server kiểm tra PaymentTransaction.findUnique(transactionId). Nếu đã xử lý, trả 200 ngay. Nếu mới, chuyển trạng thái sang PAID, PENDING -> CONFIRMED trong transaction.",
+            evidenceFile: "src/app/api/webhooks/payment/route.ts:79-190",
+            evidenceDetail: "Idempotency key bảo vệ hệ thống không bao giờ ghi nhận giao dịch đúp (double-spend) khi ngân hàng retry webhook.",
+            activeNodes: ["svg-node-service", "svg-node-db"],
+            activeLink: "link-s-db",
+            tokenPos: { cx: 360, cy: 217 }
+          },
+          {
+            badge: "BƯỚC 4: EMAIL HÓA ĐƠN & GIAO DIỆN CẬP NHẬT",
+            title: "Gửi Email Hóa Đơn & Đồng Bộ Realtime",
+            desc: "Server ghi log hóa đơn qua email HTML và client của khách tự động đổi sang trạng thái 'Đã thanh toán' qua cơ chế Polling 4s mà không cần người dùng nhấn F5 tải lại trang.",
+            evidenceFile: "src/lib/email/invoice-email.ts:133-155",
+            evidenceDetail: "E2E Playwright tests/e2e/data-sync.spec.ts đã xác nhận client nhận diện trạng thái PAID tự động 100% không cần reload.",
+            activeNodes: ["svg-node-ext", "svg-node-client"],
+            activeLink: "link-c-g",
+            tokenPos: { cx: 80, cy: 77 }
+          }
+        ]
+      },
+      {
+        name: "Admin Xử Lý & Polling Realtime",
+        badgeClass: "badge-gold",
+        steps: [
+          {
+            badge: "BƯỚC 1: XÁC THỰC QUYỀN ADMIN",
+            title: "Quản Trị Viên Đăng Nhập & Truy Cập /admin",
+            desc: "Admin đăng nhập qua NextAuth JWT. Edge Middleware (src/middleware.ts) kiểm tra token.role === 'ADMIN'. Khách thường cố tình vào sẽ bị chặn 403 hoặc chuyển hướng.",
+            evidenceFile: "src/middleware.ts:9-26",
+            evidenceDetail: "Ma trận kiểm thử RBAC tests/api-security.test.mjs:924 xác minh mọi route /api/admin đều fail-closed từ chối session lỗi hoặc CUSTOMER.",
+            activeNodes: ["svg-node-client", "svg-node-gateway"],
+            activeLink: "link-c-g",
+            tokenPos: { cx: 170, cy: 77 }
+          },
+          {
+            badge: "BƯỚC 2: STATE MACHINE TRANSITION",
+            title: "Cập Nhật Trạng Thái Chuẩn Nghiệp Vụ Bếp",
+            desc: "Admin chuyển trạng thái đơn: PENDING -> CONFIRMED -> PREPARING (Đang làm bánh tươi) -> READY -> DELIVERING. Khách chỉ được hủy khi PENDING/CONFIRMED, khi PREPARING chỉ Admin mới có quyền hủy.",
+            evidenceFile: "src/lib/payment/state-machine.ts:10-54",
+            evidenceDetail: "canTransitionOrder() kiểm soát tính hợp lệ của luồng chuyển đổi trạng thái, ngăn nhảy cóc trạng thái bất hợp pháp.",
+            activeNodes: ["svg-node-gateway", "svg-node-service"],
+            activeLink: "link-g-s",
+            tokenPos: { cx: 270, cy: 145 }
+          },
+          {
+            badge: "BƯỚC 3: GHI LỊCH SỬ VÀO DATABASE",
+            title: "Lưu JSON Lịch Sử Biến Động Đơn Hàng",
+            desc: "Mỗi lần đổi trạng thái, hệ thống cập nhật cột statusHistory: ghi rõ thời gian timestamp, trạng thái mới, lý do và người thay đổi (ADMIN hay PAYMENT_WEBHOOK).",
+            evidenceFile: "src/app/api/orders/[id]/status/route.ts:45-80",
+            evidenceDetail: "Đảm bảo tính đối soát và minh bạch lịch sử xử lý đơn hàng trong suốt vòng đời chiếc bánh.",
+            activeNodes: ["svg-node-service", "svg-node-db"],
+            activeLink: "link-s-db",
+            tokenPos: { cx: 360, cy: 217 }
+          },
+          {
+            badge: "BƯỚC 4: CLIENT POLLING REALTIME QUA API",
+            title: "Màn Hình Khách Hàng Tự Động Cập Nhật Qua Route Handler",
+            desc: "Giao diện khách hàng trang /orders/[id] liên tục gửi yêu cầu tra cứu nhẹ theo chu kỳ 4s qua Route Handler GET /api/orders/[id]. Ngay khi Admin đổi trạng thái, thanh tiến trình đổi màu và hiển thị nhãn mới ngay lập tức.",
+            evidenceFile: "src/app/orders/[id]/page.tsx:120-165 & src/app/api/orders/[id]/route.ts",
+            evidenceDetail: "Khách hàng không gọi trực tiếp SQLite; mọi truy vấn đi qua Route Handler bảo vệ PII và kiểm tra quyền sở hữu.",
+            activeNodes: ["svg-node-gateway", "svg-node-client"],
+            activeLink: "link-c-g",
+            tokenPos: { cx: 270, cy: 77 }
+          }
+        ]
+      },
+      {
+        name: "Chatbot AI Gemini & Fallback",
+        badgeClass: "badge-purple",
+        steps: [
+          {
+            badge: "BƯỚC 1: PII SANITIZATION & RATE LIMIT",
+            title: "Khách Gửi Tin Nhắn & Ẩn Dữ Liệu Nhạy Cảm",
+            desc: "Khách hỏi thông tin hoặc tra cứu đơn. Bộ lọc Sanitizer tự động nhận diện và ẩn số điện thoại, email thành '[SĐT_ĐÃ_ẨN]' trước khi gửi sang Google Gemini Cloud.",
+            evidenceFile: "src/lib/ai/sanitizer.ts:18-38",
+            evidenceDetail: "extractOrderCredentials() trích xuất orderId và số điện thoại cục bộ để tra cứu nội bộ, tuyệt đối không để lộ PII ra bên thứ ba.",
+            activeNodes: ["svg-node-client", "svg-node-gateway"],
+            activeLink: "link-c-g",
+            tokenPos: { cx: 170, cy: 77 }
+          },
+          {
+            badge: "BƯỚC 2: GEMINI TOOL CALLING (CẦN INTERNET)",
+            title: "Gemini Phân Tích Ý Định & Gọi Tool DB",
+            desc: "Yêu cầu kết nối Internet để gọi Google Gemini Cloud API (mặc định model gemini-1.5-flash). Mô hình trả về tool_call (checkStock, validateCoupon, trackOrder). Hệ thống thực thi tool trực tiếp trên SQLite để lấy số lượng tồn thật.",
+            evidenceFile: "src/lib/ai/tools.ts:15-110",
+            evidenceDetail: "checkStock() và validateCoupon() đọc bảng Product (isActive=true) và Coupon, đảm bảo AI tư vấn chính xác 100% dữ liệu thực tế.",
+            activeNodes: ["svg-node-service", "svg-node-ext"],
+            activeLink: "link-s-ext",
+            tokenPos: { cx: 120, cy: 217 }
+          },
+          {
+            badge: "BƯỚC 3: RESILIENT SMART FALLBACK",
+            title: "Tự Động Fallback Khi 429 Quota / Lỗi Mạng",
+            desc: "Nếu Google API gặp lỗi 429 Too Many Requests (hết quota miễn phí) hoặc rớt mạng, RobustAIProviderWrapper tự động bắt lỗi và kích hoạt FallbackAIProvider nội bộ mà không báo lỗi người dùng.",
+            evidenceFile: "src/lib/ai/provider.ts:77-86",
+            evidenceDetail: "FallbackAIProvider dùng Regex NLP & vector heuristic 16 chiều để trả lời bánh kem, tính giá, tư vấn dị ứng trơn tru 100%.",
+            activeNodes: ["svg-node-service", "svg-node-db"],
+            activeLink: "link-s-db",
+            tokenPos: { cx: 270, cy: 217 }
+          },
+          {
+            badge: "BƯỚC 4: HEADER CHAT TOKEN & CARD",
+            title: "Phản Hồi Thẻ Bánh & Token Bảo Mật",
+            desc: "Chatbot đính kèm thẻ sản phẩm Product Card để khách bấm Thêm Giỏ Hàng ngay. Token phiên chat được chuyển qua HTTP header 'x-chat-token', không rò rỉ URL query.",
+            evidenceFile: "src/components/chat/ChatbotWidget.tsx:90-103",
+            evidenceDetail: "Token HMAC possession chứng minh quyền sở hữu phiên chat khách vãng lai, bảo vệ thông tin riêng tư.",
+            activeNodes: ["svg-node-service", "svg-node-client"],
+            activeLink: "link-c-g",
+            tokenPos: { cx: 80, cy: 77 }
+          }
+        ]
+      }
+    ];
+
+    let currentScenarioIdx = 0;
+    let currentStepIdx = 0;
+    let isPlaying = true;
+    let timerId = null;
+
+    function renderStep() {
+      const scenario = SCENARIOS[currentScenarioIdx];
+      const step = scenario.steps[currentStepIdx];
+
+      // Update counters & tabs
+      document.getElementById("stepCounter").innerText = `Bước ${currentStepIdx + 1} / ${scenario.steps.length}`;
+      document.getElementById("stepBadge").className = `step-badge ${scenario.badgeClass}`;
+      document.getElementById("stepBadge").innerText = step.badge;
+      document.getElementById("stepTitle").innerText = step.title;
+      document.getElementById("stepDesc").innerText = step.desc;
+      document.getElementById("codeEvidence").innerText = step.evidenceFile;
+      document.getElementById("evidenceDetail").innerHTML = step.evidenceDetail;
+
+      // Update SVG diagram nodes
+      const allNodes = document.querySelectorAll(".node-box");
+      allNodes.forEach(n => n.classList.remove("active"));
+
+      step.activeNodes.forEach(id => {
+        const nodeEl = document.getElementById(id);
+        if (nodeEl) nodeEl.classList.add("active");
+      });
+
+      // Move pulse token
+      const token = document.getElementById("pulse-token");
+      if (token && step.tokenPos) {
+        token.setAttribute("cx", step.tokenPos.cx);
+        token.setAttribute("cy", step.tokenPos.cy);
+        token.setAttribute("opacity", "0.9");
+      }
+    }
+
+    function switchScenario(idx) {
+      currentScenarioIdx = idx;
+      currentStepIdx = 0;
+
+      // Update Tab UI
+      const tabs = document.querySelectorAll(".tab-btn");
+      tabs.forEach((tab, i) => {
+        const active = i === idx;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+      });
+
+      renderStep();
+    }
+
+    function nextStep() {
+      const scenario = SCENARIOS[currentScenarioIdx];
+      currentStepIdx = (currentStepIdx + 1) % scenario.steps.length;
+      renderStep();
+    }
+
+    function prevStep() {
+      const scenario = SCENARIOS[currentScenarioIdx];
+      currentStepIdx = (currentStepIdx - 1 + scenario.steps.length) % scenario.steps.length;
+      renderStep();
+    }
+
+    function resetFlow() {
+      currentStepIdx = 0;
+      renderStep();
+    }
+
+    function togglePlayPause() {
+      isPlaying = !isPlaying;
+      const playIcon = document.getElementById("playIcon");
+      const playText = document.getElementById("playText");
+
+      if (isPlaying) {
+        playIcon.innerText = "⏸";
+        playText.innerText = "Tạm Dừng";
+        startAutoPlay();
+      } else {
+        playIcon.innerText = "▶";
+        playText.innerText = "Tiếp Tục";
+        stopAutoPlay();
+      }
+    }
+
+    function startAutoPlay() {
+      stopAutoPlay();
+      timerId = setInterval(() => {
+        if (isPlaying) {
+          nextStep();
+        }
+      }, 4200);
+    }
+
+    function stopAutoPlay() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    // Keyboard support
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        nextStep();
+      } else if (e.key === "ArrowLeft") {
+        prevStep();
+      } else if (e.key === " ") {
+        e.preventDefault();
+        togglePlayPause();
+      } else if (e.key >= "1" && e.key <= "4") {
+        switchScenario(parseInt(e.key) - 1);
+      }
+    });
+
+    // Start auto-play
+    renderStep();
+    startAutoPlay();
+  </script>
+</body>
+</html>
