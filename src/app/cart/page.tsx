@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatVND } from "@/lib/formatters";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 export default function CartPage() {
   const {
@@ -74,25 +75,20 @@ export default function CartPage() {
         </h1>
 
         {items.length === 0 ? (
-          <div className="bg-white rounded-3xl p-12 text-center border border-stone-200/80 shadow-xs max-w-lg mx-auto space-y-4">
-            <div className="w-20 h-20 rounded-full bg-bakery-cream flex items-center justify-center text-bakery-chocolate mx-auto">
-              <ShoppingBag className="w-10 h-10 opacity-30" />
-            </div>
-            <h2 className="font-serif text-xl font-bold text-stone-900">
-              Giỏ hàng của bạn đang trống
-            </h2>
-            <p className="text-xs text-stone-500 max-w-sm mx-auto leading-relaxed">
-              Bạn chưa chọn món bánh nào. Hãy ghé thăm thực đơn bánh ngọt tuyệt hảo của chúng tôi để chọn lựa nhé!
-            </p>
-            <div className="pt-2">
+          <EmptyState
+            icon={<ShoppingBag className="w-8 h-8 text-bakery-chocolate/60" />}
+            title="Giỏ hàng của bạn đang trống"
+            description="Bạn chưa chọn món bánh nào. Hãy ghé thăm thực đơn bánh ngọt tuyệt hảo của chúng tôi để chọn lựa nhé!"
+            action={
               <Link
                 href="/products"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition shadow-warm"
+                className="min-h-[44px] inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light active:scale-[0.98] transition shadow-warm"
               >
-                Khám phá thực đơn bánh <ArrowRight className="w-4 h-4" />
+                <span>Khám phá thực đơn bánh</span>
+                <ArrowRight className="w-4 h-4" />
               </Link>
-            </div>
-          </div>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Left: Cart items list */}
@@ -133,8 +129,9 @@ export default function CartPage() {
                     Danh Sách Món Đã Chọn ({itemCount})
                   </span>
                   <button
+                    type="button"
                     onClick={clearCart}
-                    className="text-xs text-stone-400 hover:text-rose-600 transition p-1 rounded-md focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-hidden"
+                    className="min-h-[36px] px-2.5 py-1 text-xs text-stone-500 hover:text-rose-600 hover:bg-rose-50 transition rounded-lg focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none"
                   >
                     Xoá tất cả
                   </button>
@@ -180,29 +177,31 @@ export default function CartPage() {
                     </div>
 
                     {/* Quantity & Price */}
-                    <div className="flex items-center justify-between sm:justify-end gap-6 pt-2 sm:pt-0">
+                    <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 pt-2 sm:pt-0">
                       {/* Quantity Stepper */}
-                      <div className="flex items-center border border-stone-200 rounded-xl bg-bakery-paper">
+                      <div className="flex items-center border border-stone-200 rounded-xl bg-bakery-paper p-0.5">
                         <button
+                          type="button"
                           onClick={() =>
                             updateQuantity(item.id, item.quantity - 1)
                           }
-                          className="p-2 text-stone-500 hover:text-stone-900 transition rounded-l-xl focus-visible:ring-2 focus-visible:ring-bakery-chocolate focus-visible:outline-hidden"
+                          className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-white transition rounded-lg focus-visible:ring-2 focus-visible:ring-bakery-chocolate focus-visible:outline-none active:scale-[0.95]"
                           aria-label="Giảm số lượng"
                         >
-                          <Minus className="w-3.5 h-3.5" />
+                          <Minus className="w-4 h-4" />
                         </button>
                         <span className="px-3 text-xs font-bold text-stone-900">
                           {item.quantity}
                         </span>
                         <button
+                          type="button"
                           onClick={() =>
                             updateQuantity(item.id, item.quantity + 1)
                           }
-                          className="p-2 text-stone-500 hover:text-stone-900 transition rounded-r-xl focus-visible:ring-2 focus-visible:ring-bakery-chocolate focus-visible:outline-hidden"
+                          className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-white transition rounded-lg focus-visible:ring-2 focus-visible:ring-bakery-chocolate focus-visible:outline-none active:scale-[0.95]"
                           aria-label="Tăng số lượng"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-4 h-4" />
                         </button>
                       </div>
 
@@ -218,8 +217,9 @@ export default function CartPage() {
                       </div>
 
                       <button
+                        type="button"
                         onClick={() => removeItem(item.id)}
-                        className="text-stone-400 hover:text-rose-600 transition p-1.5 rounded-lg focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-hidden"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition rounded-xl focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none active:scale-[0.95]"
                         aria-label="Xoá bánh"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -249,7 +249,10 @@ export default function CartPage() {
 
                 {/* Coupon Code Input */}
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-stone-700">
+                  <label
+                    htmlFor="cart-coupon-input"
+                    className="block text-xs font-semibold text-stone-700 cursor-pointer"
+                  >
                     Mã Ưu Đãi / Voucher Giảm Giá
                   </label>
 
@@ -265,8 +268,9 @@ export default function CartPage() {
                         </div>
                       </div>
                       <button
+                        type="button"
                         onClick={removeCoupon}
-                        className="text-stone-400 hover:text-rose-600 font-semibold"
+                        className="min-h-[36px] px-2.5 text-stone-500 hover:text-rose-600 font-semibold transition"
                       >
                         Gỡ
                       </button>
@@ -274,6 +278,7 @@ export default function CartPage() {
                   ) : (
                     <form onSubmit={handleApplyCoupon} className="flex gap-2">
                       <input
+                        id="cart-coupon-input"
                         type="text"
                         placeholder="Mã giảm (vd: FREESHIP, SWEETIE50K)"
                         value={couponInput}
@@ -281,11 +286,11 @@ export default function CartPage() {
                           setCouponInput(e.target.value);
                           setCouponError("");
                         }}
-                        className="flex-1 text-xs border border-stone-200 rounded-xl px-3 py-2.5 outline-none focus:border-bakery-chocolate uppercase"
+                        className="flex-1 min-h-[44px] text-xs border border-stone-200 rounded-xl px-3 py-2.5 outline-none focus:border-bakery-chocolate uppercase transition"
                       />
                       <button
                         type="submit"
-                        className="px-4 py-2.5 bg-stone-900 text-white text-xs font-semibold rounded-xl hover:bg-black transition"
+                        className="min-h-[44px] px-4 py-2.5 bg-bakery-chocolate text-white text-xs font-semibold rounded-xl hover:bg-bakery-chocolate-light active:scale-[0.98] transition"
                       >
                         Áp dụng
                       </button>

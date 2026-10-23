@@ -24,6 +24,8 @@ import { useToast } from "@/context/ToastContext";
 import { formatVND } from "@/lib/formatters";
 import { StorageService } from "@/lib/storage";
 import { PaymentMethod, Order } from "@/lib/types";
+import { EmptyState } from "@/components/ui/EmptyState";
+import confetti from "canvas-confetti";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -51,24 +53,20 @@ export default function CheckoutPage() {
   // If cart is empty, redirect or prompt
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-bakery-paper py-16 text-center">
-        <div className="max-w-md mx-auto bg-white p-8 rounded-3xl border border-stone-200/80 shadow-xs space-y-4">
-          <div className="w-16 h-16 rounded-full bg-bakery-cream flex items-center justify-center text-bakery-chocolate mx-auto">
-            <ShoppingBag className="w-8 h-8 opacity-40" />
-          </div>
-          <h2 className="font-serif text-xl font-bold text-stone-900">
-            Giỏ hàng của bạn đang trống
-          </h2>
-          <p className="text-xs text-stone-500">
-            Vui lòng chọn ít nhất một chiếc bánh thơm ngon trước khi thanh toán.
-          </p>
-          <Link
-            href="/products"
-            className="inline-block px-6 py-3 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light"
-          >
-            Quay lại thực đơn bánh
-          </Link>
-        </div>
+      <div className="min-h-screen bg-bakery-paper py-16 px-4">
+        <EmptyState
+          icon={<ShoppingBag className="w-8 h-8 text-bakery-chocolate/60" />}
+          title="Giỏ hàng của bạn đang trống"
+          description="Vui lòng chọn ít nhất một chiếc bánh thơm ngon trước khi thanh toán."
+          action={
+            <Link
+              href="/products"
+              className="min-h-[44px] inline-flex items-center justify-center px-6 py-3 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light active:scale-[0.98] transition shadow-warm"
+            >
+              Quay lại thực đơn bánh
+            </Link>
+          }
+        />
       </div>
     );
   }
@@ -190,6 +188,26 @@ export default function CheckoutPage() {
 
       toast.success("Đặt hàng thành công!", `Mã đơn hàng của bạn là ${orderId}`);
 
+      if (
+        typeof window !== "undefined" &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        try {
+          confetti({
+            particleCount: 45,
+            spread: 60,
+            origin: { y: 0.7 },
+            ticks: 90,
+            disableForReducedMotion: true,
+          });
+          setTimeout(() => {
+            try {
+              confetti.reset();
+            } catch {}
+          }, 450);
+        } catch {}
+      }
+
       setTimeout(() => {
         router.push(`/orders/${orderId}`);
       }, 600);
@@ -220,9 +238,33 @@ export default function CheckoutPage() {
           </span>
         </nav>
 
-        <h1 className="font-serif text-3xl sm:text-4xl font-bold text-bakery-chocolate mb-8">
+        <h1 className="font-serif text-3xl sm:text-4xl font-bold text-bakery-chocolate mb-6 sm:mb-8">
           Thông Tin Giao Hàng & Thanh Toán
         </h1>
+
+        {/* Compact Mobile Order Summary Bar */}
+        <div className="lg:hidden mb-6 p-4 rounded-2xl bg-white border border-stone-200/80 shadow-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-bakery-cream text-bakery-chocolate flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-stone-900 truncate">
+                Đơn hàng ({items.length} món)
+              </p>
+              <p className="text-[11px] text-stone-500 truncate">
+                {deliveryFee === 0 ? "Miễn phí vận chuyển" : `Phí giao: ${formatVND(deliveryFee)}`}
+                {appliedCoupon ? ` • Đã áp mã ${appliedCoupon}` : ""}
+              </p>
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <span className="text-[11px] text-stone-500 block">Tổng cộng</span>
+            <span className="font-serif text-lg font-bold text-bakery-chocolate">
+              {formatVND(totalAmount)}
+            </span>
+          </div>
+        </div>
 
         <form onSubmit={handlePlaceOrder}>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -239,44 +281,56 @@ export default function CheckoutPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                    <label
+                      htmlFor="checkout-fullname"
+                      className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                    >
                       Họ và tên người nhận *
                     </label>
                     <input
+                      id="checkout-fullname"
                       type="text"
                       required
                       placeholder="Nguyễn Văn A"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                      className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate transition"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                    <label
+                      htmlFor="checkout-phone"
+                      className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                    >
                       Số điện thoại nhận bánh *
                     </label>
                     <input
+                      id="checkout-phone"
                       type="tel"
                       required
                       placeholder="0912 345 678"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                      className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate transition"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                  <label
+                    htmlFor="checkout-email"
+                    className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                  >
                     Email nhận xác nhận đơn hàng
                   </label>
                   <input
+                    id="checkout-email"
                     type="email"
                     placeholder="email@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                    className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate transition"
                   />
                 </div>
               </div>
@@ -292,13 +346,17 @@ export default function CheckoutPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                    <label
+                      htmlFor="checkout-city"
+                      className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                    >
                       Tỉnh / Thành phố
                     </label>
                     <select
+                      id="checkout-city"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white"
+                      className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white transition"
                     >
                       <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
                       <option value="Hà Nội">Hà Nội</option>
@@ -306,45 +364,57 @@ export default function CheckoutPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                    <label
+                      htmlFor="checkout-district"
+                      className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                    >
                       Quận / Huyện
                     </label>
                     <input
+                      id="checkout-district"
                       type="text"
                       required
                       placeholder="Quận 1, Hoàn Kiếm..."
                       value={district}
                       onChange={(e) => setDistrict(e.target.value)}
-                      className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                      className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate transition"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                    <label
+                      htmlFor="checkout-ward"
+                      className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                    >
                       Phường / Xã
                     </label>
                     <input
+                      id="checkout-ward"
                       type="text"
                       required
                       placeholder="Bến Nghé, Hàng Bài..."
                       value={ward}
                       onChange={(e) => setWard(e.target.value)}
-                      className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                      className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate transition"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                  <label
+                    htmlFor="checkout-address"
+                    className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                  >
                     Số nhà, tên đường, tên toà nhà *
                   </label>
                   <input
+                    id="checkout-address"
                     type="text"
                     required
                     placeholder="Ví dụ: 128 Lê Lợi, Căn hộ 12B Tòa nhà Bitexco..."
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                    className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate transition"
                   />
                 </div>
               </div>
@@ -360,26 +430,34 @@ export default function CheckoutPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                    <label
+                      htmlFor="checkout-delivery-date"
+                      className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                    >
                       Ngày nhận bánh *
                     </label>
                     <input
+                      id="checkout-delivery-date"
                       type="date"
                       required
                       value={deliveryDate}
                       onChange={(e) => setDeliveryDate(e.target.value)}
-                      className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white"
+                      className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white transition"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                    <label
+                      htmlFor="checkout-time-slot"
+                      className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                    >
                       Khung giờ giao hàng
                     </label>
                     <select
+                      id="checkout-time-slot"
                       value={deliveryTimeSlot}
                       onChange={(e) => setDeliveryTimeSlot(e.target.value)}
-                      className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white"
+                      className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate bg-white transition"
                     >
                       <option value="Hỏa tốc 2 giờ">Giao hỏa tốc 2 giờ (Nội thành)</option>
                       <option value="09:00 - 11:00">09:00 - 11:00 (Sáng)</option>
@@ -391,15 +469,19 @@ export default function CheckoutPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                  <label
+                    htmlFor="checkout-notes"
+                    className="block text-xs font-semibold text-stone-700 mb-1.5 cursor-pointer"
+                  >
                     Ghi chú thêm cho tài xế giao bánh
                   </label>
                   <input
+                    id="checkout-notes"
                     type="text"
                     placeholder="Ví dụ: Gọi trước khi giao 10 phút, gửi lễ tân toà nhà..."
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate"
+                    className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl p-3 outline-none focus:border-bakery-chocolate transition"
                   />
                 </div>
               </div>
@@ -416,6 +498,7 @@ export default function CheckoutPage() {
                 <div className="space-y-3">
                   {/* VietQR */}
                   <label
+                    htmlFor="payment-vietqr"
                     className={`flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition ${
                       paymentMethod === "vietqr"
                         ? "border-bakery-chocolate bg-bakery-cream/70 ring-1 ring-bakery-chocolate"
@@ -423,6 +506,7 @@ export default function CheckoutPage() {
                     }`}
                   >
                     <input
+                      id="payment-vietqr"
                       type="radio"
                       name="paymentMethod"
                       checked={paymentMethod === "vietqr"}
@@ -430,8 +514,8 @@ export default function CheckoutPage() {
                       className="mt-1 text-bakery-chocolate focus:ring-bakery-chocolate"
                     />
                     <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <QrCode className="w-4 h-4 text-bakery-chocolate" />
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <QrCode className="w-4 h-4 text-bakery-chocolate shrink-0" />
                         <span className="font-bold text-xs sm:text-sm text-stone-900">
                           Chuyển khoản VietQR tức thì (Khuyên dùng)
                         </span>
@@ -447,6 +531,7 @@ export default function CheckoutPage() {
 
                   {/* COD */}
                   <label
+                    htmlFor="payment-cod"
                     className={`flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition ${
                       paymentMethod === "cod"
                         ? "border-bakery-chocolate bg-bakery-cream/70 ring-1 ring-bakery-chocolate"
@@ -454,6 +539,7 @@ export default function CheckoutPage() {
                     }`}
                   >
                     <input
+                      id="payment-cod"
                       type="radio"
                       name="paymentMethod"
                       checked={paymentMethod === "cod"}
@@ -462,7 +548,7 @@ export default function CheckoutPage() {
                     />
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <Banknote className="w-4 h-4 text-stone-700" />
+                        <Banknote className="w-4 h-4 text-stone-700 shrink-0" />
                         <span className="font-bold text-xs sm:text-sm text-stone-900">
                           Thanh toán tiền mặt khi nhận bánh (COD)
                         </span>
@@ -475,6 +561,7 @@ export default function CheckoutPage() {
 
                   {/* Card / E-Wallet */}
                   <label
+                    htmlFor="payment-card-ewallet"
                     className={`flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition ${
                       paymentMethod === "card_e_wallet"
                         ? "border-bakery-chocolate bg-bakery-cream/70 ring-1 ring-bakery-chocolate"
@@ -482,6 +569,7 @@ export default function CheckoutPage() {
                     }`}
                   >
                     <input
+                      id="payment-card-ewallet"
                       type="radio"
                       name="paymentMethod"
                       checked={paymentMethod === "card_e_wallet"}
@@ -490,7 +578,7 @@ export default function CheckoutPage() {
                     />
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-stone-700" />
+                        <CreditCard className="w-4 h-4 text-stone-700 shrink-0" />
                         <span className="font-bold text-xs sm:text-sm text-stone-900">
                           Ví điện tử MoMo / ZaloPay / Thẻ ATM & Quốc tế
                         </span>
@@ -588,7 +676,7 @@ export default function CheckoutPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-4 rounded-xl bg-bakery-chocolate text-white font-bold text-xs uppercase tracking-wider hover:bg-bakery-chocolate-light transition shadow-warm flex items-center justify-center gap-2 group disabled:opacity-70"
+                  className="w-full min-h-[48px] py-4 rounded-xl bg-bakery-chocolate text-white font-bold text-xs uppercase tracking-wider hover:bg-bakery-chocolate-light active:scale-[0.99] transition shadow-warm flex items-center justify-center gap-2 group disabled:opacity-70"
                 >
                   <Lock className="w-4 h-4 text-bakery-gold" />
                   <span>
