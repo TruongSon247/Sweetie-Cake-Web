@@ -122,12 +122,15 @@ flowchart TD
 ```text
 Sweetie-Cake-Web/
 ├── .agents/                      # Cấu hình Agent và các kịch bản trợ lý AI (vibe-coding, UI master, verify)
+├── _to_delete/                   # Chứa tài nguyên mồ côi tạm cách ly chờ người dùng xem xét
 ├── docs/                         # Tài liệu kiến trúc, audit, review và sơ đồ động
-│   ├── assets/                   # Chứa sơ đồ động SVG tự chứa (architecture-flow.svg)
-│   ├── ARCHITECTURE.md           # Tài liệu kiến trúc hệ thống chính (file này)
-│   ├── architecture-animated.html# Trang HTML tương tác trực quan từng bước luồng hệ thống
-│   ├── PROGRESS.md               # Nhật ký tiến độ 8 giai đoạn audit
-│   └── REVIEW_CODEX_ROUND2.md    # Báo cáo nghiệm thu vòng 2 đối chiếu mã nguồn thực tế
+│   ├── architecture/             # Tài liệu đặc tả kiến trúc, sơ đồ động SVG và HTML tương tác
+│   │   ├── assets/               # Chứa sơ đồ động SVG tự chứa (architecture-flow.svg)
+│   │   ├── ARCHITECTURE.md       # Tài liệu đặc tả kiến trúc hệ thống chính (file này)
+│   │   └── architecture-animated.html # Trang HTML tương tác trực quan từng bước luồng hệ thống
+│   ├── audit/                    # Toàn bộ kế hoạch và biên bản kiểm toán (Round 1, Round 2, ai-eval)
+│   ├── reviews/                  # Báo cáo nghiệm thu đối chiếu mã nguồn thực tế (Round 1, Round 2)
+│   └── PROGRESS.md               # Nhật ký tiến độ 8 giai đoạn audit
 ├── prisma/                       # Cấu hình Cơ sở dữ liệu Prisma ORM
 │   ├── dev.db                    # File CSDL SQLite phát triển (chỉ đọc trong quá trình test)
 │   ├── dev.backup.v2.db          # Bản sao lưu an toàn trước khi thêm cột isActive
@@ -144,7 +147,11 @@ Sweetie-Cake-Web/
 │   │   ├── auth/                 # Trang đăng nhập (/login), đăng ký (/register), từ chối (/unauthorized)
 │   │   ├── admin/                # Phân hệ quản trị (dashboard, orders, products, coupons, chats, homepage)
 │   │   └── api/                  # 25 Route Handlers xử lý RESTful API (phân quyền fail-closed)
-│   ├── components/               # Các React Components tái sử dụng (ChatbotWidget, Navbar, Footer...)
+│   ├── components/               # Các React Components
+│   │   ├── chat/                 # ChatbotWidget và giao diện trợ lý ảo
+│   │   ├── layout/               # Navbar, Footer, CartDrawer...
+│   │   ├── products/             # ProductCard hiển thị thẻ sản phẩm
+│   │   └── sections/             # Khối giao diện theo trang (home/, products/)
 │   ├── context/                  # React Contexts (AuthContext, CartContext, ToastContext)
 │   ├── data/                     # Dữ liệu tĩnh dự phòng (categories, coupons, products)
 │   └── lib/                      # Logic nghiệp vụ lõi (Business Engine)

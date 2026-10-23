@@ -33,6 +33,17 @@
   - `Gold Honey` (`#C99A45`, `#F3E3B6`)
   - Typography: `Playfair Display` (tiêu đề nghệ thuật Pháp) & `Plus Jakarta Sans` (thân trang).
 
+### Tài Liệu & Cấu Trúc Dự Án
+- **Tài liệu kiến trúc hệ thống:** [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) (đặc tả kiến trúc, luồng nghiệp vụ, sơ đồ động trực quan [`docs/architecture/architecture-animated.html`](docs/architecture/architecture-animated.html)).
+- **Tiến độ nâng cấp & Audit:** [`docs/PROGRESS.md`](docs/PROGRESS.md).
+- **Hồ sơ kiểm toán & Nghiệm thu:** [`docs/audit/`](docs/audit/) và [`docs/reviews/`](docs/reviews/).
+- **Cấu trúc thành phần giao diện (`src/components/`):**
+  - `chat/`: Trợ lý tư vấn AI & giao diện widget chat
+  - `layout/`: Thanh điều hướng Navbar, Footer, Giỏ hàng CartDrawer
+  - `products/`: Thẻ sản phẩm tái sử dụng (`ProductCard.tsx`)
+  - `sections/`: Các khối giao diện phân trang (`home/`, `products/`)
+- **Khu vực cách ly tài nguyên:** `_to_delete/` chứa tài nguyên mồ côi tạm cách ly chờ người dùng xem xét.
+
 ---
 
 ## 2. Lộ Trình 5 Tuần Nâng Cấp (5-Week Engineering Evolution)
