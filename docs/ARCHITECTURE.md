@@ -10,7 +10,7 @@
 
 ## 1. Tổng Quan & Nguyên Tắc Thiết Kế
 
-Sweetie Cake Web được xây dựng dưới dạng đồ án chuyên ngành kết hợp thương mại điện tử chuyên sâu và trợ lý ẩm thực AI. Hệ thống chạy cục bộ (local/offline) phục vụ trình diễn và bảo vệ đồ án, đồng thời áp dụng các tiêu chuẩn kiến trúc phần mềm nghiêm ngặt của một hệ thống Enterprise:
+Sweetie Cake Web được xây dựng dưới dạng đồ án chuyên ngành kết hợp thương mại điện tử chuyên sâu và trợ lý ẩm thực AI. Hệ thống được thiết kế để chạy cục bộ (local) phục vụ trình diễn và bảo vệ đồ án. Khi không có kết nối Internet (offline), toàn bộ luồng thương mại điện tử (duyệt bánh, giỏ hàng, đặt hàng, snapshot giá, lưu trữ SQLite), phân hệ quản trị Admin và trợ lý AI nội bộ (`FallbackAIProvider`) vẫn hoạt động trơn tru 100%; riêng tính năng trợ lý AI nâng cao Google Gemini 1.5 Flash Cloud API (`GeminiAIProvider`) bắt buộc phải có kết nối mạng Internet để gửi yêu cầu đến máy chủ Google. Dự án đồng thời áp dụng các tiêu chuẩn kiến trúc phần mềm nghiêm ngặt của một hệ thống Enterprise:
 
 1. **Server-Authoritative (Máy chủ giữ quyền quyết định tuyệt đối):**
    - Giá thành bánh, tiền biến thể size, mã giảm giá voucher, phí vận chuyển và kiểm tra số lượng tồn kho được tính toán 100% tại máy chủ trong khối transaction. Bỏ qua hoàn toàn các tham số giá do client gửi lên nhằm triệt tiêu nguy cơ gian lận qua Browser DevTools ([src/app/api/orders/route.ts:161-230](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/route.ts#L161-L230)).
@@ -63,7 +63,7 @@ flowchart TD
     EdgeMW["Edge Middleware<br/>(src/middleware.ts)<br/>Chặn /admin, phân quyền RBAC NextAuth"]
     
     subgraph Handlers["App Router & Route Handlers"]
-      Pages["35 Trang Giao Diện SSG/SSR<br/>(src/app/**/page.tsx)"]
+      Pages["19 Trang Giao Diện SSG/SSR<br/>(src/app/**/page.tsx)"]
       ApiRoutes["25 API Route Handlers<br/>(src/app/api/**/route.ts)"]
     end
   end
@@ -174,24 +174,41 @@ Sweetie-Cake-Web/
 
 ## 5. Bản Đồ Trang & Ma Trận Phân Quyền Tuyến API (RBAC Matrix)
 
-Hệ thống Next.js 14 sinh ra tổng cộng **35 Static & Dynamic Pages** kết hợp **25 API Route Handlers**.
+Hệ thống Next.js 14 bao gồm chính xác **19 trang giao diện người dùng** (19 file `page.tsx`), **25 tuyến API Route Handlers** (25 file `route.ts`), cùng **2 tuyến metadata SEO** (`src/app/robots.ts` và `src/app/sitemap.ts`).
 
-### 5.1. Bản đồ các Trang Giao Diện (Pages)
-- **Công khai (Khách vãng lai & CUSTOMER):**
-  - `/`: Trang chủ trình bày Hero Banner động, Danh mục bánh, Sản phẩm bán chạy ([src/app/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/page.tsx)).
-  - `/products` & `/products/[slug]`: Danh mục sản phẩm và trang chi tiết bánh kèm lựa chọn size/độ ngọt ([src/app/products/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/products/page.tsx)).
-  - `/cart` & `/checkout`: Giỏ hàng và trang đặt bánh nhập thông tin giao hàng ([src/app/checkout/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/checkout/page.tsx)).
-  - `/custom-cake`: Đặt bánh thiết kế theo yêu cầu cá nhân hóa ([src/app/custom-cake/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/custom-cake/page.tsx)).
-  - `/orders/[id]` & `/orders/[id]/invoice`: Theo dõi lộ trình xe lạnh và xem/in hóa đơn bánh ([src/app/orders/[id]/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/orders/%5Bid%5D/page.tsx)).
-  - `/auth/login`, `/auth/register`, `/auth/unauthorized`: Các trang xác thực tài khoản.
-- **Dành riêng cho Quản Trị Viên (Yêu cầu `role === "ADMIN"`):**
-  - `/admin`: Bảng điều khiển tổng quan doanh thu, số lượng đơn hàng ([src/app/admin/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/page.tsx)).
-  - `/admin/orders`: Quản lý danh sách đơn hàng, lọc theo trạng thái, cập nhật trạng thái bếp.
-  - `/admin/products`: Quản lý danh mục bánh, thêm mới, xóa mềm (ngừng bán), đổi ảnh thật.
-  - `/admin/coupons`: Quản lý mã ưu đãi voucher, cấu hình % giảm hoặc giảm cố định.
-  - `/admin/custom-cakes`: Quản lý các yêu cầu bánh thiết kế riêng và gửi báo giá chính thức.
-  - `/admin/chats`: Quản lý hội thoại trực tuyến và tiếp quản chat từ AI.
-  - `/admin/homepage`: Cấu hình nội dung trang chủ (Hero, Banner, Câu chuyện thương hiệu).
+> [!NOTE]
+> **Giải thích về con số 35/35 trong kết quả build (`Generating static pages (35/35)`):**  
+> Khi thực thi lệnh `npm run build`, Next.js compiler hiển thị thông báo `Generating static pages (35/35)`. Đây **không phải là 35 trang giao diện riêng biệt**, mà là tổng số đơn vị biên dịch (render passes / compilation targets) do App Router tối ưu hóa, bao gồm: 19 trang UI (`page.tsx`), 2 file metadata động (`robots.txt`, `sitemap.xml`), trang lỗi hệ thống `_not-found`, cùng các worker passes phân tích prerender / static optimization nội bộ.
+
+### 5.1. Bản Đồ 19 Trang Giao Diện Người Dùng (UI Pages)
+Toàn bộ 19 trang giao diện được cấu trúc mạch lạc theo 4 phân hệ chính:
+
+1. **Phân hệ Storefront & Mua sắm (7 trang):**
+   - `/`: Trang chủ với Hero Banner tương tác, Danh mục bánh, Sản phẩm nổi bật, Câu chuyện thương hiệu ([src/app/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/page.tsx)).
+   - `/products`: Danh mục toàn bộ sản phẩm kèm bộ lọc danh mục và sắp xếp ([src/app/products/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/products/page.tsx)).
+   - `/products/[slug]`: Chi tiết bánh đơn lẻ, chọn size (16cm/20cm/24cm), giảm ngọt, ghi chữ nến ([src/app/products/[slug]/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/products/%5Bslug%5D/page.tsx)).
+   - `/cart`: Giỏ hàng chi tiết, điều chỉnh số lượng, nhập mã voucher và tính tạm tính ([src/app/cart/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/cart/page.tsx)).
+   - `/checkout`: Trang đặt hàng, chọn phương thức thanh toán VietQR / Tiền mặt COD, nhập địa chỉ nhận hàng ([src/app/checkout/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/checkout/page.tsx)).
+   - `/custom-cake`: Đặt bánh thiết kế theo yêu cầu cá nhân hóa, tải ảnh phác thảo ý tưởng ([src/app/custom-cake/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/custom-cake/page.tsx)).
+   - `/account/orders`: Lịch sử đơn hàng của tài khoản đã đăng nhập ([src/app/account/orders/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/account/orders/page.tsx)).
+
+2. **Phân hệ Chi tiết đơn hàng & Theo dõi (2 trang):**
+   - `/orders/[id]`: Theo dõi trạng thái đơn hàng thời gian thực (Polling 4s), hiển thị mã VietQR thanh toán ([src/app/orders/[id]/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/orders/%5Bid%5D/page.tsx)).
+   - `/orders/[id]/invoice`: Xem và in hóa đơn thanh toán định dạng chuẩn A4 có mã đơn và chi tiết snapshot ([src/app/orders/[id]/invoice/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/orders/%5Bid%5D/invoice/page.tsx)).
+
+3. **Phân hệ Xác thực Người dùng (3 trang):**
+   - `/auth/login`: Đăng nhập tài khoản khách hàng hoặc quản trị viên ([src/app/auth/login/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/auth/login/page.tsx)).
+   - `/auth/register`: Đăng ký tài khoản khách hàng mới ([src/app/auth/register/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/auth/register/page.tsx)).
+   - `/auth/unauthorized`: Trang thông báo lỗi 403 khi tài khoản CUSTOMER cố tình truy cập khu vực quản trị ([src/app/auth/unauthorized/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/auth/unauthorized/page.tsx)).
+
+4. **Phân hệ Quản trị Admin (7 trang — Yêu cầu `role === "ADMIN"`):**
+   - `/admin`: Dashboard tổng quan, doanh thu theo ngày, số lượng đơn hàng cần xử lý ([src/app/admin/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/page.tsx)).
+   - `/admin/orders`: Quản lý danh sách đơn hàng, lọc theo trạng thái, cập nhật State Machine quy trình bếp ([src/app/admin/orders/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/orders/page.tsx)).
+   - `/admin/products`: Quản lý danh mục bánh, thêm bánh mới, đổi ảnh thật, xóa mềm (ngừng bán) ([src/app/admin/products/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/products/page.tsx)).
+   - `/admin/coupons`: Quản lý mã ưu đãi voucher, cấu hình giá trị giảm, hạn dùng và mức chi tiêu tối thiểu ([src/app/admin/coupons/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/coupons/page.tsx)).
+   - `/admin/custom-cakes`: Quản lý yêu cầu thiết kế bánh riêng, xem ảnh khách gửi và gửi báo giá chính thức ([src/app/admin/custom-cakes/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/custom-cakes/page.tsx)).
+   - `/admin/chats`: Quản lý danh sách phiên chat trực tuyến và tiếp quản trò chuyện từ AI ([src/app/admin/chats/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/chats/page.tsx)).
+   - `/admin/homepage`: Cấu hình nội dung trực quan trang chủ (Banner, Sản phẩm nổi bật, Khuyến mãi) ([src/app/admin/homepage/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/homepage/page.tsx)).
 
 ### 5.2. Ma Trận Phân Quyền Tuyến API (25 Route Handlers)
 
@@ -451,6 +468,10 @@ sequenceDiagram
 
 ### Luồng (b): Thanh Toán VietQR, Webhook Ký HMAC & Chống Trùng Lệnh
 
+> [!NOTE]
+> **Ghi chú minh họa với Simulator:**  
+> Do đồ án chạy trong môi trường cục bộ (local/demo) không có địa chỉ IP tĩnh Internet công cộng để ngân hàng thực tế bắn Webhook, hệ thống tích hợp công cụ **Admin Webhook Simulator** (`/api/admin/simulate-webhook`). Công cụ này cho phép quản trị viên giả lập sự kiện ngân hàng bắn Webhook với đầy đủ chữ ký số HMAC-SHA256 chuẩn để kiểm thử toàn diện quy trình khớp lệnh tự động.
+
 ```mermaid
 sequenceDiagram
   autonumber
@@ -464,7 +485,7 @@ sequenceDiagram
   alt Khách quét mã VietQR thật
     Khach->>Khach: Quét mã VietQR chuẩn NAPAS EMVCo (Chuyển khoản thật)
     Note over Khach,WebhookApi: Cổng ngân hàng đối tác gửi Webhook
-  else Admin kiểm thử trên giao diện
+  else Admin kiểm thử trên giao diện (Minh họa với Simulator)
     Admin->>Admin: Nhấn nút "Bắn Webhook Khớp Lệnh" trên /orders/[id]
     Admin->>WebhookApi: POST kèm x-signature được ký từ server bằng WEBHOOK_SECRET
   end
@@ -501,6 +522,7 @@ sequenceDiagram
   participant StateMac as state-machine.ts
   participant DB as SQLite (via Prisma)
   actor KhachBrowser as Trình Duyệt Khách (/orders/[id])
+  participant OrderApi as Route Handler (GET /api/orders/[id])
 
   Admin->>StatusApi: Chọn đổi trạng thái: PENDING -> CONFIRMED -> PREPARING
   StatusApi->>StateMac: canTransitionOrder("PENDING", "PREPARING", "ADMIN")
@@ -510,10 +532,12 @@ sequenceDiagram
   DB-->>StatusApi: Cập nhật thành công
   StatusApi-->>Admin: 200 OK { success: true, status: "PREPARING" }
 
-  loop Hook Polling chạy ngầm mỗi 4 giây (Không reload trang)
-    KhachBrowser->>DB: GET /api/orders/SW-849201
-    DB-->>KhachBrowser: status: "PREPARING"
-    Note over KhachBrowser: expect.poll phát hiện trạng thái mới:<br/>Thanh tiến trình đổi sang 60% (Đang làm bánh)
+  loop Polling định kỳ mỗi 4 giây qua Route Handler API (Không reload trang)
+    KhachBrowser->>OrderApi: GET /api/orders/SW-849201
+    OrderApi->>DB: prisma.order.findUnique(...)
+    DB-->>OrderApi: status: "PREPARING"
+    OrderApi-->>KhachBrowser: 200 OK { order: { status: "PREPARING" } }
+    Note over KhachBrowser: Hook polling cập nhật React state:<br/>Thanh tiến trình đổi sang 60% (Đang làm bánh)
   end
 ```
 
@@ -689,6 +713,11 @@ Dự án sở hữu hệ sinh thái kiểm thử khép kín, phân tách hoàn t
    npx prisma db push
    npx tsx prisma/seed.ts
    ```
+
+   > [!WARNING]
+   > **Cảnh báo khi chạy seed trên `dev.db` đã có dữ liệu:**  
+   > Lệnh `npx tsx prisma/seed.ts` sử dụng `prisma.user.upsert` sẽ ghi đè mật khẩu của tài khoản Admin và Customer về giá trị mặc định (`Admin@123456`, `Khach@123456`), đồng thời cập nhật lại các sản phẩm và cấu hình banner về trạng thái seed ban đầu. Chỉ chạy seed khi khởi tạo dự án mới hoặc khi muốn khôi phục dữ liệu mẫu!
+
 3. Khởi chạy máy chủ phát triển Next.js:
    ```bash
    npm run dev
@@ -696,7 +725,7 @@ Dự án sở hữu hệ sinh thái kiểm thử khép kín, phân tách hoàn t
    ```
 
 ### 10.2. Biên Dịch Sản Phẩm & Khởi Chạy (Production Build & Start)
-1. Biên dịch tối ưu hóa toàn bộ 35 trang:
+1. Biên dịch tối ưu hóa toàn bộ hệ thống (Next.js tạo 35 static page/chunk passes cho 19 trang giao diện và 25 route handlers):
    ```bash
    npm run build
    ```
@@ -709,12 +738,35 @@ Dự án sở hữu hệ sinh thái kiểm thử khép kín, phân tách hoàn t
 ### 10.3. Các Biến Môi Trường Cần Thiết
 Khai báo tại file `.env.local` (tham khảo [.env.example](file:///s:/VSCode/Sweetie%20Cake%20Web/.env.example)):
 - `DATABASE_URL="file:./dev.db"` *(Bắt buộc)*
-- `NEXTAUTH_SECRET="chuoi_bi_mat_ngau_nhien_toi_thieu_32_ky_tu"` *(Bắt buộc)*
-- `NEXTAUTH_URL="http://localhost:3000"` *(Bắt buộc)*
-- `WEBHOOK_SECRET="chuoi_bi_mat_ky_webhook_thanh_toan_2026"` *(Bắt buộc)*
-- `CHAT_SESSION_SECRET="chuoi_bi_mat_sinh_token_phien_chat_khach"` *(Bắt buộc)*
-- `GEMINI_API_KEY="AIzaSy..."` *(Tùy chọn: Nếu để trống, hệ thống tự động chạy FallbackAIProvider nội bộ hoàn toàn miễn phí)*
-- `GEMINI_MODEL="gemini-1.5-flash"`
+- `NEXTAUTH_SECRET="<tạo-chuỗi-ngẫu-nhiên-32-byte-hex>"` *(Bắt buộc)*
+- `NEXTAUTH_URL="http://localhost:3000"` *(Bắt buộc — đổi thành URL HTTPS của tunnel khi demo ra ngoài)*
+- `WEBHOOK_SECRET="<tạo-chuỗi-ngẫu-nhiên-32-byte-hex>"` *(Bắt buộc — khóa bí mật ký HMAC Webhook)*
+- `CHAT_SESSION_SECRET="<tạo-chuỗi-ngẫu-nhiên-32-byte-hex>"` *(Bắt buộc — khóa bí mật sinh token chat)*
+- `GEMINI_API_KEY="<khóa-api-google-ai-studio>"` *(Tùy chọn: Nếu để trống, hệ thống tự động chạy FallbackAIProvider nội bộ hoàn toàn miễn phí và không cần Internet)*
+- `GEMINI_MODEL="gemini-1.5-flash"` *(Tùy chọn: Mặc định trong code là gemini-1.5-flash)*
+
+**Lệnh tạo chuỗi bí mật ngẫu nhiên bảo mật cao (Node.js Crypto):**
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+### 10.4. Hướng Dẫn Chạy Demo Qua Tunnel (Ngrok / Cloudflare Tunnel / Localtunnel)
+Khi cần mở ứng dụng cho giảng viên, hội đồng chấm điểm hoặc khách hàng dùng thử từ xa mà không triển khai lên hosting máy chủ trả phí:
+
+1. **Khởi chạy bản sản xuất (Production Build & Start):**
+   - Tuyệt đối không dùng `npm run dev` để chạy qua tunnel (vì dev mode chậm, không tối ưu bộ nhớ và để lộ Next.js dev overlay khi có cảnh báo). Luôn biên dịch và chạy bằng:
+     ```bash
+     npm run build
+     npm run start
+     ```
+2. **Khai báo đầy đủ các biến môi trường bí mật:**
+   - Bảo đảm các biến `NEXTAUTH_SECRET`, `WEBHOOK_SECRET`, `CHAT_SESSION_SECRET` đều sử dụng chuỗi ngẫu nhiên dài tối thiểu 32 ký tự sinh từ `node crypto`, không dùng chuỗi mặc định dễ đoán.
+3. **Cập nhật biến `NEXTAUTH_URL` theo domain tunnel:**
+   - NextAuth bắt buộc `NEXTAUTH_URL` phải khớp chính xác với domain công khai mà trình duyệt đang truy cập (ví dụ `https://sweetie-cake.trycloudflare.com` hoặc `https://abcxyz.ngrok-free.app`), nếu không cookie phiên làm việc sẽ bị lỗi CSRF mismatch và không thể đăng nhập.
+4. **BẮT BUỘC đổi mật khẩu tài khoản Admin mặc định:**
+   - Trước khi bật tunnel ra mạng Internet công cộng, phải đăng nhập vào hệ thống và đổi mật khẩu Admin (hoặc đặt biến `SEED_ADMIN_PASSWORD` trước khi seed) để tránh các bot mạng tự động dò quét và chiếm quyền điều khiển `/admin`.
+5. **TẮT tunnel ngay sau khi hoàn thành buổi demo:**
+   - Đóng tiến trình tunnel ngay khi buổi thuyết trình / đánh giá kết thúc để bảo đảm an toàn cho máy trạm cá nhân và bảo toàn cơ sở dữ liệu SQLite cục bộ.
 
 ---
 

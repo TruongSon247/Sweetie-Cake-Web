@@ -532,9 +532,9 @@
             tokenPos: { cx: 80, cy: 217 }
           },
           {
-            badge: "BƯỚC 2: WEBHOOK KÝ HMAC-SHA256",
-            title: "Ngân Hàng Gọi Webhook Khớp Lệnh",
-            desc: "Cổng thanh toán hoặc Admin Simulator gửi POST /api/webhooks/payment kèm header 'x-signature'. Server tính lại HMAC từ payload và secret môi trường để đối chiếu bằng constant-time.",
+            badge: "BƯỚC 2: WEBHOOK KÝ HMAC-SHA256 (MÔ PHỎNG)",
+            title: "Simulator Ngân Hàng Gọi Webhook Khớp Lệnh",
+            desc: "Do đồ án chạy cục bộ không có IP tĩnh Internet công cộng, Admin Webhook Simulator (/api/admin/simulate-webhook) gửi POST /api/webhooks/payment kèm header 'x-signature'. Server tính lại HMAC từ payload và secret môi trường để đối chiếu bằng constant-time.",
             evidenceFile: "src/app/api/webhooks/payment/route.ts:30-55",
             evidenceDetail: "verifyHmacSignature() dùng crypto.timingSafeEqual ngăn chặn triệt để tấn công timing attack giả mạo webhook.",
             activeNodes: ["svg-node-ext", "svg-node-gateway"],
@@ -598,12 +598,12 @@
             tokenPos: { cx: 360, cy: 217 }
           },
           {
-            badge: "BƯỚC 4: CLIENT POLLING REALTIME",
-            title: "Màn Hình Khách Hàng Tự Động Cập Nhật",
-            desc: "Giao diện khách hàng trang /orders/[id] liên tục gửi yêu cầu tra cứu nhẹ theo chu kỳ 4s. Ngay khi Admin đổi trạng thái, thanh tiến trình đổi màu và hiển thị nhãn mới ngay lập tức.",
-            evidenceFile: "src/app/orders/[id]/page.tsx:120-165",
-            evidenceDetail: "Khách hàng không bị miss tiến độ giao bánh. Khách có thể click xem lộ trình xe lạnh trực quan.",
-            activeNodes: ["svg-node-db", "svg-node-client"],
+            badge: "BƯỚC 4: CLIENT POLLING REALTIME QUA API",
+            title: "Màn Hình Khách Hàng Tự Động Cập Nhật Qua Route Handler",
+            desc: "Giao diện khách hàng trang /orders/[id] liên tục gửi yêu cầu tra cứu nhẹ theo chu kỳ 4s qua Route Handler GET /api/orders/[id]. Ngay khi Admin đổi trạng thái, thanh tiến trình đổi màu và hiển thị nhãn mới ngay lập tức.",
+            evidenceFile: "src/app/orders/[id]/page.tsx:120-165 & src/app/api/orders/[id]/route.ts",
+            evidenceDetail: "Khách hàng không gọi trực tiếp SQLite; mọi truy vấn đi qua Route Handler bảo vệ PII và kiểm tra quyền sở hữu.",
+            activeNodes: ["svg-node-gateway", "svg-node-client"],
             activeLink: "link-c-g",
             tokenPos: { cx: 270, cy: 77 }
           }
@@ -624,9 +624,9 @@
             tokenPos: { cx: 170, cy: 77 }
           },
           {
-            badge: "BƯỚC 2: GEMINI TOOL CALLING",
+            badge: "BƯỚC 2: GEMINI TOOL CALLING (CẦN INTERNET)",
             title: "Gemini Phân Tích Ý Định & Gọi Tool DB",
-            desc: "Mô hình Gemini 1.5 Flash trả về tool_call (checkStock, validateCoupon, trackOrder). Hệ thống thực thi tool trực tiếp trên SQLite SQLite để lấy số lượng tồn thật.",
+            desc: "Yêu cầu kết nối Internet để gọi Google Gemini Cloud API (mặc định model gemini-1.5-flash). Mô hình trả về tool_call (checkStock, validateCoupon, trackOrder). Hệ thống thực thi tool trực tiếp trên SQLite để lấy số lượng tồn thật.",
             evidenceFile: "src/lib/ai/tools.ts:15-110",
             evidenceDetail: "checkStock() và validateCoupon() đọc bảng Product (isActive=true) và Coupon, đảm bảo AI tư vấn chính xác 100% dữ liệu thực tế.",
             activeNodes: ["svg-node-service", "svg-node-ext"],

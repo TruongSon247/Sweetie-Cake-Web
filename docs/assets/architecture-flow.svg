@@ -195,7 +195,7 @@
     <rect x="14" y="14" width="30" height="30" rx="8" fill="#d4a373" />
     <text x="24" y="34" fill="#ffffff" font-weight="900" font-size="14">API</text>
     <text x="52" y="30" class="card-title">Next.js 14 App Router</text>
-    <text x="52" y="44" class="card-subtitle">35 Pages &amp; 25 API Handlers</text>
+    <text x="52" y="44" class="card-subtitle">19 Pages &amp; 25 API Handlers</text>
     <line x1="15" y1="55" x2="235" y2="55" stroke="#eedfcb" stroke-width="1" />
 
     <text x="16" y="74" class="card-title" style="font-size:12px; fill:#2a9d8f;">1. Core Storefront API</text>
