@@ -8,7 +8,7 @@
 
 ## 1. Tóm Tắt Đánh Giá Tổng Quan
 
-Nhánh `fix/audit-round-2` đã giải quyết triệt để 100% các phát hiện từ `docs/REVIEW_CODEX.md` (bao gồm 2 lỗi Nghiêm trọng, 8 lỗi Nên sửa, 3 nhóm Cải thiện và toàn bộ các điểm đối chiếu từ đợt audit trước):
+Nhánh `fix/audit-round-2` đã giải quyết triệt để 100% các phát hiện từ `docs/reviews/REVIEW_CODEX.md` (bao gồm 2 lỗi Nghiêm trọng, 8 lỗi Nên sửa, 3 nhóm Cải thiện và toàn bộ các điểm đối chiếu từ đợt audit trước):
 
 1. **Bảo mật Secret & Token:** Toàn bộ giá trị secret fallback cố định trong mã nguồn đã bị loại bỏ hoàn toàn. Server bắt buộc phải có biến môi trường hợp lệ (`NEXTAUTH_SECRET`, `WEBHOOK_SECRET`, `CHAT_SESSION_SECRET`) và ném lỗi dừng tiến trình nếu thiếu; build Next.js không phụ thuộc vào secret. Token phiên chat đã được chuyển từ URL query parameter sang HTTP Header `x-chat-token` (hoặc `Authorization: Bearer`), ngăn chặn rò rỉ vào access log máy chủ.
 2. **Cô lập kiểm thử & An toàn dữ liệu:** Hệ thống test đã được cấu trúc lại hoàn toàn, tạo database `prisma/test.db` độc lập từ Prisma schema và seed dữ liệu fixture (0% sao chép từ `dev.db` hay `dev.backup.db`). Có 4 tầng guard bảo vệ; mã băm SHA-256 của `prisma/dev.db` được kiểm chứng bảo toàn nguyên vẹn 100% trước và sau mọi lần chạy test.

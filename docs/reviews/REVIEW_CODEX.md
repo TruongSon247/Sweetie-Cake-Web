@@ -9,7 +9,7 @@ Nhánh đã xử lý phần lớn lỗi được liệt kê trong hai báo cáo 
 
 ## Phạm vi và lệnh đã kiểm tra
 
-- Đã đọc `AGENTS.md`, `docs/PLAN_ANTIGRAVITY.md`, `docs/AUDIT_FINDINGS_ANTIGRAVITY.md`, `docs/AUDIT_FINDINGS_CODEX.md`, package/config liên quan và các file nguồn/test được dẫn dưới đây.
+- Đã đọc `AGENTS.md`, `docs/audit/PLAN_ANTIGRAVITY.md`, `docs/audit/AUDIT_FINDINGS_ANTIGRAVITY.md`, `docs/audit/AUDIT_FINDINGS_CODEX.md`, package/config liên quan và các file nguồn/test được dẫn dưới đây.
 - Nhánh hiện tại: `fix/audit-round-1`, HEAD `db4c74b`; nhánh gốc `main`, merge-base `da26a3f`; diff gồm 39 file, khoảng 1842 dòng thêm và 411 dòng xóa.
 - `git diff --check main...HEAD` phát hiện whitespace: `docs/PROGRESS.md:5` (trailing whitespace) và `tests/api-security.test.mjs:781` (dòng trống thừa cuối file).
 - Đã chạy `npm test` với `DATABASE_URL=file:./test.db` để cô lập khỏi DB phát triển; `npm run lint`; `npm run build`; `npm run test:e2e`. Các kết quả thật ở cuối tài liệu.

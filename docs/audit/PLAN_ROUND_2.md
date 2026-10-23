@@ -1,7 +1,7 @@
 # KẾ HOẠCH HÀNH ĐỘNG VÒNG 2 — SWEETIE CAKE WEB
 ## Nhánh: `fix/audit-round-2` (Tách từ `fix/audit-round-1`)
 
-> **Mục tiêu:** Xử lý triệt để toàn bộ 100% các vấn đề bảo mật, toàn vẹn dữ liệu, kiểm thử và tài liệu được chỉ ra trong `docs/REVIEW_CODEX.md` theo các quyết định kỹ thuật chuẩn mực của Senior Full-stack + QA Engineer.  
+> **Mục tiêu:** Xử lý triệt để toàn bộ 100% các vấn đề bảo mật, toàn vẹn dữ liệu, kiểm thử và tài liệu được chỉ ra trong `docs/reviews/REVIEW_CODEX.md` theo các quyết định kỹ thuật chuẩn mực của Senior Full-stack + QA Engineer.  
 > **Nguyên tắc bất di bất dịch:**  
 > - 0 đồng phí: Chỉ dùng công cụ mã nguồn mở miễn phí.
 > - Tuyệt đối không đọc, in, commit file `.env*`.

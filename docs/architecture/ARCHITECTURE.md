@@ -4,7 +4,7 @@
 **Phạm vi tài liệu:** Đặc tả kiến trúc kỹ thuật toàn diện, các tầng dữ liệu, mô hình thực thể ERD, các luồng nghiệp vụ động và ma trận bảo mật của mã nguồn thực tế tại nhánh `fix/audit-round-2`.  
 **Sơ đồ động tự chứa:**  
 ![Luồng hệ thống](assets/architecture-flow.svg)  
-*(Trang tương tác trực quan từng bước: [docs/architecture-animated.html](architecture-animated.html))*
+*(Trang tương tác trực quan từng bước: [docs/architecture/architecture-animated.html](architecture-animated.html))*
 
 ---
 
