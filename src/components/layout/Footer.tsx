@@ -251,7 +251,9 @@ export default function Footer() {
             <form onSubmit={handleSubscribe} className="space-y-2">
               <div className="relative">
                 <input
-                  type="email"
+                  type="text"
+                  inputMode="email"
+                  autoComplete="email"
                   aria-label="Địa chỉ email nhận ưu đãi"
                   placeholder="Nhập email của bạn..."
                   value={email}

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ChevronDown, HelpCircle } from "lucide-react";
+import Reveal from "@/components/ui/Reveal";
 
 export default function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
@@ -30,50 +31,73 @@ export default function FaqSection() {
   ];
 
   return (
-    <section id="faq" className="py-16 lg:py-20 bg-white border-t border-stone-200/60">
+    <section
+      id="faq"
+      className="py-16 lg:py-20 bg-white border-t border-stone-200/60"
+    >
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-1.5 text-bakery-pink text-xs font-bold uppercase tracking-widest mb-1">
-            <HelpCircle className="w-4 h-4" />
-            <span>Giải Đáp Thắc Mắc</span>
+        <Reveal>
+          <div className="text-center mb-12">
+            <div className="inline-flex items-center gap-1.5 text-bakery-pink text-xs font-bold uppercase tracking-widest mb-1">
+              <HelpCircle className="w-4 h-4" />
+              <span>Giải Đáp Thắc Mắc</span>
+            </div>
+            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-bakery-chocolate">
+              Câu Hỏi Thường Gặp
+            </h2>
+            <p className="text-bakery-muted text-xs sm:text-sm mt-2">
+              Mọi thông tin cần biết để bạn an tâm tận hưởng dịch vụ bánh tại Sweetie Cake
+            </p>
           </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-bakery-chocolate">
-            Câu Hỏi Thường Gặp
-          </h2>
-          <p className="text-stone-500 text-xs sm:text-sm mt-2">
-            Mọi thông tin cần biết để bạn an tâm tận hưởng dịch vụ bánh tại Sweetie Cake
-          </p>
-        </div>
 
-        <div className="space-y-3">
-          {faqs.map((faq, idx) => {
-            const isOpen = openIndex === idx;
-            return (
-              <div
-                key={idx}
-                className="rounded-2xl border border-stone-200 overflow-hidden transition-all duration-200"
-              >
-                <button
-                  onClick={() => setOpenIndex(isOpen ? null : idx)}
-                  className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 bg-bakery-paper hover:bg-bakery-cream/50 transition font-semibold text-sm sm:text-base text-stone-900"
+          <div className="space-y-3">
+            {faqs.map((faq, idx) => {
+              const isOpen = openIndex === idx;
+              const btnId = `faq-btn-${idx}`;
+              const panelId = `faq-panel-${idx}`;
+
+              return (
+                <div
+                  key={idx}
+                  className="rounded-2xl border border-stone-200/90 overflow-hidden shadow-2xs transition-colors duration-200"
                 >
-                  <span>{faq.q}</span>
-                  <ChevronDown
-                    className={`w-5 h-5 text-stone-500 shrink-0 transition-transform duration-300 ${
-                      isOpen ? "rotate-180 text-bakery-pink" : ""
-                    }`}
-                  />
-                </button>
+                  <button
+                    id={btnId}
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => setOpenIndex(isOpen ? null : idx)}
+                    className="w-full min-h-[52px] p-4 sm:p-5 text-left flex items-center justify-between gap-4 bg-bakery-paper hover:bg-bakery-cream/60 transition font-semibold text-sm sm:text-base text-stone-900"
+                  >
+                    <span>{faq.q}</span>
+                    <ChevronDown
+                      className={`w-5 h-5 text-stone-500 shrink-0 transition-transform duration-300 ${
+                        isOpen ? "rotate-180 text-bakery-pink" : ""
+                      }`}
+                    />
+                  </button>
 
-                {isOpen && (
-                  <div className="p-4 sm:p-5 bg-white text-xs sm:text-sm text-stone-600 leading-relaxed border-t border-stone-100">
-                    {faq.a}
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={btnId}
+                    className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+                      isOpen
+                        ? "grid-rows-[1fr] opacity-100"
+                        : "grid-rows-[0fr] opacity-0"
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="p-4 sm:p-5 bg-white text-xs sm:text-sm text-stone-600 leading-relaxed border-t border-stone-100">
+                        {faq.a}
+                      </div>
+                    </div>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                </div>
+              );
+            })}
+          </div>
+        </Reveal>
       </div>
     </section>
   );

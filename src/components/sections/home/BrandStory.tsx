@@ -2,7 +2,8 @@
 
 import React from "react";
 import Image from "next/image";
-import { Check, ShieldCheck, Award, Heart } from "lucide-react";
+import { Check, Award, Heart } from "lucide-react";
+import Reveal from "@/components/ui/Reveal";
 
 export default function BrandStory() {
   const highlights = [
@@ -16,9 +17,9 @@ export default function BrandStory() {
   return (
     <section className="py-16 lg:py-24 bg-white border-b border-stone-200/60">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Story text */}
-          <div className="lg:col-span-7 space-y-6">
+          <Reveal className="lg:col-span-7 space-y-6">
             <div>
               <span className="text-bakery-pink text-xs font-bold uppercase tracking-widest block mb-1">
                 Câu Chuyện Thương Hiệu
@@ -51,31 +52,31 @@ export default function BrandStory() {
             </div>
 
             {/* Chef signature quote */}
-            <div className="p-4 rounded-2xl bg-bakery-cream/50 border border-bakery-chocolate/10 flex items-center gap-4 mt-6">
+            <div className="p-4 sm:p-5 rounded-2xl bg-bakery-cream/60 border border-bakery-chocolate/10 flex items-center gap-4 mt-6">
               <div className="w-12 h-12 rounded-full bg-bakery-chocolate flex items-center justify-center text-bakery-gold font-serif font-bold text-lg shrink-0">
                 SC
               </div>
               <div>
-                <p className="font-serif italic text-xs text-stone-800">
+                <p className="font-serif italic text-xs sm:text-sm text-stone-800 leading-relaxed">
                   &ldquo;Chúng tôi không chỉ nướng bánh, chúng tôi gói ghém cả sự chăm chút và tình yêu vào từng lát cắt ngọt ngào.&rdquo;
                 </p>
-                <p className="text-[11px] font-bold text-bakery-chocolate mt-1">
+                <p className="text-xs font-bold text-bakery-chocolate mt-1">
                   — Bếp Trưởng Sáng Lập Sweetie Cake
                 </p>
               </div>
             </div>
-          </div>
+          </Reveal>
 
           {/* Right Column: Visual Collages */}
-          <div className="lg:col-span-5 grid grid-cols-2 gap-4">
+          <Reveal delayMs={80} className="lg:col-span-5 grid grid-cols-2 gap-4">
             <div className="space-y-4">
               <div className="relative aspect-[3/4] rounded-2xl overflow-hidden shadow-warm">
                 <Image
                   src="/images/cakes/cake-strawberry-shortcake.jpg"
                   alt="Dâu tây tươi nguyên chất"
                   fill
-                  className="object-cover"
-                  sizes="25vw"
+                  className="object-cover hover:scale-105 transition-transform duration-500"
+                  sizes="(max-width: 1024px) 50vw, 25vw"
                 />
               </div>
               <div className="p-4 rounded-2xl bg-bakery-pink-light/60 text-center">
@@ -83,7 +84,7 @@ export default function BrandStory() {
                 <span className="font-serif font-bold text-sm text-stone-800 block">
                   100% Tươi Mới
                 </span>
-                <span className="text-[11px] text-stone-500">
+                <span className="text-xs text-bakery-muted">
                   Nướng tươi trong ngày
                 </span>
               </div>
@@ -95,7 +96,7 @@ export default function BrandStory() {
                 <span className="font-serif font-bold text-sm text-stone-800 block">
                   Bơ Sữa Pháp
                 </span>
-                <span className="text-[11px] text-stone-500">
+                <span className="text-xs text-bakery-muted">
                   Chuẩn vị nguyên bản
                 </span>
               </div>
@@ -104,12 +105,12 @@ export default function BrandStory() {
                   src="/images/cakes/cake-valrhona-chocolate.jpg"
                   alt="Sô cô la hảo hạng"
                   fill
-                  className="object-cover"
-                  sizes="25vw"
+                  className="object-cover hover:scale-105 transition-transform duration-500"
+                  sizes="(max-width: 1024px) 50vw, 25vw"
                 />
               </div>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>

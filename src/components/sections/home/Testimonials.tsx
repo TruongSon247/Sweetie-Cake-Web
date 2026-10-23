@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
-import { Star, Quote, CheckCircle2 } from "lucide-react";
+import { Star, CheckCircle2 } from "lucide-react";
+import Reveal from "@/components/ui/Reveal";
+import Badge from "@/components/ui/Badge";
 
 export default function Testimonials() {
   const reviews = [
@@ -37,63 +39,65 @@ export default function Testimonials() {
   return (
     <section className="py-16 lg:py-20 bg-bakery-paper">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-12">
+        <Reveal className="text-center max-w-2xl mx-auto mb-12">
           <span className="text-bakery-pink text-xs font-bold uppercase tracking-widest block mb-1">
             Đánh Giá Thực Tế
           </span>
           <h2 className="font-serif text-3xl sm:text-4xl font-bold text-bakery-chocolate">
             Cảm Nhận Từ Khách Hàng
           </h2>
-          <p className="text-stone-500 text-xs sm:text-sm mt-2">
+          <p className="text-bakery-muted text-xs sm:text-sm mt-2">
             Hơn 2.500+ khách hàng đã tin tưởng lựa chọn Sweetie Cake cho những ngày kỷ niệm đặc biệt.
           </p>
-        </div>
+        </Reveal>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {reviews.map((rev) => (
-            <div
-              key={rev.id}
-              className="p-6 rounded-2xl bg-white border border-stone-200/70 shadow-xs hover:shadow-warm transition-all duration-300 flex flex-col justify-between"
-            >
-              <div>
-                {/* Stars and date */}
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex text-amber-400">
-                    {[...Array(rev.rating)].map((_, i) => (
-                      <Star
-                        key={i}
-                        className="w-4 h-4 fill-amber-400 stroke-amber-400"
-                      />
-                    ))}
-                  </div>
-                  <span className="text-[11px] text-stone-400">{rev.date}</span>
-                </div>
-
-                {/* Cake purchased tag */}
-                <span className="inline-block text-[11px] font-semibold text-bakery-chocolate bg-bakery-cream px-2.5 py-1 rounded-md mb-3">
-                  {rev.cake}
-                </span>
-
-                {/* Review body */}
-                <p className="text-stone-600 text-xs sm:text-sm leading-relaxed italic">
-                  &ldquo;{rev.text}&rdquo;
-                </p>
-              </div>
-
-              {/* Reviewer info */}
-              <div className="pt-4 mt-4 border-t border-stone-100 flex items-center justify-between">
+          {reviews.map((rev, idx) => (
+            <Reveal key={rev.id} delayMs={idx * 70} className="h-full">
+              <div className="p-6 rounded-2xl bg-white border border-stone-200/80 shadow-xs hover:shadow-luxury hover:-translate-y-1 transition-all duration-300 ease-out flex flex-col justify-between h-full">
                 <div>
-                  <h4 className="font-semibold text-xs sm:text-sm text-stone-900">
-                    {rev.name}
-                  </h4>
-                  <p className="text-[11px] text-stone-500">{rev.role}</p>
+                  {/* Stars and date */}
+                  <div className="flex items-center justify-between mb-3">
+                    <div
+                      className="flex text-amber-400"
+                      aria-label={`Đánh giá ${rev.rating} trên 5 sao`}
+                    >
+                      {[...Array(rev.rating)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className="w-4 h-4 fill-amber-400 stroke-amber-400"
+                        />
+                      ))}
+                    </div>
+                    <span className="text-xs text-bakery-muted">{rev.date}</span>
+                  </div>
+
+                  {/* Cake purchased tag */}
+                  <div className="mb-3">
+                    <Badge variant="default">{rev.cake}</Badge>
+                  </div>
+
+                  {/* Review body */}
+                  <p className="text-stone-600 text-xs sm:text-sm leading-relaxed italic">
+                    &ldquo;{rev.text}&rdquo;
+                  </p>
                 </div>
-                <div className="flex items-center gap-1 text-[11px] text-emerald-600 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Đã mua hàng</span>
+
+                {/* Reviewer info */}
+                <div className="pt-4 mt-4 border-t border-stone-100 flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-xs sm:text-sm text-stone-900">
+                      {rev.name}
+                    </h3>
+                    <p className="text-xs text-bakery-muted">{rev.role}</p>
+                  </div>
+                  <div className="flex items-center gap-1 text-xs text-emerald-700 font-medium shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Đã mua hàng</span>
+                  </div>
                 </div>
               </div>
-            </div>
+            </Reveal>
           ))}
         </div>
       </div>
