@@ -37,6 +37,7 @@ import {
 import { Order, OrderStatus } from "@/lib/types";
 import { useToast } from "@/context/ToastContext";
 import { useAuth } from "@/context/AuthContext";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 const ORDER_STEPS: { status: OrderStatus; label: string; desc: string }[] = [
   { status: "pending", label: "Chờ xác nhận", desc: "Đơn hàng đang chờ tiệm tiếp nhận" },
@@ -134,6 +135,8 @@ export default function OrderTrackingPage() {
   const [isVerifying, setIsVerifying] = useState(false);
   const [timeLeft, setTimeLeft] = useState(15 * 60);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const copyToClipboard = (text: string, fieldName: string) => {
     navigator.clipboard.writeText(text);
@@ -342,34 +345,37 @@ export default function OrderTrackingPage() {
   };
 
   const handleCancelOrder = async () => {
-    if (confirm("Bạn có chắc chắn muốn hủy đơn hàng này không?")) {
-      try {
-        const verifyPhone = phoneInput.trim() || order.delivery.phone || "";
-        const res = await fetch(`/api/orders/${order.id}/status`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            status: "CANCELLED",
-            phone: verifyPhone,
-            note: "Khách hàng chủ động hủy đơn qua website.",
-          }),
-        });
+    if (!order || isCancelling) return;
+    setIsCancelling(true);
+    try {
+      const verifyPhone = phoneInput.trim() || order.delivery.phone || "";
+      const res = await fetch(`/api/orders/${order.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "CANCELLED",
+          phone: verifyPhone,
+          note: "Khách hàng chủ động hủy đơn qua website.",
+        }),
+      });
 
-        const resData = await res.json();
-        if (!res.ok || !resData.success) {
-          toast.error(
-            resData.isLocked ? "Tạm khóa thao tác" : "Không thể hủy đơn hàng",
-            resData.message || "Vui lòng kiểm tra lại thông tin."
-          );
-          return;
-        }
-
-        toast.info("Đã hủy đơn hàng thành công.");
-        await fetchOrder();
+      const resData = await res.json();
+      if (!res.ok || !resData.success) {
+        toast.error(
+          resData.isLocked ? "Tạm khóa thao tác" : "Không thể hủy đơn hàng",
+          resData.message || "Vui lòng kiểm tra lại thông tin."
+        );
         return;
-      } catch {
-        toast.error("Lỗi kết nối", "Không thể liên hệ máy chủ để hủy đơn.");
       }
+
+      toast.info("Đã hủy đơn hàng thành công.");
+      setIsCancelModalOpen(false);
+      await fetchOrder();
+      return;
+    } catch {
+      toast.error("Lỗi kết nối", "Không thể liên hệ máy chủ để hủy đơn.");
+    } finally {
+      setIsCancelling(false);
     }
   };
 
@@ -402,26 +408,28 @@ export default function OrderTrackingPage() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 self-start md:self-auto print:hidden">
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto print:hidden">
             <Link
               href={`/orders/${order.id}/invoice`}
               target="_blank"
-              className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white hover:bg-bakery-chocolate-light text-xs font-semibold flex items-center gap-1.5 transition shadow-xs"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-bakery-chocolate text-white hover:bg-bakery-chocolate-light text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-xs"
             >
               <FileText className="w-3.5 h-3.5" />
               Phiếu Giao Xe Lạnh
             </Link>
             <button
+              type="button"
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 text-xs font-semibold flex items-center gap-1.5 transition"
+              className="min-h-[40px] px-4 py-2 rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 text-xs font-semibold inline-flex items-center gap-1.5 transition"
             >
               <Printer className="w-3.5 h-3.5" />
               In Hoá Đơn
             </button>
             {order.status === "pending" && (
               <button
-                onClick={handleCancelOrder}
-                className="px-4 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition"
+                type="button"
+                onClick={() => setIsCancelModalOpen(true)}
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition"
               >
                 Huỷ đơn
               </button>
@@ -440,17 +448,21 @@ export default function OrderTrackingPage() {
               Để bảo vệ thông tin cá nhân và tránh người lạ tra cứu mã đơn đoán thông tin, một số trường như họ tên và địa chỉ đã được che mờ. Vui lòng nhập chính xác số điện thoại nhận hàng (10 chữ số) để mở khoá toàn bộ đơn hàng.
             </p>
             <form onSubmit={handleVerifyPhone} className="flex flex-wrap items-center gap-2 pt-1">
+              <label htmlFor="order-verify-phone" className="sr-only">
+                Số điện thoại nhận hàng để xác thực
+              </label>
               <input
+                id="order-verify-phone"
                 type="tel"
                 placeholder="Nhập số điện thoại (vd: 0912345678)"
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(e.target.value)}
-                className="bg-white border border-stone-300 rounded-xl px-4 py-2 text-xs outline-none focus:border-bakery-chocolate w-64"
+                className="min-h-[44px] bg-white border border-stone-300 rounded-xl px-4 py-2 text-xs outline-none focus:border-bakery-chocolate w-full sm:w-64 transition"
               />
               <button
                 type="submit"
                 disabled={isVerifying}
-                className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition disabled:opacity-50"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light active:scale-[0.98] transition disabled:opacity-50"
               >
                 {isVerifying ? "Đang xác thực..." : "Xác Thực & Mở Khoá"}
               </button>
@@ -519,7 +531,7 @@ export default function OrderTrackingPage() {
                       >
                         {step.label}
                       </span>
-                      <span className="text-[10px] text-stone-400 mt-0.5 leading-snug hidden sm:block">
+                      <span className="text-xs text-stone-500 mt-0.5 leading-snug hidden sm:block">
                         {step.desc}
                       </span>
                     </div>
@@ -640,15 +652,16 @@ export default function OrderTrackingPage() {
                     {isAdmin && (
                       <div className="flex flex-col items-end gap-1">
                         <button
+                          type="button"
                           onClick={handleSimulatePayment}
                           disabled={isSimulating}
-                          className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-[11px] font-bold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 disabled:opacity-50"
+                          className="min-h-[40px] px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-bold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 disabled:opacity-50"
                           title="Chức năng giả lập dành riêng cho Quản trị viên kiểm tra hệ thống thanh toán tự động"
                         >
                           <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />
                           <span>{isSimulating ? "Đang khớp lệnh..." : "[Mô Phỏng Admin] Bắn Webhook Khớp Lệnh"}</span>
                         </button>
-                        <span className="text-[10px] text-stone-400 italic">
+                        <span className="text-xs text-stone-400 italic">
                           * Môi trường thử nghiệm an toàn (Sandbox simulation)
                         </span>
                       </div>
@@ -663,15 +676,16 @@ export default function OrderTrackingPage() {
                       src={vietQrUrl}
                       alt="VietQR NAPAS 24/7"
                       fill
+                      sizes="192px"
                       className="object-contain p-1"
                       unoptimized
                     />
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-bold text-stone-800">
+                    <p className="text-xs font-bold text-stone-800">
                       NAPAS 24/7 &bull; VietQR Tự Động
                     </p>
-                    <p className="text-[10px] text-stone-400">
+                    <p className="text-xs text-stone-500">
                       Quét mã để điền tự động STK & Nội dung
                     </p>
                   </div>
@@ -696,6 +710,7 @@ export default function OrderTrackingPage() {
                       src={item.productImage}
                       alt={item.productName}
                       fill
+                      sizes="64px"
                       className="object-cover"
                     />
                   </div>
@@ -766,7 +781,7 @@ export default function OrderTrackingPage() {
               <h3 className="font-serif font-bold text-base text-stone-900 border-b border-stone-100 pb-3 flex items-center justify-between">
                 <span>Địa Chỉ & Thời Gian Nhận Bánh</span>
                 {requiresPhoneVerification && (
-                  <span className="text-[10px] text-amber-600 bg-amber-50 px-2 py-0.5 rounded font-semibold flex items-center gap-1">
+                  <span className="text-xs text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-lg font-semibold flex items-center gap-1 border border-amber-200/70">
                     <Lock className="w-3 h-3" /> Đã bảo vệ PII
                   </span>
                 )}
@@ -844,6 +859,18 @@ export default function OrderTrackingPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={isCancelModalOpen}
+        title={`Huỷ đơn hàng #${order.id}?`}
+        description="Bạn có chắc chắn muốn huỷ đơn hàng này không? Thao tác này không thể hoàn tác sau khi xác nhận."
+        confirmLabel="Xác nhận huỷ đơn"
+        cancelLabel="Giữ lại đơn hàng"
+        variant="danger"
+        isLoading={isCancelling}
+        onConfirm={handleCancelOrder}
+        onCancel={() => setIsCancelModalOpen(false)}
+      />
     </div>
   );
 }

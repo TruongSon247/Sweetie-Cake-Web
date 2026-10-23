@@ -105,85 +105,105 @@ export default function RegisterPage() {
 
         <form onSubmit={handleRegister} className="space-y-4 text-xs">
           <div>
-            <label className="block font-semibold text-stone-700 mb-1.5">
+            <label
+              htmlFor="register-name"
+              className="block font-semibold text-stone-700 mb-1.5 cursor-pointer"
+            >
               Họ và tên *
             </label>
             <div className="relative">
               <input
+                id="register-name"
                 type="text"
                 required
                 placeholder="Nguyễn Văn A"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
+                className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
               />
               <User className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-stone-700 mb-1.5">
+            <label
+              htmlFor="register-email"
+              className="block font-semibold text-stone-700 mb-1.5 cursor-pointer"
+            >
               Địa chỉ Email *
             </label>
             <div className="relative">
               <input
+                id="register-email"
                 type="email"
                 required
                 placeholder="email@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
+                className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
               />
               <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-stone-700 mb-1.5">
+            <label
+              htmlFor="register-phone"
+              className="block font-semibold text-stone-700 mb-1.5 cursor-pointer"
+            >
               Số điện thoại *
             </label>
             <div className="relative">
               <input
+                id="register-phone"
                 type="tel"
                 required
                 placeholder="0912 345 678"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
+                className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
               />
               <Phone className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-stone-700 mb-1.5">
+            <label
+              htmlFor="register-password"
+              className="block font-semibold text-stone-700 mb-1.5 cursor-pointer"
+            >
               Mật khẩu (ít nhất 6 ký tự) *
             </label>
             <div className="relative">
               <input
+                id="register-password"
                 type="password"
                 required
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
+                className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
               />
               <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-stone-700 mb-1.5">
+            <label
+              htmlFor="register-confirm-password"
+              className="block font-semibold text-stone-700 mb-1.5 cursor-pointer"
+            >
               Xác nhận mật khẩu *
             </label>
             <div className="relative">
               <input
+                id="register-confirm-password"
                 type="password"
                 required
                 placeholder="••••••••"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
+                className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
               />
               <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </div>
@@ -192,7 +212,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 rounded-xl bg-bakery-chocolate text-white font-bold text-xs uppercase tracking-wider hover:bg-bakery-chocolate-light transition shadow-warm flex items-center justify-center gap-2 group disabled:opacity-70"
+            className="w-full min-h-[44px] py-3.5 rounded-xl bg-bakery-chocolate text-white font-bold text-xs uppercase tracking-wider hover:bg-bakery-chocolate-light active:scale-[0.99] transition shadow-warm flex items-center justify-center gap-2 group disabled:opacity-70"
           >
             <span>{isLoading ? "Đang tạo tài khoản..." : "Đăng Ký Tài Khoản"}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />

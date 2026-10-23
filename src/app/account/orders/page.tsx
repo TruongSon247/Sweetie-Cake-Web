@@ -16,6 +16,8 @@ import { StorageService } from "@/lib/storage";
 import { Order, OrderStatus } from "@/lib/types";
 import { formatVND, formatDate, getOrderStatusBadge, getOrderStatusLabel } from "@/lib/formatters";
 import { mapDbOrderToClient } from "@/lib/order-mapper";
+import { OrderCardSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 export default function AccountOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -102,16 +104,20 @@ export default function AccountOrdersPage() {
             onSubmit={handleLookupSubmit}
             className="flex items-center gap-2 bg-bakery-paper p-2 rounded-2xl border border-stone-200"
           >
+            <label htmlFor="order-lookup-id" className="sr-only">
+              Nhập mã đơn hàng để tra cứu
+            </label>
             <input
+              id="order-lookup-id"
               type="text"
               placeholder="Nhập mã đơn (vd: SW-849201)"
               value={lookupId}
               onChange={(e) => setLookupId(e.target.value)}
-              className="bg-transparent text-xs sm:text-sm px-3 py-1.5 outline-none font-mono uppercase text-stone-900 w-48 sm:w-56"
+              className="bg-transparent text-xs sm:text-sm px-3 py-1.5 outline-none font-mono uppercase text-stone-900 w-44 sm:w-56 min-h-[40px]"
             />
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light active:scale-[0.98] transition"
             >
               Tra cứu
             </button>
@@ -129,7 +135,7 @@ export default function AccountOrdersPage() {
             </div>
             <Link
               href="/auth/login"
-              className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition shadow-xs shrink-0"
+              className="min-h-[40px] inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition shadow-xs shrink-0"
             >
               Đăng nhập ngay
             </Link>
@@ -148,8 +154,9 @@ export default function AccountOrdersPage() {
             ].map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setFilterStatus(tab.id)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                   filterStatus === tab.id
                     ? "bg-white text-bakery-chocolate shadow-xs"
                     : "text-stone-600 hover:text-stone-900"
@@ -162,36 +169,42 @@ export default function AccountOrdersPage() {
 
           {/* Search Input */}
           <div className="relative w-full sm:w-64">
+            <label htmlFor="order-search-query" className="sr-only">
+              Tìm đơn hàng theo tên hoặc số điện thoại
+            </label>
             <input
+              id="order-search-query"
               type="text"
               placeholder="Tìm theo tên hoặc SĐT..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-stone-200 rounded-xl px-4 py-2 pl-9 text-xs outline-none focus:border-bakery-chocolate"
+              className="w-full min-h-[40px] bg-white border border-stone-200 rounded-xl px-4 py-2 pl-9 text-xs outline-none focus:border-bakery-chocolate transition"
             />
             <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
           </div>
         </div>
 
         {/* Orders List */}
-        {filteredOrders.length === 0 ? (
-          <div className="bg-white rounded-3xl p-12 text-center border border-stone-200/80 shadow-xs space-y-4">
-            <div className="w-16 h-16 rounded-full bg-bakery-cream flex items-center justify-center text-bakery-chocolate mx-auto">
-              <Package className="w-8 h-8 opacity-40" />
-            </div>
-            <h3 className="font-serif text-lg font-bold text-stone-900">
-              Không tìm thấy đơn hàng nào
-            </h3>
-            <p className="text-xs text-stone-500 max-w-sm mx-auto">
-              Chưa có đơn hàng nào khớp với điều kiện tìm kiếm hiện tại.
-            </p>
-            <Link
-              href="/products"
-              className="inline-block px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold"
-            >
-              Đặt bánh ngay
-            </Link>
+        {isLoading ? (
+          <div className="space-y-4">
+            {[1, 2, 3].map((idx) => (
+              <OrderCardSkeleton key={idx} />
+            ))}
           </div>
+        ) : filteredOrders.length === 0 ? (
+          <EmptyState
+            icon={<Package className="w-8 h-8 text-bakery-chocolate/60" />}
+            title="Không tìm thấy đơn hàng nào"
+            description="Chưa có đơn hàng nào khớp với điều kiện tìm kiếm hiện tại."
+            action={
+              <Link
+                href="/products"
+                className="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light active:scale-[0.98] transition shadow-warm"
+              >
+                Đặt bánh ngay
+              </Link>
+            }
+          />
         ) : (
           <div className="space-y-4">
             {filteredOrders.map((order) => {

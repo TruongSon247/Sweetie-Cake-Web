@@ -94,31 +94,31 @@ function LoginFormContent() {
         {/* Quick Demo Login Credentials (shown in development only) */}
         {isDev && (
           <div className="p-3.5 bg-bakery-cream/70 rounded-2xl border border-bakery-chocolate/10 space-y-2">
-            <span className="text-[11px] font-bold text-bakery-chocolate uppercase tracking-wider block">
+            <span className="text-xs font-bold text-bakery-chocolate uppercase tracking-wider block">
               Tài khoản thử nghiệm nhanh (Môi trường Dev):
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => handleQuickFill("customer")}
-                className="p-2 rounded-xl bg-white border border-stone-200 hover:border-bakery-pink text-stone-700 text-left transition flex items-center gap-1.5"
+                className="min-h-[44px] p-2.5 rounded-xl bg-white border border-stone-200 hover:border-bakery-pink text-stone-700 text-left transition flex items-center gap-2 active:scale-[0.98]"
               >
-                <UserCheck className="w-3.5 h-3.5 text-bakery-chocolate" />
-                <div>
-                  <p className="font-bold text-[11px]">Khách hàng</p>
-                  <p className="text-[10px] text-stone-400">khachhang@...</p>
+                <UserCheck className="w-4 h-4 text-bakery-chocolate shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-bold text-xs">Khách hàng</p>
+                  <p className="text-[11px] text-stone-500 truncate">khachhang@...</p>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleQuickFill("admin")}
-                className="p-2 rounded-xl bg-white border border-stone-200 hover:border-amber-500 text-stone-700 text-left transition flex items-center gap-1.5"
+                className="min-h-[44px] p-2.5 rounded-xl bg-white border border-stone-200 hover:border-amber-500 text-stone-700 text-left transition flex items-center gap-2 active:scale-[0.98]"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                <div>
-                  <p className="font-bold text-[11px]">Quản trị viên</p>
-                  <p className="text-[10px] text-stone-400">admin@...</p>
+                <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-bold text-xs">Quản trị viên</p>
+                  <p className="text-[11px] text-stone-500 truncate">admin@...</p>
                 </div>
               </button>
             </div>
@@ -135,34 +135,42 @@ function LoginFormContent() {
         {/* Form */}
         <form onSubmit={handleLogin} className="space-y-4 text-xs">
           <div>
-            <label className="block font-semibold text-stone-700 mb-1.5">
+            <label
+              htmlFor="login-email"
+              className="block font-semibold text-stone-700 mb-1.5 cursor-pointer"
+            >
               Địa chỉ Email *
             </label>
             <div className="relative">
               <input
+                id="login-email"
                 type="email"
                 required
                 placeholder="vd: khachhang@sweetiecake.vn"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
+                className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
               />
               <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-stone-700 mb-1.5">
+            <label
+              htmlFor="login-password"
+              className="block font-semibold text-stone-700 mb-1.5 cursor-pointer"
+            >
               Mật khẩu *
             </label>
             <div className="relative">
               <input
+                id="login-password"
                 type="password"
                 required
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
+                className="w-full min-h-[44px] text-xs sm:text-sm border border-stone-200 rounded-xl px-4 py-3 pl-10 outline-none focus:border-bakery-chocolate transition"
               />
               <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </div>
@@ -171,7 +179,7 @@ function LoginFormContent() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 rounded-xl bg-bakery-chocolate text-white font-bold text-xs uppercase tracking-wider hover:bg-bakery-chocolate-light transition shadow-warm flex items-center justify-center gap-2 group disabled:opacity-70"
+            className="w-full min-h-[44px] py-3.5 rounded-xl bg-bakery-chocolate text-white font-bold text-xs uppercase tracking-wider hover:bg-bakery-chocolate-light active:scale-[0.99] transition shadow-warm flex items-center justify-center gap-2 group disabled:opacity-70"
           >
             <span>{isLoading ? "Đang xác thực..." : "Đăng Nhập"}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />

@@ -50,8 +50,8 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("vietqr");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // If cart is empty, redirect or prompt
-  if (items.length === 0) {
+  // If cart is empty (and not currently redirecting after a placed order), redirect or prompt
+  if (items.length === 0 && !isSubmitting) {
     return (
       <div className="min-h-screen bg-bakery-paper py-16 px-4">
         <EmptyState
@@ -73,6 +73,7 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     if (!fullName || !phone || !address || !deliveryDate) {
       toast.error("Vui lòng điền đầy đủ họ tên, số điện thoại và địa chỉ nhận hàng!");
