@@ -45,10 +45,10 @@ export default function CartDrawer() {
     Math.round((subtotal / freeShipThreshold) * 100)
   );
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!couponInput.trim()) return;
-    const res = applyCoupon(couponInput);
+    const res = await applyCoupon(couponInput);
     if (!res.success) {
       setCouponError(res.message);
     } else {
@@ -80,7 +80,7 @@ export default function CartDrawer() {
             </div>
             <button
               onClick={() => setIsCartOpen(false)}
-              className="p-2 rounded-full hover:bg-stone-200/60 text-stone-500 hover:text-stone-800 transition"
+              className="p-2 rounded-full hover:bg-stone-200/60 text-stone-500 hover:text-stone-800 transition focus-visible:ring-2 focus-visible:ring-bakery-chocolate focus-visible:outline-hidden"
               aria-label="Đóng giỏ hàng"
             >
               <X className="w-5 h-5" />
@@ -166,7 +166,7 @@ export default function CartDrawer() {
                         </Link>
                         <button
                           onClick={() => removeItem(item.id)}
-                          className="text-stone-400 hover:text-rose-600 transition p-1"
+                          className="text-stone-400 hover:text-rose-600 transition p-1 rounded-md focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-hidden"
                           aria-label="Xoá bánh"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -195,7 +195,7 @@ export default function CartDrawer() {
                           onClick={() =>
                             updateQuantity(item.id, item.quantity - 1)
                           }
-                          className="px-2 py-1 text-stone-500 hover:bg-stone-100 transition"
+                          className="px-2 py-1 text-stone-500 hover:bg-stone-100 transition focus-visible:ring-2 focus-visible:ring-bakery-chocolate focus-visible:outline-hidden"
                           aria-label="Giảm số lượng"
                         >
                           <Minus className="w-3 h-3" />
@@ -207,7 +207,7 @@ export default function CartDrawer() {
                           onClick={() =>
                             updateQuantity(item.id, item.quantity + 1)
                           }
-                          className="px-2 py-1 text-stone-500 hover:bg-stone-100 transition"
+                          className="px-2 py-1 text-stone-500 hover:bg-stone-100 transition focus-visible:ring-2 focus-visible:ring-bakery-chocolate focus-visible:outline-hidden"
                           aria-label="Tăng số lượng"
                         >
                           <Plus className="w-3 h-3" />

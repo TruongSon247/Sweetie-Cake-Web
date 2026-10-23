@@ -226,6 +226,14 @@ test("TC06: Real Webhook Route Handler - Signature Validation, Status Transition
   const invalidSigData = await invalidSigRes.json();
   assert.ok(invalidSigData.message.includes("không hợp lệ"));
 
+  // Verify that on missing / invalid signature, NO payment transaction is created and order paymentStatus remains UNPAID
+  const unauthTxCount = await prisma.paymentTransaction.count({
+    where: { orderId: testOrderId },
+  });
+  assert.equal(unauthTxCount, 0, "No PaymentTransaction must be created when signature is missing or invalid");
+  const orderUnauth = await prisma.order.findUnique({ where: { id: testOrderId } });
+  assert.equal(orderUnauth.paymentStatus, "UNPAID", "Order paymentStatus must strictly remain UNPAID when signature is rejected");
+
   // 3. Underpaid amount with valid signature -> 400 Bad Request
   const underpaidPayload = {
     orderId: testOrderId,
@@ -396,7 +404,7 @@ test("TC07: Real Order Route Handler - Phone Verification, Lockout (429) & Cance
       headers: { "Content-Type": "application/json", "x-real-ip": "192.168.1.120" },
       body: JSON.stringify({
         status: "CANCELLED",
-        phone: "5666", // match last 4 digits
+        phone: "0909555666", // match full 10 digits
       }),
     }
   );

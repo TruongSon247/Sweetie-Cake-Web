@@ -37,8 +37,24 @@ export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const category = searchParams.get("category");
     const search = searchParams.get("search");
+    const includeArchivedParam = searchParams.get("includeArchived") === "true";
+
+    let isAdmin = false;
+    try {
+      const session = await getServerSession(authOptions);
+      if (session?.user?.role === "ADMIN") {
+        isAdmin = true;
+      }
+    } catch {
+      isAdmin = false;
+    }
 
     const where: any = {};
+    // Only Admin with explicit includeArchived=true can see soft-deleted / archived products
+    if (!isAdmin || !includeArchivedParam) {
+      where.isActive = true;
+    }
+
     if (category && category !== "all") {
       where.categoryId = category;
     }
@@ -95,12 +111,14 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    const isDev = process.env.NODE_ENV !== "production";
-    const devHeader = req.headers.get("x-dev-admin");
-    const isAdmin = session?.user?.role === "ADMIN" || isDev || devHeader === "true";
+    let session: any = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      session = null;
+    }
 
-    if (!isAdmin) {
+    if (session?.user?.role !== "ADMIN") {
       return NextResponse.json(
         { success: false, message: "Yêu cầu quyền Quản trị viên." },
         { status: 403 }
@@ -130,6 +148,7 @@ export async function POST(req: NextRequest) {
         storageInstructions: validated.storageInstructions,
         preparationHours: validated.preparationHours,
         stock: validated.stock,
+        isActive: true,
         rating: 5.0,
         reviewCount: 0,
         variants: {

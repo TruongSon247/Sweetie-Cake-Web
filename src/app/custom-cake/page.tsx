@@ -39,6 +39,7 @@ export default function CustomCakePage() {
   const [notes, setNotes] = useState("");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [submittedRequestId, setSubmittedRequestId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // AI Assistant states
   const [aiPrompt, setAiPrompt] = useState("");
@@ -142,6 +143,8 @@ export default function CustomCakePage() {
       return;
     }
 
+    setIsSubmitting(true);
+
     const payload = {
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
@@ -157,10 +160,7 @@ export default function CustomCakePage() {
       desiredDeliveryTime,
       referenceImageUrl: imagePreview || undefined,
       budgetEstimate: estimatedTotal,
-      adminNotes: notes.trim() || undefined,
     };
-
-    let newId = `REQ-${Math.floor(1000 + Math.random() * 9000)}`;
 
     try {
       const res = await fetch("/api/custom-cakes", {
@@ -169,38 +169,51 @@ export default function CustomCakePage() {
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (res.ok && data.success && data.data?.id) {
-        newId = data.data.id;
+      if (!res.ok || !data.success || !data.data?.id) {
+        toast.error(
+          "Không thể gửi yêu cầu",
+          data.message || "Đã xảy ra lỗi khi gửi yêu cầu làm bánh. Vui lòng kiểm tra lại thông tin và thử lại!"
+        );
+        return;
       }
-    } catch {}
 
-    const customReq = {
-      id: newId,
-      createdAt: new Date().toISOString(),
-      customerName,
-      customerPhone,
-      customerEmail: customerEmail || "khachhang@example.com",
-      occasion,
-      servingsGuests,
-      tiers,
-      flavor,
-      filling,
-      frostingStyle,
-      messageOnCake: messageOnCake.trim(),
-      desiredDeliveryDate,
-      desiredDeliveryTime,
-      referenceImageUrl: imagePreview || undefined,
-      budgetEstimate: estimatedTotal,
-      status: "pending_quote" as const,
-      adminNotes: notes.trim(),
-    };
+      const realId = data.data.id;
+      const customReq = {
+        id: realId,
+        createdAt: data.data.createdAt || new Date().toISOString(),
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        customerEmail: customerEmail.trim() || "khachhang@example.com",
+        occasion,
+        servingsGuests,
+        tiers,
+        flavor,
+        filling,
+        frostingStyle,
+        messageOnCake: messageOnCake.trim(),
+        desiredDeliveryDate,
+        desiredDeliveryTime,
+        referenceImageUrl: imagePreview || undefined,
+        budgetEstimate: estimatedTotal,
+        status: "pending_quote" as const,
+        adminNotes: undefined,
+      };
 
-    StorageService.saveCustomRequest(customReq);
-    setSubmittedRequestId(newId);
-    toast.success(
-      "Gửi yêu cầu thiết kế bánh thành công!",
-      `Mã yêu cầu của bạn là: ${newId}. Thợ bánh Sweetie sẽ gọi lại trong 15 phút!`
-    );
+      StorageService.saveCustomRequest(customReq);
+      setSubmittedRequestId(realId);
+      toast.success(
+        "Gửi yêu cầu thiết kế bánh thành công!",
+        `Mã yêu cầu của bạn là: ${realId}. Thợ bánh Sweetie sẽ gọi lại trong 15 phút!`
+      );
+    } catch (err) {
+      console.error("Custom cake submission error:", err);
+      toast.error(
+        "Lỗi kết nối máy chủ",
+        "Không thể gửi yêu cầu lúc này. Vui lòng kiểm tra kết nối mạng và thử lại!"
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -688,10 +701,15 @@ export default function CustomCakePage() {
 
               <button
                 type="submit"
-                className="w-full py-4 rounded-xl bg-bakery-chocolate text-white font-bold text-xs uppercase tracking-wider hover:bg-bakery-chocolate-light transition shadow-warm flex items-center justify-center gap-2"
+                disabled={isSubmitting}
+                className="w-full py-4 rounded-xl bg-bakery-chocolate text-white font-bold text-xs uppercase tracking-wider hover:bg-bakery-chocolate-light transition shadow-warm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Sparkles className="w-4 h-4 text-bakery-gold" />
-                <span>Gửi Yêu Cầu Thiết Kế Bánh &bull; Dự Toán {formatVND(estimatedTotal)}</span>
+                <span>
+                  {isSubmitting
+                    ? "Đang gửi yêu cầu..."
+                    : `Gửi Yêu Cầu Thiết Kế Bánh • Dự Toán ${formatVND(estimatedTotal)}`}
+                </span>
               </button>
             </form>
 

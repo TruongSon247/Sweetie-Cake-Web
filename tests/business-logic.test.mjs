@@ -143,21 +143,19 @@ test("Server-side Price & Free Shipping Calculation Rules", () => {
 test("Order Privacy & Phone Verification Rule", () => {
   const orderPhone = "0912345678";
 
-  // Check valid matches
+  // Check valid matches (Q3=A: requires exact 10-digit match)
   const checkPhoneMatch = (inputPhone, actualPhone) => {
     const cleanActual = actualPhone.replace(/[^0-9]/g, "");
     const cleanInput = inputPhone.replace(/[^0-9]/g, "");
-    return (
-      cleanInput.length >= 4 &&
-      (cleanActual === cleanInput || cleanActual.endsWith(cleanInput))
-    );
+    return cleanInput.length >= 10 && cleanActual === cleanInput;
   };
 
-  assert.equal(checkPhoneMatch("0912345678", orderPhone), true, "Exact phone should match");
-  assert.equal(checkPhoneMatch("5678", orderPhone), true, "Last 4 digits should match");
-  assert.equal(checkPhoneMatch("345678", orderPhone), true, "Suffix should match");
+  assert.equal(checkPhoneMatch("0912345678", orderPhone), true, "Exact 10-digit phone should match");
+  assert.equal(checkPhoneMatch("0912 345 678", orderPhone), true, "Formatted 10-digit phone should match");
+  assert.equal(checkPhoneMatch("5678", orderPhone), false, "Last 4 digits should NO LONGER match (enforcing full 10 digits)");
+  assert.equal(checkPhoneMatch("345678", orderPhone), false, "Suffix should NO LONGER match (enforcing full 10 digits)");
   assert.equal(checkPhoneMatch("0988888888", orderPhone), false, "Wrong phone should not match");
-  assert.equal(checkPhoneMatch("12", orderPhone), false, "Less than 4 digits should not match");
+  assert.equal(checkPhoneMatch("12", orderPhone), false, "Less than 10 digits should not match");
 });
 
 test("Customer PII Phone Masking Utility", () => {
@@ -187,7 +185,7 @@ test("SEO Robots Configuration Compliance", async () => {
 
 test("SEO Dynamic Sitemap Structure", async () => {
   const sitemapModule = await import("../src/app/sitemap.ts");
-  const entries = sitemapModule.default();
+  const entries = await sitemapModule.default();
 
   assert.ok(Array.isArray(entries), "Sitemap must return an array of entries");
   assert.ok(entries.length >= 10, "Sitemap must contain static, product, and category routes");

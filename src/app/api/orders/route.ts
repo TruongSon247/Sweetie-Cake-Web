@@ -3,11 +3,16 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CreateOrderSchema } from "@/lib/validations/order";
+import { calculateDiscount } from "@/data/coupons";
 import { z } from "zod";
+import { getClientIp, checkIpRateLimit } from "@/lib/rate-limiter";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    let session = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {}
     const searchParams = req.nextUrl.searchParams;
     const status = searchParams.get("status");
     const query = searchParams.get("query");
@@ -70,7 +75,25 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    const ip = getClientIp(req);
+    const ipLimit = checkIpRateLimit(ip, "order_create", 30, 60 * 1000);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Quá nhiều yêu cầu từ IP của bạn. Vui lòng thử lại sau ${ipLimit.retryAfterSeconds} giây.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
+    let session = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {}
     const body = await req.json();
 
     // 1. Validate payload structure using Zod
@@ -93,13 +116,24 @@ export async function POST(req: NextRequest) {
     // 3. Recalculate 100% of prices & check stock on the SERVER
     let serverSubtotal = 0;
     const orderItemsToCreate: any[] = [];
-    const stockUpdates: { id: string; quantity: number }[] = [];
+    const stockUpdates: { id: string; quantity: number; productName: string }[] = [];
 
     for (const item of validated.items) {
       const product = dbProducts.find((p: (typeof dbProducts)[number]) => p.id === item.productId);
       if (!product) {
         return NextResponse.json(
           { success: false, message: `Sản phẩm ${item.productId} không tồn tại.` },
+          { status: 400 }
+        );
+      }
+
+      // Check soft-deleted / archived status for old carts
+      if ((product as any).isActive === false) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Sản phẩm "${product.name}" trong giỏ hàng đã ngừng kinh doanh. Vui lòng xóa sản phẩm này khỏi giỏ hàng để tiếp tục đặt hàng.`,
+          },
           { status: 400 }
         );
       }
@@ -149,7 +183,7 @@ export async function POST(req: NextRequest) {
         }),
       });
 
-      stockUpdates.push({ id: product.id, quantity: item.quantity });
+      stockUpdates.push({ id: product.id, quantity: item.quantity, productName: product.name });
     }
 
     // 4. Calculate Coupon discount on SERVER
@@ -162,7 +196,10 @@ export async function POST(req: NextRequest) {
         where: { code: cleanCode },
       });
 
-      if (coupon && coupon.isActive) {
+      const now = new Date();
+      const isExpired = coupon?.expiresAt && new Date(coupon.expiresAt) < now;
+
+      if (coupon && coupon.isActive && !isExpired) {
         if (serverSubtotal >= coupon.minSpend) {
           if (coupon.discountType === "PERCENT") {
             let discount = Math.round((serverSubtotal * coupon.discountValue) / 100);
@@ -175,6 +212,12 @@ export async function POST(req: NextRequest) {
           }
           discountAmount = Math.min(discountAmount, serverSubtotal);
           validCouponCode = coupon.code;
+        }
+      } else if (!coupon) {
+        const staticCheck = calculateDiscount(serverSubtotal, cleanCode);
+        if (staticCheck.isValid) {
+          discountAmount = staticCheck.discountAmount;
+          validCouponCode = cleanCode;
         }
       }
     }
@@ -196,9 +239,31 @@ export async function POST(req: NextRequest) {
       },
     ];
 
-    // 8. Execute Database Transaction: Save Order + OrderItems + Decrement Stock
+    // 8. Execute Database Transaction: Save Order + OrderItems + Decrement Stock atomically
     const createdOrder = await prisma.$transaction(async (tx: any) => {
-      // Create Order
+      // 8a. Atomically decrement stock with conditional check (isActive = true and stock >= quantity)
+      for (const update of stockUpdates) {
+        const updateResult = await tx.product.updateMany({
+          where: {
+            id: update.id,
+            isActive: true,
+            stock: { gte: update.quantity },
+          },
+          data: {
+            stock: { decrement: update.quantity },
+          },
+        });
+
+        if (updateResult.count === 0) {
+          const currentProd = await tx.product.findUnique({ where: { id: update.id } });
+          if (!currentProd || !currentProd.isActive) {
+            throw new Error(`PRODUCT_INACTIVE:${update.productName}`);
+          }
+          throw new Error(`INSUFFICIENT_STOCK:${update.productName}`);
+        }
+      }
+
+      // 8b. Create Order
       const newOrder = await tx.order.create({
         data: {
           id: orderId,
@@ -232,14 +297,6 @@ export async function POST(req: NextRequest) {
         include: { items: true },
       });
 
-      // Decrement product stock
-      for (const update of stockUpdates) {
-        await tx.product.update({
-          where: { id: update.id },
-          data: { stock: { decrement: update.quantity } },
-        });
-      }
-
       return newOrder;
     });
 
@@ -261,6 +318,26 @@ export async function POST(req: NextRequest) {
           success: false,
           message: error.issues[0]?.message || "Dữ liệu đặt hàng không hợp lệ.",
           errors: error.issues,
+        },
+        { status: 400 }
+      );
+    }
+    if (typeof error?.message === "string" && error.message.startsWith("PRODUCT_INACTIVE:")) {
+      const prodName = error.message.replace("PRODUCT_INACTIVE:", "");
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Sản phẩm "${prodName}" trong giỏ hàng đã ngừng kinh doanh. Vui lòng xóa sản phẩm này khỏi giỏ hàng để tiếp tục đặt hàng.`,
+        },
+        { status: 400 }
+      );
+    }
+    if (typeof error?.message === "string" && error.message.startsWith("INSUFFICIENT_STOCK:")) {
+      const prodName = error.message.replace("INSUFFICIENT_STOCK:", "");
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Sản phẩm "${prodName}" không đủ số lượng tồn kho để thực hiện đơn hàng.`,
         },
         { status: 400 }
       );

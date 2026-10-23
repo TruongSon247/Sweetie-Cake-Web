@@ -1,0 +1,39 @@
+# Báo cáo kiểm toán Sweetie Cake
+
+Ngày rà soát: 22/10/2026. Phạm vi: đọc mã nguồn, chạy test/lint/build và kiểm tra HTTP cục bộ. Không đọc `.env*`; không sửa mã nguồn.
+
+## Phát hiện từ mã nguồn
+
+| ID | Khu vực | Mô tả | Bằng chứng | Mức độ | Cách tái hiện |
+|---|---|---|---|---|---|
+| BUG-SEC-01 | Phân quyền API sản phẩm | `POST /api/products`, `PUT/DELETE /api/products/[id]` chấp nhận quyền admin nếu `x-dev-admin: true`, kể cả khi `NODE_ENV=production`. Trong môi trường dev, `isDev` cũng tự cấp quyền cho mọi request. Middleware bảo vệ trang `/admin`, nhưng không bảo vệ trực tiếp các API này. | `src/app/api/products/route.ts:98-103`; `src/app/api/products/[id]/route.ts:13-18,83-89`; `src/middleware.ts:9-20` | **Nghiêm trọng** | Gửi request không có session tới các endpoint ghi sản phẩm, thêm header `x-dev-admin: true` trên production. Mã cho phép qua kiểm tra quyền trước khi xử lý dữ liệu. Chưa gửi request sửa dữ liệu lên môi trường thật. |
+| BUG-PAY-01 | Thanh toán VietQR / đồng bộ DB | Nút “Bắn Webhook Khớp Lệnh” gửi `x-bypass-signature`, nhưng webhook hiện bắt buộc chữ ký `x-signature`/`x-sweetie-signature`/body signature. Khi request bị từ chối, UI vẫn đánh dấu đã thanh toán trong LocalStorage và hiện toast thành công; trạng thái DB không được cập nhật. | `src/app/orders/[id]/page.tsx:303-345,644-649`; `src/app/api/webhooks/payment/route.ts:30-54`; `src/lib/storage.ts:223-232` | **Nghiêm trọng** | Tạo đơn VietQR chưa thanh toán rồi bấm “Bắn Webhook Khớp Lệnh”. Theo mã, webhook trả 401 vì thiếu chữ ký; nhánh fallback vẫn báo thành công và chỉ sửa LocalStorage. Chưa chạy thao tác trên UI thật. |
+| BUG-DATA-01 | Đặt bánh theo yêu cầu | Nếu POST `/api/custom-cakes` lỗi hoặc trả lỗi, giao diện vẫn lưu yêu cầu giả vào LocalStorage, báo “Gửi yêu cầu thiết kế bánh thành công” và hiển thị mã yêu cầu tự tạo. Admin tải danh sách từ DB trước, nên yêu cầu này không có trong DB và không xuất hiện trên thiết bị khác. | `src/app/custom-cake/page.tsx:163-203`; Admin đọc API rồi fallback LocalStorage tại `src/app/admin/custom-cakes/page.tsx:22-44` | **Nên sửa** | Làm API POST lỗi/không khả dụng rồi gửi form; giao diện vẫn báo thành công dù DB không có bản ghi. Chưa tái hiện thao tác trong trình duyệt. |
+| BUG-DATA-02 | Voucher / giá | Giỏ hàng và endpoint kiểm tra voucher dùng danh sách tĩnh `src/data/coupons.ts`, trong khi Admin tạo/đọc voucher từ Prisma DB. Mã do Admin tạo không thể được áp dụng trong giỏ hàng. API tạo đơn đọc DB, vì vậy nguồn voucher và giao diện tính giảm giá không nhất quán. API tạo đơn cũng chỉ kiểm tra `isActive`, không kiểm tra `expiresAt`. | `src/context/CartContext.tsx:5,89-90,169-172`; `src/app/api/coupons/validate/route.ts:1-19`; `src/app/api/coupons/route.ts:16-23,33-75`; `src/app/api/orders/route.ts:159-179`; `prisma/schema.prisma` model `Coupon` có `expiresAt` | **Nên sửa** | Tạo coupon chỉ trong Admin/DB rồi thử áp dụng ở giỏ; phần giỏ vẫn tra mảng tĩnh. Nếu DB có coupon đã quá hạn nhưng `isActive=true`, đặt hàng vẫn vượt qua điều kiện hiện có. Chưa xác minh dữ liệu DB hiện có coupon hết hạn hay không. |
+| BUG-SEC-02 | Chatbot / PII | GET `/api/chat/session?sessionId=...` không xác thực quyền sở hữu; trả nguyên object `session` gồm `customerPhone` và trả nội dung hội thoại. Client lưu `sessionId` trong LocalStorage, nên người lấy được ID có thể gọi endpoint đọc phiên. | `src/app/api/chat/session/route.ts:7-36`; `src/components/chat/ChatbotWidget.tsx:86,101` | **Nghiêm trọng** | Lấy một `sessionId` hợp lệ rồi gọi GET endpoint bằng cửa sổ không đăng nhập; route trả thông tin phiên và tin nhắn. Chưa gửi request với dữ liệu phiên khách thật. |
+| BUG-DATA-03 | Theo dõi / lịch sử đơn | Khi API lỗi, trang theo dõi đơn rơi về StorageService. Nếu LocalStorage trống/hỏng, StorageService khởi tạo dữ liệu mẫu `INITIAL_ORDERS`; trang lịch sử cũng rơi về LocalStorage nếu API không trả danh sách. Khách có thể thấy trạng thái/đơn mẫu hoặc dữ liệu cũ thay cho DB hiện tại. | `src/app/orders/[id]/page.tsx:174-211`; `src/app/account/orders/page.tsx:28-49`; `src/lib/storage.ts:168-184` | **Nên sửa** | Mở trang khi API đơn hàng lỗi với LocalStorage mới hoặc dữ liệu cache cũ; kiểm tra nội dung có được lấy từ dữ liệu mẫu/cache thay vì DB không. Chưa tái hiện qua trình duyệt. |
+| BUG-STOCK-01 | Checkout / tồn kho | Số lượng tồn được đọc/kiểm tra trước transaction; trong transaction chỉ decrement, không có điều kiện nguyên tử `stock >= quantity`. Hai checkout đồng thời có thể cùng vượt qua kiểm tra tồn rồi cùng trừ kho. | `src/app/api/orders/route.ts:93-153,199-240` | **Nên sửa** | Với test DB riêng, đặt tồn kho 1 và gửi đồng thời hai đơn mỗi đơn số lượng 1; kiểm tra hai đơn có cùng được nhận và tồn kho có xuống âm không. Chưa chạy kiểm tra đồng thời. |
+
+## Đề xuất nâng cấp / phạm vi chưa xác minh
+
+| ID | Khu vực | Đề xuất | Bằng chứng / trạng thái | Mức độ | Cách kiểm tra |
+|---|---|---|---|---|---|
+| UPG-TEST-01 | Test tự động | Bổ sung Playwright E2E cho luồng mua hàng, quản trị đơn và dữ liệu đồng bộ giữa hai browser context; hiện `npm test` chạy 62 bài unit/integration nhưng package chưa khai báo Playwright/E2E. | `package.json:scripts`; hiện có 5 file `tests/*.test.mjs`; không thấy script E2E trong package. | **Cải thiện** | Chạy test e2e mới trên test DB tách biệt, xác nhận browser khách đặt hàng và admin thấy đúng đơn. |
+| UPG-UI-01 | Responsive / accessibility | Kiểm tra trực quan 375/768/1280px, bàn phím, focus, labels, tương phản và trạng thái loading/error/empty. Chưa có bằng chứng kiểm tra trình duyệt/thiết bị thực trong lượt này. | CUA không có browser khả dụng; `npm start` không khởi động được vì cổng 3000 đã có tiến trình khác. HTTP GET cục bộ cho `/`, `/products`, `/api/products` trả 200. | **Cải thiện** | Mở ứng dụng trong trình duyệt, chạy các kích thước yêu cầu và kiểm tra bằng keyboard/axe nếu có. |
+| UPG-AUTH-01 | Xác minh SĐT / chống lạm dụng | Xem xét yêu cầu xác minh đầy đủ số điện thoại thay vì chỉ cần 4 số cuối; cân nhắc rate limit bền vững nếu chạy nhiều instance. Rate limiter hiện tại được triển khai trong bộ nhớ tiến trình. Không tích hợp dịch vụ OTP trả phí trong kế hoạch miễn phí. | `src/app/api/orders/[id]/route.ts:87-104`; `src/lib/rate-limiter.ts` dùng state trong module; hiện test có ca lockout. | **Cải thiện** | API test với số đuôi 4 chữ số, restart/multi-instance chỉ khi triển khai cấu hình như vậy. |
+| UPG-SIM-01 | Email hóa đơn | Hàm email hiện log mô phỏng, không gửi email thật. Đây là giới hạn tính năng cần hiển thị đúng trong tài liệu/giao diện nếu mô phỏng vẫn được giữ. | `src/lib/email/invoice-email.ts:128-147`; trả `simulated: true`. | **Cải thiện** | Gọi hàm và xác nhận kết quả mô phỏng; chưa thử SMTP/dịch vụ email. |
+
+## Kết quả lệnh và kiểm tra đã chạy
+
+| Lệnh / thao tác | Kết quả thật |
+|---|---|
+| `git log --oneline -10` | Đọc được 10 commit gần nhất; HEAD là `da26a3f` (`.`). |
+| `npm test` | Lần đầu bị sandbox chặn tạo worker (`spawn EPERM`); chạy lại ngoài sandbox thành công: **62 pass, 0 fail, 0 skipped**. Test có log mô phỏng email tới console. |
+| `npm run lint` | **Pass**, không có ESLint warning/error. |
+| `npm run build` | Lần đầu bị sandbox chặn worker (`spawn EPERM`); chạy lại ngoài sandbox **pass**, compile và type check thành công, sinh 35/35 trang tĩnh. |
+| `npm start` | Không khởi động được vì `EADDRINUSE` trên cổng 3000. Không dừng tiến trình đang dùng cổng. |
+| HTTP GET localhost:3000 | `/`, `/products`, `/api/products` đều trả **200**. Đây không thay cho thao tác browser/E2E. |
+| Trình duyệt / responsive | Chưa xác minh: môi trường CUA báo không có browser khả dụng. |
+| Git status | Sạch trước khi ghi báo cáo. |
+
+Ghi chú: Build chỉ báo Next.js có nạp `.env.local` và `.env`; nội dung các file này không được mở/đọc/in. Không chạy lệnh phá hủy, không gửi dữ liệu lên GitHub. Lần rà soát này chỉ ghi nhận source và kết quả chạy thật; những tình huống chưa được tái hiện được đánh dấu rõ ở cột tái hiện/trạng thái.

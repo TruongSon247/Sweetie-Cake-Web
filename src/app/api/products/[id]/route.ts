@@ -10,12 +10,14 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
-    const isDev = process.env.NODE_ENV !== "production";
-    const devHeader = req.headers.get("x-dev-admin");
-    const isAdmin = session?.user?.role === "ADMIN" || isDev || devHeader === "true";
+    let session: any = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      session = null;
+    }
 
-    if (!isAdmin) {
+    if (session?.user?.role !== "ADMIN") {
       return NextResponse.json(
         { success: false, message: "Yêu cầu quyền Quản trị viên." },
         { status: 403 }
@@ -48,23 +50,25 @@ export async function DELETE(
 
     const productId = existing.id;
 
-    // Clean up order items referencing this product so the product can be completely deleted
-    await prisma.orderItem.deleteMany({
+    // Check if any customer order items reference this product
+    const orderItemsCount = await prisma.orderItem.count({
       where: { productId },
     });
 
-    // Delete variants first
-    await prisma.cakeVariant.deleteMany({
-      where: { productId },
-    });
-
-    await prisma.product.delete({
+    // Soft-delete / Archive product to protect customer order history and catalog integrity
+    await prisma.product.update({
       where: { id: productId },
+      data: {
+        isActive: false,
+        stock: 0,
+        badge: "Đã ngừng bán",
+      },
     });
 
     return NextResponse.json({
       success: true,
-      message: "Đã xoá sản phẩm bánh thành công!",
+      archived: true,
+      message: "Đã lưu trữ và chuyển sản phẩm sang trạng thái Ngừng kinh doanh.",
     });
   } catch (error) {
     console.error("DELETE /api/products/[id] error:", error);
@@ -80,12 +84,14 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
-    const isDev = process.env.NODE_ENV !== "production";
-    const devHeader = req.headers.get("x-dev-admin");
-    const isAdmin = session?.user?.role === "ADMIN" || isDev || devHeader === "true";
+    let session: any = null;
+    try {
+      session = await getServerSession(authOptions);
+    } catch {
+      session = null;
+    }
 
-    if (!isAdmin) {
+    if (session?.user?.role !== "ADMIN") {
       return NextResponse.json(
         { success: false, message: "Yêu cầu quyền Quản trị viên." },
         { status: 403 }
@@ -118,6 +124,12 @@ export async function PUT(
     if (typeof body.shortDescription === "string") updateData.shortDescription = body.shortDescription.trim();
     if (body.badge !== undefined) updateData.badge = typeof body.badge === "string" ? body.badge.trim() || null : null;
     if (body.badgePosition === "left" || body.badgePosition === "right") updateData.badgePosition = body.badgePosition;
+    if (typeof body.isActive === "boolean") {
+      updateData.isActive = body.isActive;
+      if (body.isActive && existing.badge === "Đã ngừng bán" && body.badge === undefined) {
+        updateData.badge = null;
+      }
+    }
     if (Array.isArray(body.images) && body.images.length > 0) {
       updateData.images = JSON.stringify(body.images);
     } else if (typeof body.image === "string" && body.image.trim()) {
@@ -156,6 +168,16 @@ export async function GET(
     const decodedId = decodeURIComponent(rawId).trim();
     const slugified = slugifyVietnamese(decodedId);
 
+    let isAdmin = false;
+    try {
+      const session = await getServerSession(authOptions);
+      if (session?.user?.role === "ADMIN") {
+        isAdmin = true;
+      }
+    } catch {
+      isAdmin = false;
+    }
+
     // Look up by ID, exact slug, or slugified match
     const dbProduct = await prisma.product.findFirst({
       where: {
@@ -173,6 +195,13 @@ export async function GET(
     });
 
     if (dbProduct) {
+      if (!dbProduct.isActive && !isAdmin) {
+        return NextResponse.json(
+          { success: false, message: "Sản phẩm không tồn tại hoặc đã ngừng kinh doanh." },
+          { status: 404 }
+        );
+      }
+
       let images: string[] = [];
       let ingredients: string[] = [];
       let allergens: string[] = [];
@@ -212,6 +241,7 @@ export async function GET(
           rating: dbProduct.rating,
           reviewCount: dbProduct.reviewCount,
           stock: dbProduct.stock,
+          isActive: dbProduct.isActive,
           variants: dbProduct.variants.map((v: (typeof dbProduct.variants)[number]) => ({
             id: v.id,
             name: v.name,

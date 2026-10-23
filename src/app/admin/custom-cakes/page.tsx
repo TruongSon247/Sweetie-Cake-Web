@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import {
   Palette,
@@ -20,13 +20,15 @@ import { useToast } from "@/context/ToastContext";
 
 export default function AdminCustomCakesPage() {
   const [requests, setRequests] = useState<CustomCakeRequest[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedReq, setSelectedReq] = useState<CustomCakeRequest | null>(null);
   const [quotePrice, setQuotePrice] = useState<number>(0);
   const [quoteStatus, setQuoteStatus] = useState<CustomCakeRequest["status"]>("quoted");
   const [adminNote, setAdminNote] = useState<string>("");
   const toast = useToast();
 
-  const loadRequests = async () => {
+  const loadRequests = useCallback(async () => {
+    setIsLoading(true);
     try {
       const res = await fetch("/api/custom-cakes");
       const data = await res.json();
@@ -37,15 +39,25 @@ export default function AdminCustomCakesPage() {
           createdAt: typeof r.createdAt === "string" ? r.createdAt : new Date(r.createdAt).toISOString(),
         }));
         setRequests(mapped);
-        return;
+      } else {
+        toast.error(
+          "Không thể tải danh sách yêu cầu",
+          data.message || "Vui lòng đăng nhập với tài khoản Quản trị viên."
+        );
+        setRequests([]);
       }
-    } catch {}
-    setRequests(StorageService.getCustomRequests());
-  };
+    } catch (err) {
+      console.error("Error loading custom cake requests:", err);
+      toast.error("Lỗi kết nối", "Không thể tải danh sách yêu cầu từ máy chủ.");
+      setRequests([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
 
   useEffect(() => {
     loadRequests();
-  }, []);
+  }, [loadRequests]);
 
   const openQuoteModal = (req: CustomCakeRequest) => {
     setSelectedReq(req);
@@ -74,7 +86,7 @@ export default function AdminCustomCakesPage() {
           "Cập nhật báo giá thành công!",
           `Mã yêu cầu #${selectedReq.id} đã cập nhật giá: ${formatVND(quotePrice)}`
         );
-        loadRequests();
+        await loadRequests();
         StorageService.updateCustomRequestQuote(
           selectedReq.id,
           Number(quotePrice),
@@ -82,24 +94,12 @@ export default function AdminCustomCakesPage() {
           adminNote
         );
         setSelectedReq(null);
-        return;
+      } else {
+        toast.error("Cập nhật thất bại", data.message || "Lỗi máy chủ khi cập nhật báo giá.");
       }
-    } catch {}
-
-    const updated = StorageService.updateCustomRequestQuote(
-      selectedReq.id,
-      Number(quotePrice),
-      quoteStatus,
-      adminNote
-    );
-
-    if (updated) {
-      loadRequests();
-      setSelectedReq(null);
-      toast.success(
-        "Cập nhật báo giá thành công!",
-        `Mã yêu cầu #${selectedReq.id} đã cập nhật giá: ${formatVND(quotePrice)}`
-      );
+    } catch (err) {
+      console.error("Error saving custom cake quote:", err);
+      toast.error("Lỗi kết nối máy chủ", "Không thể cập nhật báo giá lúc này.");
     }
   };
 
@@ -131,10 +131,16 @@ export default function AdminCustomCakesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {requests.length === 0 ? (
+              {isLoading ? (
                 <tr>
                   <td colSpan={8} className="p-12 text-center text-stone-400">
-                    Chưa có yêu cầu làm bánh nào.
+                    Đang tải danh sách yêu cầu từ máy chủ...
+                  </td>
+                </tr>
+              ) : requests.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-12 text-center text-stone-400">
+                    Chưa có yêu cầu làm bánh nào từ khách hàng.
                   </td>
                 </tr>
               ) : (

@@ -36,10 +36,10 @@ export default function CartPage() {
   const [couponInput, setCouponInput] = useState("");
   const [couponError, setCouponError] = useState("");
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!couponInput.trim()) return;
-    const res = applyCoupon(couponInput);
+    const res = await applyCoupon(couponInput);
     if (!res.success) {
       setCouponError(res.message);
     } else {
@@ -134,7 +134,7 @@ export default function CartPage() {
                   </span>
                   <button
                     onClick={clearCart}
-                    className="text-xs text-stone-400 hover:text-rose-600 transition"
+                    className="text-xs text-stone-400 hover:text-rose-600 transition p-1 rounded-md focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-hidden"
                   >
                     Xoá tất cả
                   </button>
@@ -187,7 +187,7 @@ export default function CartPage() {
                           onClick={() =>
                             updateQuantity(item.id, item.quantity - 1)
                           }
-                          className="p-2 text-stone-500 hover:text-stone-900 transition"
+                          className="p-2 text-stone-500 hover:text-stone-900 transition rounded-l-xl focus-visible:ring-2 focus-visible:ring-bakery-chocolate focus-visible:outline-hidden"
                           aria-label="Giảm số lượng"
                         >
                           <Minus className="w-3.5 h-3.5" />
@@ -199,7 +199,7 @@ export default function CartPage() {
                           onClick={() =>
                             updateQuantity(item.id, item.quantity + 1)
                           }
-                          className="p-2 text-stone-500 hover:text-stone-900 transition"
+                          className="p-2 text-stone-500 hover:text-stone-900 transition rounded-r-xl focus-visible:ring-2 focus-visible:ring-bakery-chocolate focus-visible:outline-hidden"
                           aria-label="Tăng số lượng"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -219,7 +219,7 @@ export default function CartPage() {
 
                       <button
                         onClick={() => removeItem(item.id)}
-                        className="text-stone-400 hover:text-rose-600 transition p-1"
+                        className="text-stone-400 hover:text-rose-600 transition p-1.5 rounded-lg focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-hidden"
                         aria-label="Xoá bánh"
                       >
                         <Trash2 className="w-4 h-4" />

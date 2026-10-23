@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { NextRequest } from "next/server";
 import { prisma } from "../src/lib/prisma.ts";
 import { getHomepageConfig, saveHomepageConfig, resetHomepageConfig, DEFAULT_HOMEPAGE_CONFIG } from "../src/lib/homepage-config.ts";
 import { slugifyVietnamese } from "../src/lib/formatters.ts";
+import { POST as postProduct } from "../src/app/api/products/route.ts";
 
 test("TC-ADMIN-01: Homepage CMS Config - Get, Update & Reset", async () => {
   // 1. Get default config
@@ -400,6 +402,116 @@ test("TC-ADMIN-07: Safe Deletion of Products with OrderItems and Variant History
   await prisma.order.delete({
     where: { id: testOrderId },
   });
+});
+
+test("TC-ADMIN-08: Admin Product Creation - Error handling on server rejection (400, 403) and no fake LocalStorage persistence (DATA-NEW-01)", async () => {
+  // 1. Unauthenticated or Customer session -> 403, no DB record created
+  const timestamp = Date.now();
+  const testCakeName = `Bánh Mẫu Lỗi Test ${timestamp}`;
+  const reqAnon = new NextRequest("http://localhost:3000/api/products", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: testCakeName,
+      categoryId: "banh-sinh-nhat",
+      basePrice: 350000,
+      images: ["/images/cakes/cake-strawberry-shortcake.jpg"],
+      variants: [{ name: "16cm", sizeCm: 16, servings: "4-6 người", priceDelta: 0 }],
+    }),
+  });
+
+  const resAnon = await postProduct(reqAnon);
+  assert.equal(resAnon.status, 403, "Anonymous attempt to create product must return 403");
+  const dataAnon = await resAnon.json();
+  assert.equal(dataAnon.success, false);
+
+  // Verify product does not exist in DB
+  const uncreatedProduct = await prisma.product.findFirst({
+    where: { name: testCakeName },
+  });
+  assert.equal(uncreatedProduct, null, "Failed request must not persist to DB");
+
+  // 2. Mock Admin Session
+  const nextAuth = await import("next-auth/next");
+  const originalGetSession = nextAuth.getServerSession;
+  nextAuth.getServerSession = async () => ({
+    user: { id: "admin-id", role: "ADMIN", name: "Admin Test" },
+  });
+
+  let createdProductId = null;
+  try {
+    // 3. Admin session with invalid payload (missing variants) -> 400 with descriptive error
+    const reqInvalid = new NextRequest("http://localhost:3000/api/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: testCakeName,
+        categoryId: "banh-sinh-nhat",
+        basePrice: 350000,
+        images: ["/images/cakes/cake-strawberry-shortcake.jpg"],
+        variants: [], // Empty variants violates schema min(1)
+      }),
+    });
+
+    const resInvalid = await postProduct(reqInvalid);
+    assert.equal(resInvalid.status, 400, "Invalid payload must return 400");
+    const dataInvalid = await resInvalid.json();
+    assert.equal(dataInvalid.success, false);
+    assert.ok(dataInvalid.message, "Must return descriptive error message to display in toast");
+
+    // 4. Admin session with valid payload -> 200 with success: true and data in DB
+    const validCakeName = `Bánh Chuẩn Admin ${timestamp}`;
+    const reqValid = new NextRequest("http://localhost:3000/api/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: validCakeName,
+        categoryId: "banh-sinh-nhat",
+        basePrice: 420000,
+        images: ["/images/cakes/cake-strawberry-shortcake.jpg"],
+        badge: "Mới Ra Mắt",
+        badgePosition: "left",
+        shortDescription: "Bánh kem tươi cao cấp tạo bởi Admin.",
+        description: "Mô tả chi tiết bánh kem tươi cao cấp tạo bởi Admin.",
+        ingredients: ["Bơ Pháp", "Kem tươi"],
+        allergens: ["Sữa", "Trứng"],
+        storageInstructions: "Bảo quản ngăn mát 2°C - 6°C.",
+        preparationHours: 2,
+        stock: 15,
+        variants: [
+          {
+            name: "Size 16cm (4-6 người)",
+            sizeCm: 16,
+            servings: "4-6 người",
+            priceDelta: 0,
+          },
+        ],
+      }),
+    });
+
+    const resValid = await postProduct(reqValid);
+    assert.equal(resValid.status, 200, "Valid admin product creation must return 200");
+    const dataValid = await resValid.json();
+    assert.equal(dataValid.success, true);
+    assert.ok(dataValid.data?.id, "Created product must return ID");
+    createdProductId = dataValid.data.id;
+
+    // Verify persisted in DB
+    const persisted = await prisma.product.findUnique({
+      where: { id: createdProductId },
+      include: { variants: true },
+    });
+    assert.ok(persisted, "Product must be successfully persisted in SQLite database");
+    assert.equal(persisted.name, validCakeName);
+    assert.equal(persisted.badge, "Mới Ra Mắt");
+    assert.equal(persisted.variants.length, 1);
+  } finally {
+    nextAuth.getServerSession = originalGetSession;
+    if (createdProductId) {
+      await prisma.cakeVariant.deleteMany({ where: { productId: createdProductId } }).catch(() => {});
+      await prisma.product.delete({ where: { id: createdProductId } }).catch(() => {});
+    }
+  }
 });
 
 

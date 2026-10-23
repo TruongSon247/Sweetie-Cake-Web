@@ -19,6 +19,7 @@ export default async function HomePage() {
   let products: Product[] = PRODUCTS;
   try {
     const dbProducts = await prisma.product.findMany({
+      where: { isActive: true },
       include: { variants: true },
       take: 8,
       orderBy: { createdAt: "desc" },

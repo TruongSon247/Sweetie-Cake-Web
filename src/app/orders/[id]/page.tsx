@@ -36,6 +36,7 @@ import {
 } from "@/lib/formatters";
 import { Order, OrderStatus } from "@/lib/types";
 import { useToast } from "@/context/ToastContext";
+import { useAuth } from "@/context/AuthContext";
 
 const ORDER_STEPS: { status: OrderStatus; label: string; desc: string }[] = [
   { status: "pending", label: "Chờ xác nhận", desc: "Đơn hàng đang chờ tiệm tiếp nhận" },
@@ -121,9 +122,12 @@ export default function OrderTrackingPage() {
   const orderId = (params?.id as string)?.toUpperCase();
   const router = useRouter();
   const toast = useToast();
+  const { role } = useAuth();
+  const isAdmin = role === "admin";
 
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isSimulating, setIsSimulating] = useState(false);
   const [requiresPhoneVerification, setRequiresPhoneVerification] =
     useState(false);
   const [phoneInput, setPhoneInput] = useState("");
@@ -171,7 +175,7 @@ export default function OrderTrackingPage() {
 
   const fetchOrder = React.useCallback(
     async (phoneVerify?: string) => {
-      if (!orderId) return;
+      if (!orderId) return false;
       try {
         const url = phoneVerify
           ? `/api/orders/${orderId}?phone=${encodeURIComponent(phoneVerify)}`
@@ -196,19 +200,15 @@ export default function OrderTrackingPage() {
           }
           return true;
         }
-      } catch {
-        // Fallback to localStorage
-      }
 
-      // Fallback: check StorageService
-      const local = StorageService.getOrderById(orderId);
-      if (local) {
-        setOrder(local);
-        setRequiresPhoneVerification(false);
-        return true;
+        // If server returns error or not found, clear order to show 404
+        setOrder(null);
+        return false;
+      } catch (err) {
+        console.error("fetchOrder error:", err);
+        setOrder(null);
+        return false;
       }
-
-      return false;
     },
     [orderId]
   );
@@ -301,48 +301,44 @@ export default function OrderTrackingPage() {
   };
 
   const handleSimulatePayment = async () => {
+    if (!isAdmin) {
+      toast.error("Chức năng mô phỏng thanh toán chỉ khả dụng cho Quản trị viên (ADMIN).");
+      return;
+    }
+
+    if (!order) return;
+
     try {
-      const txId = `SIM_MB_${Date.now()}`;
-      const res = await fetch("/api/webhooks/payment", {
+      setIsSimulating(true);
+      const res = await fetch("/api/admin/simulate-webhook", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-bypass-signature": "true",
         },
         body: JSON.stringify({
-          gateway: "VIETQR",
-          transactionId: txId,
           orderId: order.id,
-          amount: order.totalAmount,
-          currency: "VND",
-          status: "SUCCESS",
+          gateway: "VIETQR",
+          scenario: "SUCCESS",
         }),
       });
 
       const resData = await res.json();
       if (res.ok && resData.success) {
-        setOrder((prev) =>
-          prev
-            ? {
-                ...prev,
-                paymentStatus: "paid",
-                status: "confirmed",
-              }
-            : null
-        );
-        StorageService.updatePaymentStatus(order.id, "paid");
-        StorageService.updateOrderStatus(order.id, "confirmed");
         confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
-        toast.success("Khớp lệnh Webhook thành công!", `Đã xác nhận thanh toán mã GD ${txId}`);
+        toast.success(
+          "Khớp lệnh Webhook thành công!",
+          `Đã xác nhận thanh toán thật trong CSDL cho đơn #${order.id}`
+        );
+        await fetchOrder();
         return;
+      } else {
+        toast.error(resData.message || resData.response?.message || "Không thể giả lập thanh toán lúc này.");
       }
-    } catch {}
-
-    const updated = StorageService.updatePaymentStatus(order.id, "paid");
-    if (updated) {
-      setOrder({ ...updated });
+    } catch {
+      toast.error("Lỗi kết nối khi gửi yêu cầu giả lập webhook.");
+    } finally {
+      setIsSimulating(false);
     }
-    toast.success("Thanh toán thành công!", "Hệ thống đã ghi nhận thanh toán VietQR.");
   };
 
   const handleCancelOrder = async () => {
@@ -441,7 +437,7 @@ export default function OrderTrackingPage() {
               <span>Bảo Vệ Quyền Riêng Tư (PII Protection)</span>
             </div>
             <p className="text-xs text-stone-600 leading-relaxed">
-              Để bảo vệ thông tin cá nhân và tránh người lạ tra cứu mã đơn đoán thông tin, một số trường như họ tên và địa chỉ đã được che mờ. Vui lòng nhập 4 số cuối hoặc toàn bộ số điện thoại nhận hàng để mở khoá toàn bộ.
+              Để bảo vệ thông tin cá nhân và tránh người lạ tra cứu mã đơn đoán thông tin, một số trường như họ tên và địa chỉ đã được che mờ. Vui lòng nhập chính xác số điện thoại nhận hàng (10 chữ số) để mở khoá toàn bộ đơn hàng.
             </p>
             <form onSubmit={handleVerifyPhone} className="flex flex-wrap items-center gap-2 pt-1">
               <input
@@ -641,12 +637,22 @@ export default function OrderTrackingPage() {
                       Đang lắng nghe biến động số dư tự động...
                     </span>
 
-                    <button
-                      onClick={handleSimulatePayment}
-                      className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-[11px] font-bold hover:bg-bakery-chocolate-light transition shadow-warm"
-                    >
-                      Bắn Webhook Khớp Lệnh
-                    </button>
+                    {isAdmin && (
+                      <div className="flex flex-col items-end gap-1">
+                        <button
+                          onClick={handleSimulatePayment}
+                          disabled={isSimulating}
+                          className="px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-[11px] font-bold hover:bg-bakery-chocolate-light transition shadow-warm flex items-center gap-1.5 disabled:opacity-50"
+                          title="Chức năng giả lập dành riêng cho Quản trị viên kiểm tra hệ thống thanh toán tự động"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />
+                          <span>{isSimulating ? "Đang khớp lệnh..." : "[Mô Phỏng Admin] Bắn Webhook Khớp Lệnh"}</span>
+                        </button>
+                        <span className="text-[10px] text-stone-400 italic">
+                          * Môi trường thử nghiệm an toàn (Sandbox simulation)
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 

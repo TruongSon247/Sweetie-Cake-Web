@@ -26,6 +26,7 @@ import { useCart } from "@/context/CartContext";
 import { formatVND } from "@/lib/formatters";
 
 const SESSION_STORAGE_KEY = "sweetie_chat_session_id";
+const TOKEN_STORAGE_KEY = "sweetie_chat_session_token";
 
 const QUICK_PROMPTS = [
   "🎂 Gợi ý bánh sinh nhật 6-8 người ít ngọt",
@@ -82,15 +83,22 @@ export default function ChatbotWidget() {
   const initSession = async () => {
     try {
       let savedSessionId: string | null = null;
+      let savedToken: string | null = null;
       if (typeof window !== "undefined") {
         savedSessionId = localStorage.getItem(SESSION_STORAGE_KEY);
+        savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
       }
 
-      const url = savedSessionId
+      const url = savedSessionId && savedToken
         ? `/api/chat/session?sessionId=${encodeURIComponent(savedSessionId)}`
         : "/api/chat/session";
 
-      const res = await fetch(url);
+      const headers: Record<string, string> = {};
+      if (savedSessionId && savedToken) {
+        headers["x-chat-token"] = savedToken;
+      }
+
+      const res = await fetch(url, { headers });
       const data = await res.json();
 
       if (res.ok && data.success && data.data?.session) {
@@ -99,6 +107,9 @@ export default function ChatbotWidget() {
         setSessionStatus(s.status);
         if (typeof window !== "undefined") {
           localStorage.setItem(SESSION_STORAGE_KEY, s.id);
+          if (data.data.token) {
+            localStorage.setItem(TOKEN_STORAGE_KEY, data.data.token);
+          }
         }
 
         if (Array.isArray(data.data.messages) && data.data.messages.length > 0) {
@@ -113,6 +124,37 @@ export default function ChatbotWidget() {
               createdAt: m.createdAt,
             }))
           );
+        }
+      } else if (res.status === 403 || res.status === 404) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem(SESSION_STORAGE_KEY);
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
+        }
+        const freshRes = await fetch("/api/chat/session");
+        const freshData = await freshRes.json();
+        if (freshRes.ok && freshData.success && freshData.data?.session) {
+          const s = freshData.data.session;
+          setSessionId(s.id);
+          setSessionStatus(s.status);
+          if (typeof window !== "undefined") {
+            localStorage.setItem(SESSION_STORAGE_KEY, s.id);
+            if (freshData.data.token) {
+              localStorage.setItem(TOKEN_STORAGE_KEY, freshData.data.token);
+            }
+          }
+          if (Array.isArray(freshData.data.messages)) {
+            setMessages(
+              freshData.data.messages.map((m: any) => ({
+                id: m.id,
+                sender: m.sender,
+                senderName: m.senderName,
+                role: m.sender === "USER" ? "user" : "assistant",
+                content: m.content,
+                products: m.products,
+                createdAt: m.createdAt,
+              }))
+            );
+          }
         }
       }
     } catch (err) {
@@ -132,7 +174,15 @@ export default function ChatbotWidget() {
 
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/chat/session?sessionId=${encodeURIComponent(sessionId)}`);
+        const savedToken = typeof window !== "undefined" ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+        const headers: Record<string, string> = {};
+        if (savedToken) {
+          headers["x-chat-token"] = savedToken;
+        }
+        const res = await fetch(
+          `/api/chat/session?sessionId=${encodeURIComponent(sessionId)}`,
+          { headers }
+        );
         const data = await res.json();
         if (res.ok && data.success && data.data?.session) {
           const s = data.data.session;
@@ -209,11 +259,17 @@ export default function ChatbotWidget() {
         }
       }
 
+      const savedToken = typeof window !== "undefined" ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (savedToken) {
+        headers["x-chat-token"] = savedToken;
+      }
       const res = await fetch("/api/chat/message", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           sessionId: curSessionId,
+          token: savedToken,
           content: textToSend,
         }),
       });
@@ -274,10 +330,15 @@ export default function ChatbotWidget() {
 
     try {
       setIsRequestingStaff(true);
+      const savedToken = typeof window !== "undefined" ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (savedToken) {
+        headers["x-chat-token"] = savedToken;
+      }
       const res = await fetch("/api/chat/request-staff", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId }),
+        headers,
+        body: JSON.stringify({ sessionId, token: savedToken }),
       });
 
       const data = await res.json();
@@ -309,6 +370,7 @@ export default function ChatbotWidget() {
     try {
       if (typeof window !== "undefined") {
         localStorage.removeItem(SESSION_STORAGE_KEY);
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
       }
       setSessionId(null);
       setSessionStatus("AI_ACTIVE");
@@ -405,15 +467,17 @@ export default function ChatbotWidget() {
 
               <button
                 onClick={handleResetChat}
-                className="p-1.5 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer"
+                className="p-1.5 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer focus-visible:ring-2 focus-visible:ring-white"
                 title="Làm mới đoạn hội thoại"
+                aria-label="Làm mới đoạn hội thoại"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer"
+                className="p-1.5 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer focus-visible:ring-2 focus-visible:ring-white"
                 title="Thu nhỏ cửa sổ chat"
+                aria-label="Thu nhỏ cửa sổ chat"
               >
                 <X className="w-5 h-5" />
               </button>

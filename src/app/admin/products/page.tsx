@@ -36,6 +36,7 @@ export default function AdminProductsPage() {
   const [newBadgePosition, setNewBadgePosition] = useState<"left" | "right">("left");
   const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isRealPhoto = newImage.startsWith("/uploads/");
@@ -101,9 +102,11 @@ export default function AdminProductsPage() {
     }
   };
 
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "archived">("all");
+
   const loadProducts = async () => {
     try {
-      const res = await fetch("/api/products");
+      const res = await fetch("/api/products?includeArchived=true");
       const data = await res.json();
       if (res.ok && data.success && Array.isArray(data.data) && data.data.length > 0) {
         setProducts(data.data);
@@ -116,6 +119,27 @@ export default function AdminProductsPage() {
   useEffect(() => {
     loadProducts();
   }, []);
+
+  const handleRestore = async (productId: string, productName: string) => {
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ isActive: true, stock: 10 }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success("Đã khôi phục sản phẩm thành công!", productName);
+        await loadProducts();
+      } else {
+        toast.error(data.message || "Không thể khôi phục sản phẩm lúc này.");
+      }
+    } catch {
+      toast.error("Lỗi kết nối khi khôi phục sản phẩm.");
+    }
+  };
 
   const openAddModal = () => {
     setEditingProduct(null);
@@ -144,20 +168,17 @@ export default function AdminProductsPage() {
   };
 
   const handleDelete = async (productId: string, productName: string) => {
-    if (confirm(`Bạn có chắc muốn xoá sản phẩm "${productName}" không?`)) {
+    if (confirm(`Bạn có chắc muốn chuyển sản phẩm "${productName}" vào danh sách ngừng kinh doanh không?`)) {
       try {
         const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
           method: "DELETE",
           headers: {
             "Content-Type": "application/json",
-            "x-dev-admin": "true",
           },
         });
         const data = await res.json();
         if (res.ok && data.success) {
-          toast.info(data.message || "Đã xoá bánh khỏi hệ thống", productName);
-          setProducts((prev) => prev.filter((p) => p.id !== productId && p.slug !== productId));
-          StorageService.deleteProduct(productId);
+          toast.info(data.message || "Đã chuyển sản phẩm vào danh sách ngừng bán", productName);
           await loadProducts();
           return;
         } else {
@@ -176,14 +197,14 @@ export default function AdminProductsPage() {
       return;
     }
 
-    if (editingProduct) {
-      // UPDATE EXISTING PRODUCT
-      try {
+    setIsSubmitting(true);
+    try {
+      if (editingProduct) {
+        // UPDATE EXISTING PRODUCT
         const res = await fetch(`/api/products/${editingProduct.id}`, {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
-            "x-dev-admin": "true",
           },
           body: JSON.stringify({
             name: newName.trim(),
@@ -198,103 +219,72 @@ export default function AdminProductsPage() {
           }),
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
           toast.success("Cập nhật bánh thành công!", newName);
-          loadProducts();
+          await loadProducts();
           setIsModalOpen(false);
           return;
         } else {
           toast.error(data.message || "Không thể cập nhật lúc này.");
+          return;
         }
-      } catch {
-        toast.error("Lỗi kết nối khi cập nhật bánh.");
       }
-      return;
-    }
 
-    // CREATE NEW PRODUCT
-    const slug = slugifyVietnamese(newName.trim()) || `cake-${Date.now()}`;
+      // CREATE NEW PRODUCT
+      const newCakePayload = {
+        name: newName.trim(),
+        categoryId: newCategory,
+        basePrice: Number(newPrice),
+        images: [newImage],
+        badge: newBadge.trim() || null,
+        badgePosition: newBadgePosition,
+        shortDescription: newDesc.trim() || "Bánh kem tươi thủ công cao cấp nướng mỗi ngày.",
+        description: newDesc.trim() || "Bánh kem tươi hảo hạng của Sweetie Cake.",
+        ingredients: ["Bơ Pháp", "Kem tươi", "Trứng hữu cơ", "Bột mì thượng hạng"],
+        allergens: ["Sữa", "Trứng", "Gluten"],
+        storageInstructions: "Bảo quản ngăn mát 2°C - 6°C.",
+        preparationHours: 2,
+        stock: Number(newStock),
+        variants: [
+          {
+            name: "Size 14cm (2-4 người)",
+            sizeCm: 14,
+            servings: "2-4 người",
+            priceDelta: 0,
+          },
+          {
+            name: "Size 18cm (6-8 người)",
+            sizeCm: 18,
+            servings: "6-8 người",
+            priceDelta: 120000,
+          },
+        ],
+      };
 
-    const newCakePayload = {
-      name: newName.trim(),
-      categoryId: newCategory,
-      basePrice: Number(newPrice),
-      images: [newImage],
-      badge: newBadge.trim() || null,
-      badgePosition: newBadgePosition,
-      shortDescription: newDesc.trim() || "Bánh kem tươi thủ công cao cấp nướng mỗi ngày.",
-      description: newDesc.trim() || "Bánh kem tươi hảo hạng của Sweetie Cake.",
-      ingredients: ["Bơ Pháp", "Kem tươi", "Trứng hữu cơ", "Bột mì thượng hạng"],
-      allergens: ["Sữa", "Trứng", "Gluten"],
-      storageInstructions: "Bảo quản ngăn mát 2°C - 6°C.",
-      preparationHours: 2,
-      stock: Number(newStock),
-      variants: [
-        {
-          name: "Size 14cm (2-4 người)",
-          sizeCm: 14,
-          servings: "2-4 người",
-          priceDelta: 0,
-        },
-        {
-          name: "Size 18cm (6-8 người)",
-          sizeCm: 18,
-          servings: "6-8 người",
-          priceDelta: 120000,
-        },
-      ],
-    };
-
-    try {
       const res = await fetch("/api/products", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-dev-admin": "true",
         },
         body: JSON.stringify(newCakePayload),
       });
-      const data = await res.json();
+
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         toast.success("Thêm bánh mới thành công!", newName);
-        loadProducts();
+        await loadProducts();
         setIsModalOpen(false);
         return;
+      } else {
+        toast.error(data.message || "Không thể tạo bánh mới lúc này. Vui lòng kiểm tra lại thông tin.");
+        return;
       }
-    } catch {}
-
-    const newCake: Product = {
-      id: `cake-${Date.now()}`,
-      name: newName,
-      slug: slug || `cake-${Date.now()}`,
-      categoryId: newCategory,
-      basePrice: Number(newPrice),
-      images: [newImage],
-      shortDescription: newDesc || "Bánh kem tươi nướng mỗi ngày",
-      description: newDesc || "Bánh kem hảo hạng làm từ nguyên liệu cao cấp",
-      ingredients: ["Bơ Pháp", "Kem tươi", "Trứng hữu cơ"],
-      allergens: ["Sữa", "Trứng"],
-      storageInstructions: "Bảo quản ngăn mát 2°C - 6°C",
-      preparationHours: 2,
-      stock: Number(newStock),
-      variants: [
-        {
-          id: `var-${Date.now()}-1`,
-          name: "Tiêu chuẩn (16cm)",
-          sizeCm: 16,
-          servings: "4-6 người",
-          priceDelta: 0,
-        },
-      ],
-      rating: 5.0,
-      reviewCount: 0,
-    };
-
-    StorageService.saveProduct(newCake);
-    loadProducts();
-    setIsModalOpen(false);
-    toast.success("Thêm bánh mới thành công!", newName);
+    } catch {
+      toast.error("Lỗi kết nối khi gửi yêu cầu lưu sản phẩm. Vui lòng thử lại.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -319,6 +309,40 @@ export default function AdminProductsPage() {
         </button>
       </div>
 
+      {/* Status Filter Tabs */}
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => setStatusFilter("all")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            statusFilter === "all"
+              ? "bg-bakery-chocolate text-white shadow-xs"
+              : "bg-white text-stone-600 border border-stone-200 hover:bg-stone-50"
+          }`}
+        >
+          Tất cả ({products.length})
+        </button>
+        <button
+          onClick={() => setStatusFilter("active")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            statusFilter === "active"
+              ? "bg-emerald-600 text-white shadow-xs"
+              : "bg-white text-stone-600 border border-stone-200 hover:bg-stone-50"
+          }`}
+        >
+          Đang bán ({products.filter((p) => p.isActive !== false).length})
+        </button>
+        <button
+          onClick={() => setStatusFilter("archived")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            statusFilter === "archived"
+              ? "bg-rose-600 text-white shadow-xs"
+              : "bg-white text-stone-600 border border-stone-200 hover:bg-stone-50"
+          }`}
+        >
+          Đã ngừng bán ({products.filter((p) => p.isActive === false).length})
+        </button>
+      </div>
+
       {/* Products Table Card */}
       <div className="bg-white rounded-3xl border border-stone-200/80 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
@@ -326,6 +350,7 @@ export default function AdminProductsPage() {
             <thead>
               <tr className="bg-[#FAF8F5] border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-[11px]">
                 <th className="p-4">Hình Ảnh & Tên Bánh</th>
+                <th className="p-4">Trạng Thái</th>
                 <th className="p-4">Loại Ảnh</th>
                 <th className="p-4">Danh Mục</th>
                 <th className="p-4">Giá Cơ Bản</th>
@@ -335,100 +360,140 @@ export default function AdminProductsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {products.map((p) => {
-                const cat = CATEGORIES.find((c) => c.id === p.categoryId);
-                const isItemRealPhoto = p.images[0]?.startsWith("/uploads/");
-                return (
-                  <tr key={p.id} className="hover:bg-stone-50/60 transition">
-                    <td className="p-4">
-                      <div className="flex items-center gap-3">
-                        <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-stone-100 shrink-0 border border-stone-200">
-                          <Image
-                            src={p.images[0] || "/images/cakes/hero-cake.jpg"}
-                            alt={p.name}
-                            fill
-                            className="object-cover"
-                            sizes="48px"
-                          />
+              {products
+                .filter((p) => {
+                  if (statusFilter === "active") return p.isActive !== false;
+                  if (statusFilter === "archived") return p.isActive === false;
+                  return true;
+                })
+                .map((p) => {
+                  const cat = CATEGORIES.find((c) => c.id === p.categoryId);
+                  const isItemRealPhoto = p.images[0]?.startsWith("/uploads/");
+                  const isActive = p.isActive !== false;
+                  return (
+                    <tr
+                      key={p.id}
+                      className={`hover:bg-stone-50/60 transition ${
+                        !isActive ? "bg-stone-50/40 opacity-75" : ""
+                      }`}
+                    >
+                      <td className="p-4">
+                        <div className="flex items-center gap-3">
+                          <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-stone-100 shrink-0 border border-stone-200">
+                            <Image
+                              src={p.images[0] || "/images/cakes/hero-cake.jpg"}
+                              alt={p.name}
+                              fill
+                              className="object-cover"
+                              sizes="48px"
+                            />
+                          </div>
+                          <div>
+                            <Link
+                              href={`/products/${p.slug}`}
+                              className={`font-bold transition ${
+                                isActive
+                                  ? "text-stone-900 hover:text-bakery-pink"
+                                  : "text-stone-500 line-through"
+                              }`}
+                            >
+                              {p.name}
+                            </Link>
+                            <p className="text-[11px] text-stone-400">
+                              {p.variants?.length || 1} biến thể size
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <Link
-                            href={`/products/${p.slug}`}
-                            className="font-bold text-stone-900 hover:text-bakery-pink transition"
+                      </td>
+
+                      <td className="p-4">
+                        {isActive ? (
+                          <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            <Check className="w-3 h-3 text-emerald-600" />
+                            <span>Đang bán</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            <X className="w-3 h-3 text-rose-600" />
+                            <span>Đã ngừng bán</span>
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="p-4">
+                        {isItemRealPhoto ? (
+                          <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            <Camera className="w-3 h-3 text-amber-600" />
+                            <span>Ảnh thật tại tiệm</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 bg-stone-100 text-stone-600 text-[10px] font-medium px-2 py-0.5 rounded-full">
+                            <ImageIcon className="w-3 h-3 text-stone-400" />
+                            <span>Ảnh minh họa</span>
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="p-4">
+                        <span className="bg-bakery-cream text-bakery-chocolate px-2.5 py-1 rounded-full text-[11px] font-semibold">
+                          {cat?.name || p.categoryId}
+                        </span>
+                      </td>
+
+                      <td className="p-4 font-bold text-bakery-chocolate">
+                        {formatVND(p.basePrice)}
+                      </td>
+
+                      <td className="p-4">
+                        <span
+                          className={`font-semibold ${
+                            p.stock < 10 ? "text-rose-600 font-bold" : "text-stone-700"
+                          }`}
+                        >
+                          {p.stock} cái
+                        </span>
+                        {p.stock < 10 && (
+                          <span className="text-[10px] text-rose-500 block">
+                            Sắp hết bánh
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="p-4 text-stone-600">
+                        ★ {p.rating} ({p.reviewCount})
+                      </td>
+
+                      <td className="p-4 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            onClick={() => openEditModal(p)}
+                            className="p-1.5 rounded-lg text-stone-500 hover:text-bakery-chocolate hover:bg-stone-100 transition cursor-pointer"
+                            title="Chỉnh sửa bánh & ảnh thực tế"
                           >
-                            {p.name}
-                          </Link>
-                          <p className="text-[11px] text-stone-400">
-                            {p.variants?.length || 1} biến thể size
-                          </p>
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          {!isActive ? (
+                            <button
+                              onClick={() => handleRestore(p.id, p.name)}
+                              className="p-1.5 rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
+                              title="Khôi phục kinh doanh bánh này"
+                            >
+                              <Check className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleDelete(p.id, p.name)}
+                              className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                              title="Ngừng bán bánh này"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
-                      </div>
-                    </td>
-
-                    <td className="p-4">
-                      {isItemRealPhoto ? (
-                        <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                          <Camera className="w-3 h-3 text-amber-600" />
-                          <span>Ảnh thật tại tiệm</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 bg-stone-100 text-stone-600 text-[10px] font-medium px-2 py-0.5 rounded-full">
-                          <ImageIcon className="w-3 h-3 text-stone-400" />
-                          <span>Ảnh minh họa</span>
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="p-4">
-                      <span className="bg-bakery-cream text-bakery-chocolate px-2.5 py-1 rounded-full text-[11px] font-semibold">
-                        {cat?.name || p.categoryId}
-                      </span>
-                    </td>
-
-                    <td className="p-4 font-bold text-bakery-chocolate">
-                      {formatVND(p.basePrice)}
-                    </td>
-
-                    <td className="p-4">
-                      <span
-                        className={`font-semibold ${
-                          p.stock < 10 ? "text-rose-600 font-bold" : "text-stone-700"
-                        }`}
-                      >
-                        {p.stock} cái
-                      </span>
-                      {p.stock < 10 && (
-                        <span className="text-[10px] text-rose-500 block">
-                          Sắp hết bánh
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="p-4 text-stone-600">
-                      ★ {p.rating} ({p.reviewCount})
-                    </td>
-
-                    <td className="p-4 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          onClick={() => openEditModal(p)}
-                          className="p-1.5 rounded-lg text-stone-500 hover:text-bakery-chocolate hover:bg-stone-100 transition cursor-pointer"
-                          title="Chỉnh sửa bánh & ảnh thực tế"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(p.id, p.name)}
-                          className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                          title="Xoá bánh"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                      </td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
         </div>
@@ -669,9 +734,10 @@ export default function AdminProductsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm cursor-pointer"
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 rounded-xl bg-bakery-chocolate text-white font-semibold hover:bg-bakery-chocolate-light transition shadow-sm cursor-pointer disabled:opacity-50"
                 >
-                  {editingProduct ? "Lưu Thay Đổi" : "Lưu Sản Phẩm"}
+                  {isSubmitting ? "Đang xử lý..." : editingProduct ? "Lưu Thay Đổi" : "Lưu Sản Phẩm"}
                 </button>
               </div>
             </form>

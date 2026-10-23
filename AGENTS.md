@@ -1,4 +1,4 @@
-﻿# Project Agent Instructions
+# Project Agent Instructions
 
 This folder is a reusable starting point for coursework and personal projects. When copied into a project, treat the copied project files and the user's current request as the source of truth.
 
@@ -30,3 +30,12 @@ Use more than one skill when the work spans their areas. For example, a full-sta
 - Get user confirmation before high-impact actions such as deleting data, production migrations, changing permissions, spending money, or deploying to production.
 - Do not claim something works unless it was actually run or checked. Report commands and real results, including anything that could not be checked.
 - Reply in the user's language. At handoff, summarize what changed, how it was checked, assumptions, and remaining work.
+
+## Phạm vi làm việc hiện tại
+
+- Hệ thống, database, bảo mật và logic nghiệp vụ đã được nghiệm thu ở nhánh `fix/audit-round-2`. Giai đoạn hiện tại chỉ phát triển giao diện (UI/UX, responsive, accessibility).
+- Khi làm giao diện: KHÔNG sửa API routes, `prisma/schema.prisma`, NextAuth/phân quyền, logic tính giá/voucher/tồn kho/thanh toán. Nếu một thay đổi giao diện buộc phải đụng vào các phần đó, dừng và hỏi tôi.
+- Chỉ được quay lại sửa hệ thống khi có lý do cụ thể: lỗi đăng nhập, phân quyền sai, mất dữ liệu, API trả kết quả sai, lỗ hổng bảo mật, hoặc thay đổi giao diện làm hỏng chức năng. Khi đó chỉ sửa phần liên quan: viết test tái hiện, sửa tối thiểu, commit riêng, chạy lại test/lint/build/e2e. Không mở lại toàn bộ audit.
+- Mỗi bước giao diện phải chạy `npm test`, `npm run lint`, `npm run build`, `npm run test:e2e`; test đỏ nghĩa là giao diện đã làm hỏng chức năng, phải sửa trước khi đi tiếp.
+- Không đọc/in/commit `.env*`; không push; không thêm dịch vụ trả phí.
+
