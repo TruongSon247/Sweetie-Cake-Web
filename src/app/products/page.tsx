@@ -147,7 +147,7 @@ function ProductsContent() {
     specialFilter !== "all";
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] py-8 sm:py-12">
+    <div className="min-h-screen bg-bakery-paper py-8 sm:py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-stone-500 mb-6">
@@ -361,7 +361,7 @@ function ProductsContent() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-[#FAF8F5] border border-stone-200 rounded-xl px-3 py-1.5 text-xs text-stone-800 outline-none focus:border-bakery-chocolate cursor-pointer"
+                  className="bg-bakery-paper border border-stone-200 rounded-xl px-3 py-1.5 text-xs text-stone-800 outline-none focus:border-bakery-chocolate cursor-pointer"
                 >
                   <option value="featured">Nổi bật nhất</option>
                   <option value="price-asc">Giá: Thấp đến cao</option>

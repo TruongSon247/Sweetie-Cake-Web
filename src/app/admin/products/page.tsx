@@ -348,7 +348,7 @@ export default function AdminProductsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="bg-[#FAF8F5] border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-[11px]">
+              <tr className="bg-bakery-paper border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-[11px]">
                 <th className="p-4">Hình Ảnh & Tên Bánh</th>
                 <th className="p-4">Trạng Thái</th>
                 <th className="p-4">Loại Ảnh</th>

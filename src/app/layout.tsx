@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/context/ToastContext";
 import { AuthProvider } from "@/context/AuthContext";
@@ -9,6 +10,21 @@ import Footer from "@/components/layout/Footer";
 import CartDrawer from "@/components/layout/CartDrawer";
 import ChatbotWidget from "@/components/chat/ChatbotWidget";
 import JsonLd from "@/components/seo/JsonLd";
+
+const playfair = Playfair_Display({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700", "800"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--font-playfair",
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin", "vietnamese"],
+  weight: ["300", "400", "500", "600", "700", "800"],
+  display: "swap",
+  variable: "--font-jakarta",
+});
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://sweetiecake.vn";
 
@@ -78,11 +94,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className="scroll-smooth">
+    <html
+      lang="vi"
+      className={`scroll-smooth ${playfair.variable} ${jakarta.variable}`}
+    >
       <head>
         <JsonLd type="bakery" />
       </head>
-      <body className="min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 antialiased selection:bg-pink-100 selection:text-stone-900">
+      <body className="min-h-screen flex flex-col bg-bakery-paper text-stone-900 font-sans antialiased selection:bg-bakery-pink-light selection:text-bakery-chocolate">
         <ToastProvider>
           <AuthProvider>
             <CartProvider>

@@ -360,7 +360,7 @@ export default function AdminDashboardPage() {
           {customRequests.slice(0, 4).map((req) => (
             <div
               key={req.id}
-              className="p-4 rounded-2xl bg-[#FAF8F5] border border-stone-200 space-y-2 text-xs"
+              className="p-4 rounded-2xl bg-bakery-paper border border-stone-200 space-y-2 text-xs"
             >
               <div className="flex justify-between items-center">
                 <span className="font-mono font-bold text-bakery-chocolate">

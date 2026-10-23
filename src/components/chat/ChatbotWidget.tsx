@@ -502,7 +502,7 @@ export default function ChatbotWidget() {
           <div
             ref={messagesContainerRef}
             onScroll={handleMessagesScroll}
-            className="flex-1 p-3.5 overflow-y-auto space-y-3 bg-[#FAF8F5]/50 text-xs"
+            className="flex-1 p-3.5 overflow-y-auto space-y-3 bg-bakery-paper/50 text-xs"
           >
             {messages.map((m, idx) => {
               const isUser = m.role === "user" || m.sender === "USER";

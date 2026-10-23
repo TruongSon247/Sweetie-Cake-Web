@@ -29,7 +29,7 @@ export default function AdminLayout({
   // Role Gatekeeper: If role is not admin, show clear authorization barrier
   if (role !== "admin") {
     return (
-      <div className="min-h-screen bg-[#FAF8F5] py-20 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-bakery-paper py-20 flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-stone-200/80 shadow-warm text-center space-y-5">
           <div className="w-16 h-16 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mx-auto">
             <Lock className="w-8 h-8" />
@@ -107,7 +107,7 @@ export default function AdminLayout({
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-bakery-paper flex flex-col lg:flex-row">
       {/* Admin Sidebar */}
       <aside className="w-full lg:w-64 bg-white border-r border-stone-200/80 p-6 flex flex-col justify-between shrink-0">
         <div className="space-y-6">

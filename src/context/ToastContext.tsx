@@ -59,7 +59,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ showToast, success, error, info }}>
       {children}
       {/* Toast Render Container */}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="false"
+        className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+      >
         {toasts.map((toast) => {
           const isSuccess = toast.type === "success";
           const isError = toast.type === "error";
@@ -67,7 +72,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl border shadow-warm transition-all duration-300 transform translate-y-0 opacity-100 ${
+              className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl border shadow-warm animate-in fade-in slide-in-from-bottom-5 duration-200 ${
                 isSuccess
                   ? "bg-white border-emerald-200 text-stone-800"
                   : isError

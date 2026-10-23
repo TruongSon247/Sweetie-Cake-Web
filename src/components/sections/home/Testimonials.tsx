@@ -35,7 +35,7 @@ export default function Testimonials() {
   ];
 
   return (
-    <section className="py-16 lg:py-20 bg-[#FAF8F5]">
+    <section className="py-16 lg:py-20 bg-bakery-paper">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-12">
           <span className="text-bakery-pink text-xs font-bold uppercase tracking-widest block mb-1">

@@ -306,7 +306,7 @@ export default function AdminHomepageCMSPage() {
             </div>
 
             {/* Live Preview Card */}
-            <div className="lg:col-span-5 bg-[#FAF8F5] p-6 rounded-3xl border border-stone-200/80 shadow-xs space-y-4">
+            <div className="lg:col-span-5 bg-bakery-paper p-6 rounded-3xl border border-stone-200/80 shadow-xs space-y-4">
               <div className="flex items-center gap-2 text-stone-500 font-bold text-xs uppercase tracking-wider">
                 <Eye className="w-4 h-4 text-bakery-chocolate" />
                 <span>Xem Trước Giao Diện Banner (Live Preview)</span>

@@ -72,7 +72,7 @@ export default function OrderInvoicePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] py-8 sm:py-12 print:bg-white print:p-0 print:m-0 text-stone-800 font-sans">
+    <div className="min-h-screen bg-bakery-ivory py-8 sm:py-12 print:bg-white print:p-0 print:m-0 text-stone-800 font-sans">
       {/* Action Bar (Hidden on print) */}
       <div className="max-w-3xl mx-auto px-4 mb-6 flex items-center justify-between print:hidden">
         <Link
@@ -131,7 +131,7 @@ export default function OrderInvoicePage() {
         </div>
 
         {/* Customer & Delivery Information Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-[#FAF8F5] p-5 rounded-2xl border border-stone-200/70 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-bakery-paper p-5 rounded-2xl border border-stone-200/70 text-xs">
           <div className="space-y-1.5">
             <h3 className="font-semibold text-stone-400 uppercase tracking-wider text-[10px]">
               Thông Tin Khách Nhận Bánh

@@ -56,7 +56,7 @@ export default function CartPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] py-8 sm:py-12">
+    <div className="min-h-screen bg-bakery-paper py-8 sm:py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-stone-500 mb-6">
@@ -182,7 +182,7 @@ export default function CartPage() {
                     {/* Quantity & Price */}
                     <div className="flex items-center justify-between sm:justify-end gap-6 pt-2 sm:pt-0">
                       {/* Quantity Stepper */}
-                      <div className="flex items-center border border-stone-200 rounded-xl bg-[#FAF8F5]">
+                      <div className="flex items-center border border-stone-200 rounded-xl bg-bakery-paper">
                         <button
                           onClick={() =>
                             updateQuantity(item.id, item.quantity - 1)

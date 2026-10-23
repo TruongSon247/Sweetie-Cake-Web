@@ -51,7 +51,7 @@ export default function CategoryGrid() {
             <Link
               key={category.id}
               href={`/products?category=${category.slug}`}
-              className="group p-5 rounded-2xl bg-[#FAF8F5] border border-stone-200/70 hover:border-bakery-pink/50 hover:bg-white transition-all duration-300 hover:shadow-warm flex flex-col items-center text-center justify-between"
+              className="group p-5 rounded-2xl bg-bakery-paper border border-stone-200/70 hover:border-bakery-pink/50 hover:bg-white transition-all duration-300 hover:shadow-warm flex flex-col items-center text-center justify-between"
             >
               <div className="w-14 h-14 rounded-2xl bg-white group-hover:bg-bakery-pink-light/60 flex items-center justify-center text-bakery-chocolate group-hover:text-bakery-pink transition-colors shadow-xs mb-3">
                 {ICON_MAP[category.iconName] || <Cake className="w-6 h-6" />}

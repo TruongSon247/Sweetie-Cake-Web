@@ -55,7 +55,7 @@ export default function FaqSection() {
               >
                 <button
                   onClick={() => setOpenIndex(isOpen ? null : idx)}
-                  className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 bg-[#FAF8F5] hover:bg-bakery-cream/50 transition font-semibold text-sm sm:text-base text-stone-900"
+                  className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 bg-bakery-paper hover:bg-bakery-cream/50 transition font-semibold text-sm sm:text-base text-stone-900"
                 >
                   <span>{faq.q}</span>
                   <ChevronDown

@@ -24,7 +24,7 @@ export default function HeroSection({ config }: HeroSectionProps) {
   const imageUrl = config?.imageUrl || "/images/cakes/hero-cake.jpg";
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-bakery-cream/70 via-[#FAF8F5] to-[#FAF8F5] pt-8 pb-16 lg:pt-14 lg:pb-24">
+    <section className="relative overflow-hidden bg-gradient-to-b from-bakery-cream/70 via-bakery-paper to-bakery-paper pt-8 pb-16 lg:pt-14 lg:pb-24">
       {/* Decorative ambient background blurs */}
       <div className="absolute top-0 right-0 w-96 h-96 bg-bakery-pink-light/40 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
       <div className="absolute bottom-0 left-0 w-80 h-80 bg-bakery-cream rounded-full blur-2xl pointer-events-none -ml-20" />

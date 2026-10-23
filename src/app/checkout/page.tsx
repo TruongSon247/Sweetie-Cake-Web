@@ -51,7 +51,7 @@ export default function CheckoutPage() {
   // If cart is empty, redirect or prompt
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-[#FAF8F5] py-16 text-center">
+      <div className="min-h-screen bg-bakery-paper py-16 text-center">
         <div className="max-w-md mx-auto bg-white p-8 rounded-3xl border border-stone-200/80 shadow-xs space-y-4">
           <div className="w-16 h-16 rounded-full bg-bakery-cream flex items-center justify-center text-bakery-chocolate mx-auto">
             <ShoppingBag className="w-8 h-8 opacity-40" />
@@ -203,7 +203,7 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] py-8 sm:py-12">
+    <div className="min-h-screen bg-bakery-paper py-8 sm:py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-stone-500 mb-6">

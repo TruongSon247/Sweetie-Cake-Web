@@ -71,7 +71,7 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] py-12 sm:py-20 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-bakery-paper py-12 sm:py-20 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-10 border border-stone-200/80 shadow-warm space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">

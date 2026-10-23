@@ -261,7 +261,7 @@ export default function OrderTrackingPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FAF8F5] py-20 text-center">
+      <div className="min-h-screen bg-bakery-paper py-20 text-center">
         <p className="text-sm text-stone-500">Đang tải thông tin đơn hàng...</p>
       </div>
     );
@@ -269,7 +269,7 @@ export default function OrderTrackingPage() {
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-[#FAF8F5] py-16 text-center">
+      <div className="min-h-screen bg-bakery-paper py-16 text-center">
         <div className="max-w-md mx-auto bg-white p-8 rounded-3xl border border-stone-200/80 shadow-xs space-y-4">
           <AlertCircle className="w-12 h-12 text-rose-500 mx-auto" />
           <h2 className="font-serif text-xl font-bold text-stone-900">
@@ -378,7 +378,7 @@ export default function OrderTrackingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] py-8 sm:py-12 print:bg-white print:p-0">
+    <div className="min-h-screen bg-bakery-paper py-8 sm:py-12 print:bg-white print:p-0">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Top Header Card */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">

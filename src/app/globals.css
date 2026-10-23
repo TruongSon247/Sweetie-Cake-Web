@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,19 +5,38 @@
 :root {
   --color-primary: #3D2314;
   --color-cream: #FAF6F0;
+  --color-paper: #FAF8F5;
+  --color-sand: #D4A373;
   --color-pink: #D9777F;
   --color-charcoal: #231F20;
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: #231F20;
-  background-color: #FAF8F5;
+  font-family: var(--font-jakarta), 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--color-charcoal);
+  background-color: var(--color-paper);
   overflow-x: hidden;
 }
 
 h1, h2, h3, .font-serif {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: var(--font-playfair), 'Playfair Display', Georgia, serif;
+}
+
+/* Accessible focus-visible ring for keyboard navigation */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid rgba(217, 119, 127, 0.75);
+  outline-offset: 2px;
+}
+
+/* Compatibility shim for Tailwind v4 outline-hidden used in legacy components */
+.outline-hidden {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 /* Custom scrollbar */
@@ -29,20 +46,163 @@ h1, h2, h3, .font-serif {
 }
 
 ::-webkit-scrollbar-track {
-  background: #FAF6F0;
+  background: var(--color-cream);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D4A373;
+  background: var(--color-sand);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3D2314;
+  background: var(--color-primary);
 }
 
 /* Custom selection */
 ::selection {
   background: #F7E6E8;
   color: #3D2314;
+}
+
+/* ==========================================================================
+   Warm Luxury Bakery Animation System
+   Rules:
+   - Only animate transform & opacity (150ms - 500ms)
+   - End state is always transform: none with animation-fill-mode: backwards
+     so finished animations never leave a transform containing block
+   ========================================================================== */
+
+@keyframes sweetie-enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(
+        var(--tw-enter-translate-x, 0),
+        var(--tw-enter-translate-y, 0),
+        0
+      )
+      scale3d(
+        var(--tw-enter-scale, 1),
+        var(--tw-enter-scale, 1),
+        var(--tw-enter-scale, 1)
+      );
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sweetie-page-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sweetie-reveal-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sweetie-cart-bump {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: scale3d(1.2, 1.2, 1);
+  }
+  75% {
+    transform: scale3d(0.94, 0.94, 1);
+  }
+}
+
+.animate-in {
+  animation-name: sweetie-enter;
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: backwards;
+}
+
+.animate-in.duration-150 {
+  animation-duration: 150ms;
+}
+
+.animate-in.duration-200 {
+  animation-duration: 200ms;
+}
+
+.animate-in.duration-300 {
+  animation-duration: 300ms;
+}
+
+.animate-in.duration-500 {
+  animation-duration: 500ms;
+}
+
+.fade-in {
+  --tw-enter-opacity: 0;
+}
+
+.fade-in-50 {
+  --tw-enter-opacity: 0.5;
+}
+
+.zoom-in-95 {
+  --tw-enter-scale: 0.95;
+}
+
+.slide-in-from-top-2 {
+  --tw-enter-translate-y: -0.5rem;
+}
+
+.slide-in-from-bottom-5 {
+  --tw-enter-translate-y: 1.25rem;
+}
+
+.slide-in-from-right {
+  --tw-enter-translate-x: 100%;
+}
+
+/* Page transition: opacity ONLY, no transform */
+.animate-page-enter {
+  animation: sweetie-page-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Scroll reveal: ends at transform: none with backwards fill-mode */
+.animate-reveal {
+  animation: sweetie-reveal-up 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Cart icon bounce micro-interaction */
+.animate-cart-bump {
+  animation: sweetie-cart-bump 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .reveal-pending {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

@@ -73,7 +73,7 @@ export default function AccountOrdersPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] py-8 sm:py-12">
+    <div className="min-h-screen bg-bakery-paper py-8 sm:py-12">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-stone-500">
@@ -100,7 +100,7 @@ export default function AccountOrdersPage() {
           {/* Quick Lookup form for guests */}
           <form
             onSubmit={handleLookupSubmit}
-            className="flex items-center gap-2 bg-[#FAF8F5] p-2 rounded-2xl border border-stone-200"
+            className="flex items-center gap-2 bg-bakery-paper p-2 rounded-2xl border border-stone-200"
           >
             <input
               type="text"
@@ -255,7 +255,7 @@ export default function AccountOrdersPage() {
                       ))}
                     </div>
 
-                    <div className="flex flex-col md:items-end justify-center text-xs space-y-1 bg-[#FAF8F5] p-4 rounded-2xl md:bg-transparent md:p-0">
+                    <div className="flex flex-col md:items-end justify-center text-xs space-y-1 bg-bakery-paper p-4 rounded-2xl md:bg-transparent md:p-0">
                       <p className="text-stone-500">
                         Giao đến: <strong>{order.delivery.address}</strong>
                       </p>

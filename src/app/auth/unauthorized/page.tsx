@@ -7,7 +7,7 @@ import { signOut } from "next-auth/react";
 
 export default function UnauthorizedPage() {
   return (
-    <div className="min-h-screen bg-[#FAF8F5] py-20 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-bakery-paper py-20 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-stone-200/80 shadow-warm text-center space-y-5">
         <div className="w-16 h-16 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center mx-auto">
           <ShieldAlert className="w-8 h-8" />

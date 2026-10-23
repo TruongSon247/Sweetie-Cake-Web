@@ -119,7 +119,7 @@ export default function AdminCustomCakesPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="bg-[#FAF8F5] border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-[11px]">
+              <tr className="bg-bakery-paper border-b border-stone-200 text-stone-500 font-semibold uppercase tracking-wider text-[11px]">
                 <th className="p-4">Mã & Ngày Gửi</th>
                 <th className="p-4">Khách Hàng & Liên Hệ</th>
                 <th className="p-4">Dịp & Quy Mô Bánh</th>
@@ -277,7 +277,7 @@ export default function AdminCustomCakesPage() {
             </div>
 
             <form onSubmit={handleSaveQuote} className="space-y-4 text-xs">
-              <div className="p-3 rounded-2xl bg-[#FAF8F5] border space-y-1.5 text-stone-600">
+              <div className="p-3 rounded-2xl bg-bakery-paper border space-y-1.5 text-stone-600">
                 <p>
                   Khách hàng: <strong>{selectedReq.customerName}</strong> &bull; SĐT:{" "}
                   <strong>{selectedReq.customerPhone}</strong>

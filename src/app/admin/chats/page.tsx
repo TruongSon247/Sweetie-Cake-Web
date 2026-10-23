@@ -297,7 +297,7 @@ export default function AdminLiveChatPage() {
       {/* Main Chat Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[750px] bg-white rounded-3xl border border-stone-200/80 shadow-xs overflow-hidden">
         {/* Left Column: Sessions List (4 cols) */}
-        <div className="lg:col-span-4 border-r border-stone-200/80 flex flex-col h-full bg-[#FAF8F5]/60">
+        <div className="lg:col-span-4 border-r border-stone-200/80 flex flex-col h-full bg-bakery-paper/60">
           {/* Filter Bar */}
           <div className="p-3.5 border-b border-stone-200/80 space-y-2 bg-white">
             <div className="flex items-center justify-between text-xs font-semibold text-stone-700">
@@ -431,7 +431,7 @@ export default function AdminLiveChatPage() {
           {currentSession ? (
             <>
               {/* Chat Session Header */}
-              <div className="p-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F5]/80">
+              <div className="p-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2 bg-bakery-paper/80">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-bakery-chocolate text-bakery-gold flex items-center justify-center font-bold text-sm shadow-xs">
                     {currentSession.status === "WAITING_STAFF" ? "🛎️" : "👨‍🍳"}
@@ -489,7 +489,7 @@ export default function AdminLiveChatPage() {
               <div
                 ref={messagesContainerRef}
                 onScroll={handleMessagesScroll}
-                className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FAF8F5]/30"
+                className="flex-1 overflow-y-auto p-4 space-y-4 bg-bakery-paper/30"
               >
                 {isLoadingMessages && messages.length === 0 ? (
                   <div className="text-center text-xs text-stone-400 py-12">Đang tải cuộc trò chuyện...</div>
