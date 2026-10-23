@@ -1,0 +1,373 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="100%" height="auto" aria-labelledby="svgTitle svgDesc" role="img">
+  <title id="svgTitle">Sơ Đồ Kiến Trúc Hệ Thống &amp; Luồng Dữ Liệu Động Sweetie Cake</title>
+  <desc id="svgDesc">Sơ đồ tương tác đa tầng biểu diễn luồng dữ liệu giữa Trình duyệt khách hàng, Quản trị viên, Next.js 14 App Router, Logic nghiệp vụ, SQLite Prisma và Google Gemini AI.</desc>
+
+  <defs>
+    <!-- Gradients -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdfa" class="bg-grad-1" />
+      <stop offset="100%" stop-color="#f5ede2" class="bg-grad-2" />
+    </linearGradient>
+
+    <linearGradient id="clientGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#fdf6ec" />
+    </linearGradient>
+
+    <linearGradient id="appGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#fbf4ea" />
+    </linearGradient>
+
+    <linearGradient id="dbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f4eee4" />
+    </linearGradient>
+
+    <linearGradient id="aiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fcf8f2" />
+      <stop offset="100%" stop-color="#f5e8d8" />
+    </linearGradient>
+
+    <!-- Drop Shadows -->
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#4a2c11" flood-opacity="0.08" />
+    </filter>
+    <filter id="glowGreen" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+    <filter id="glowGold" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <!-- Markers -->
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#2a9d8f" />
+    </marker>
+    <marker id="arrow-gold" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#d4a373" />
+    </marker>
+    <marker id="arrow-coral" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#e76f51" />
+    </marker>
+    <marker id="arrow-berry" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#8338ec" />
+    </marker>
+    <marker id="arrow-brown" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#4a2c11" />
+    </marker>
+  </defs>
+
+  <style>
+    <![CDATA[
+    /* Typography & Warm Luxury Bakery Theme */
+    text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .title-main { font-family: Georgia, "Playfair Display", serif; font-weight: bold; fill: #4a2c11; font-size: 24px; }
+    .title-sub { fill: #8c6d48; font-size: 13px; font-weight: 500; }
+    .tier-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; fill: #a07855; }
+    .card-title { font-weight: 700; font-size: 14px; fill: #4a2c11; }
+    .card-subtitle { font-size: 11px; fill: #6e5540; }
+    .badge-text { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* Connection Lines */
+    .flow-line { fill: none; stroke-width: 2.2; stroke-linecap: round; opacity: 0.75; }
+    .flow-customer { stroke: #2a9d8f; }
+    .flow-admin { stroke: #d4a373; }
+    .flow-payment { stroke: #e76f51; }
+    .flow-ai { stroke: #8338ec; }
+    .flow-db { stroke: #4a2c11; stroke-dasharray: 4 3; }
+
+    /* Moving Packets */
+    .packet { filter: drop-shadow(0 2px 4px rgba(0,0,0,0.25)); }
+    .packet-green { fill: #2a9d8f; }
+    .packet-gold { fill: #d4a373; }
+    .packet-coral { fill: #e76f51; }
+    .packet-purple { fill: #8338ec; }
+    .packet-brown { fill: #4a2c11; }
+
+    /* Dark Mode Overrides */
+    @media (prefers-color-scheme: dark) {
+      .bg-grad-1 { stop-color: #1e150f !important; }
+      .bg-grad-2 { stop-color: #120c08 !important; }
+      .title-main { fill: #fceddb !important; }
+      .title-sub { fill: #d8b48f !important; }
+      .tier-label { fill: #cca785 !important; }
+      .box-bg { fill: #271d15 !important; stroke: #4e3825 !important; }
+      .card-title { fill: #faebd7 !important; }
+      .card-subtitle { fill: #cbb49e !important; }
+      .box-highlight { fill: #342419 !important; }
+      .legend-bg { fill: #201710 !important; stroke: #453220 !important; }
+    }
+
+    /* Accessibility: Respect Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      .packet, animateMotion, animate {
+        display: none !important;
+        animation: none !important;
+      }
+      .flow-line {
+        stroke-dasharray: none !important;
+      }
+    }
+    ]]>
+  </style>
+
+  <!-- Background Canvas -->
+  <rect width="1200" height="800" rx="20" fill="url(#bgGrad)" stroke="#e8dbc8" stroke-width="1.5" />
+
+  <!-- ==================== HEADER ==================== -->
+  <g transform="translate(40, 42)">
+    <circle cx="16" cy="16" r="16" fill="#4a2c11" />
+    <path d="M10 18 Q16 10 22 18 Q16 23 10 18 Z" fill="#f7e7ce" />
+    <circle cx="16" cy="14" r="2.5" fill="#f7e7ce" />
+    <text x="44" y="16" class="title-main">SWEETIE CAKE — KIẾN TRÚC HỆ THỐNG &amp; LUỒNG DỮ LIỆU ĐỘNG</text>
+    <text x="44" y="34" class="title-sub">Boutique Pâtisserie • Next.js 14 App Router • SQLite Prisma Engine • Gemini 1.5 Flash Tool Calling • VietQR EMVCo</text>
+  </g>
+
+  <!-- ==================== TIER 1: CLIENT PRESENTATION (Trình duyệt) ==================== -->
+  <text x="50" y="105" class="tier-label">TẦNG TRÌNH DUYỆT (CLIENT BROWSERS &amp; STOREFRONT)</text>
+
+  <!-- Khách Hàng (Customer Browser) -->
+  <g id="node-customer" transform="translate(60, 118)">
+    <rect width="240" height="110" rx="14" fill="url(#clientGrad)" class="box-bg" stroke="#d5beaa" stroke-width="1.5" filter="url(#shadow)" />
+    <rect x="12" y="12" width="28" height="28" rx="7" fill="#2a9d8f" opacity="0.15" />
+    <circle cx="26" cy="23" r="5" fill="#2a9d8f" />
+    <path d="M19 33 C19 28, 33 28, 33 33" fill="none" stroke="#2a9d8f" stroke-width="2" />
+    <text x="48" y="27" class="card-title">Khách Hàng (Customer)</text>
+    <text x="48" y="42" class="card-subtitle">Desktop Chrome / Mobile Safari 375px</text>
+    <line x1="15" y1="50" x2="225" y2="50" stroke="#f0e2d3" stroke-width="1" />
+    <text x="16" y="68" class="card-subtitle">• Duyệt bánh, Custom Cake, Giỏ hàng</text>
+    <text x="16" y="84" class="card-subtitle">• Chatbot tư vấn, Đặt hàng &amp; VietQR</text>
+    <text x="16" y="100" class="card-subtitle">• Tra cứu đơn che PII &amp; Polling realtime</text>
+  </g>
+
+  <!-- Quản Trị Viên (Admin Portal) -->
+  <g id="node-admin" transform="translate(60, 252)">
+    <rect width="240" height="110" rx="14" fill="url(#clientGrad)" class="box-bg" stroke="#d5beaa" stroke-width="1.5" filter="url(#shadow)" />
+    <rect x="12" y="12" width="28" height="28" rx="7" fill="#d4a373" opacity="0.2" />
+    <rect x="20" y="19" width="12" height="10" rx="2" fill="none" stroke="#a06830" stroke-width="1.8" />
+    <path d="M23 19 V16 A3 3 0 0 1 29 16 V19" fill="none" stroke="#a06830" stroke-width="1.8" />
+    <text x="48" y="27" class="card-title">Quản Trị Viên (Admin)</text>
+    <text x="48" y="42" class="card-subtitle">Trung tâm quản lý /admin</text>
+    <line x1="15" y1="50" x2="225" y2="50" stroke="#f0e2d3" stroke-width="1" />
+    <text x="16" y="68" class="card-subtitle">• Duyệt đơn, cập nhật State Machine</text>
+    <text x="16" y="84" class="card-subtitle">• Soft delete / Re-active bánh, Voucher</text>
+    <text x="16" y="100" class="card-subtitle">• Bắn Webhook mô phỏng &amp; Chat CSKH</text>
+  </g>
+
+  <!-- ==================== TIER 2: GATEWAY & EDGE (Middleware & NextAuth) ==================== -->
+  <text x="360" y="105" class="tier-label">TẦNG EDGE GATEWAY &amp; BẢO MẬT</text>
+
+  <g id="node-edge" transform="translate(360, 118)">
+    <rect width="200" height="244" rx="14" fill="url(#appGrad)" class="box-bg" stroke="#cbb49e" stroke-width="1.5" filter="url(#shadow)" />
+    <rect x="14" y="14" width="30" height="30" rx="8" fill="#4a2c11" />
+    <path d="M24 23 L34 29 L24 35 Z" fill="#f7e7ce" />
+    <text x="52" y="30" class="card-title">Edge Middleware</text>
+    <text x="52" y="44" class="card-subtitle">src/middleware.ts</text>
+    <line x1="15" y1="55" x2="185" y2="55" stroke="#eedfcb" stroke-width="1" />
+
+    <!-- Feature badges -->
+    <rect x="14" y="66" width="172" height="40" rx="6" fill="#fcf8f2" class="box-highlight" stroke="#e8dbc8" />
+    <text x="22" y="82" class="card-title" style="font-size:12px;">RBAC Guard: /admin</text>
+    <text x="22" y="96" class="card-subtitle">Chặn CUSTOMER &#8594; 403 / unauth</text>
+
+    <rect x="14" y="116" width="172" height="40" rx="6" fill="#fcf8f2" class="box-highlight" stroke="#e8dbc8" />
+    <text x="22" y="132" class="card-title" style="font-size:12px;">NextAuth (JWT)</text>
+    <text x="22" y="146" class="card-subtitle">Session 30 ngày • bcrypt salt</text>
+
+    <rect x="14" y="166" width="172" height="40" rx="6" fill="#fcf8f2" class="box-highlight" stroke="#e8dbc8" />
+    <text x="22" y="182" class="card-title" style="font-size:12px;">Rate Limiter (IP/Action)</text>
+    <text x="22" y="196" class="card-subtitle">Chống brute force SĐT &amp; spam</text>
+
+    <rect x="14" y="214" width="172" height="22" rx="4" fill="#e76f51" opacity="0.12" />
+    <text x="20" y="229" fill="#b84328" class="badge-text">FAIL-CLOSED BY DEFAULT</text>
+  </g>
+
+  <!-- ==================== TIER 3: NEXT.JS APP ROUTER & API ==================== -->
+  <text x="610" y="105" class="tier-label">TẦNG ỨNG DỤNG &amp; 25 API ROUTE HANDLERS</text>
+
+  <g id="node-api" transform="translate(610, 118)">
+    <rect width="250" height="244" rx="14" fill="url(#appGrad)" class="box-bg" stroke="#cbb49e" stroke-width="1.5" filter="url(#shadow)" />
+    <rect x="14" y="14" width="30" height="30" rx="8" fill="#d4a373" />
+    <text x="24" y="34" fill="#ffffff" font-weight="900" font-size="14">API</text>
+    <text x="52" y="30" class="card-title">Next.js 14 App Router</text>
+    <text x="52" y="44" class="card-subtitle">35 Pages &amp; 25 API Handlers</text>
+    <line x1="15" y1="55" x2="235" y2="55" stroke="#eedfcb" stroke-width="1" />
+
+    <text x="16" y="74" class="card-title" style="font-size:12px; fill:#2a9d8f;">1. Core Storefront API</text>
+    <text x="16" y="90" class="card-subtitle">• POST /api/orders (Zod + Calc)</text>
+    <text x="16" y="105" class="card-subtitle">• GET /api/products (isActive=true)</text>
+
+    <text x="16" y="128" class="card-title" style="font-size:12px; fill:#d4a373;">2. Admin &amp; Control API</text>
+    <text x="16" y="144" class="card-subtitle">• PATCH /api/orders/[id]/status</text>
+    <text x="16" y="159" class="card-subtitle">• DELETE /api/products/[id] (Soft-del)</text>
+
+    <text x="16" y="182" class="card-title" style="font-size:12px; fill:#e76f51;">3. Webhook &amp; Payment</text>
+    <text x="16" y="198" class="card-subtitle">• POST /api/webhooks/payment</text>
+    <text x="16" y="213" class="card-subtitle">• POST /api/admin/simulate-webhook</text>
+
+    <text x="16" y="235" class="card-title" style="font-size:11.5px; fill:#8338ec;">4. AI /api/ai/chat &amp; Header Chat Token</text>
+  </g>
+
+  <!-- ==================== TIER 4: BUSINESS LOGIC & SERVICES ==================== -->
+  <text x="60" y="405" class="tier-label">TẦNG LOGIC NGHIỆP VỤ LÕI (CORE SERVICES &amp; LIB)</text>
+
+  <!-- Service 1: Pricing, Coupon, Stock -->
+  <g id="node-service-order" transform="translate(60, 418)">
+    <rect width="250" height="120" rx="12" fill="url(#clientGrad)" class="box-bg" stroke="#d5beaa" stroke-width="1.5" filter="url(#shadow)" />
+    <text x="16" y="28" class="card-title">Bộ Tính Giá &amp; Tồn Kho Atomic</text>
+    <text x="16" y="44" class="card-subtitle">src/app/api/orders/route.ts</text>
+    <line x1="15" y1="52" x2="235" y2="52" stroke="#f0e2d3" stroke-width="1" />
+    <text x="16" y="70" class="card-subtitle">• Server tính giá 100% (bỏ qua client price)</text>
+    <text x="16" y="86" class="card-subtitle">• Trừ kho có điều kiện (stock &gt;= qty)</text>
+    <text x="16" y="102" class="card-subtitle">• Snapshot giá &amp; option vào OrderItem</text>
+  </g>
+
+  <!-- Service 2: Payment, Webhook, State Machine -->
+  <g id="node-service-payment" transform="translate(330, 418)">
+    <rect width="250" height="120" rx="12" fill="url(#clientGrad)" class="box-bg" stroke="#d5beaa" stroke-width="1.5" filter="url(#shadow)" />
+    <text x="16" y="28" class="card-title">VietQR &amp; State Machine</text>
+    <text x="16" y="44" class="card-subtitle">src/lib/payment/* &amp; signature.ts</text>
+    <line x1="15" y1="52" x2="235" y2="52" stroke="#f0e2d3" stroke-width="1" />
+    <text x="16" y="70" class="card-subtitle">• Chuỗi NAPAS EMVCo CRC-16 chuẩn</text>
+    <text x="16" y="86" class="card-subtitle">• Xác thực HMAC-SHA256 constant-time</text>
+    <text x="16" y="102" class="card-subtitle">• Idempotency key chống thanh toán đúp</text>
+  </g>
+
+  <!-- Service 3: AI Engine, Vector Search & RAG -->
+  <g id="node-service-ai" transform="translate(600, 418)">
+    <rect width="260" height="120" rx="12" fill="url(#aiGrad)" class="box-bg" stroke="#c9b29e" stroke-width="1.5" filter="url(#shadow)" />
+    <text x="16" y="28" class="card-title" style="fill:#581c87;">AI Provider &amp; Hybrid Vector</text>
+    <text x="16" y="44" class="card-subtitle">src/lib/ai/* (RAG, Tools, Fallback)</text>
+    <line x1="15" y1="52" x2="245" y2="52" stroke="#ecdac9" stroke-width="1" />
+    <text x="16" y="70" class="card-subtitle">• Sanitizer ẩn SĐT &amp; email trước khi gửi</text>
+    <text x="16" y="86" class="card-subtitle">• Không gian 16 chiều Cosine + Keyword</text>
+    <text x="16" y="102" class="card-subtitle">• Tự động Fallback khi 429 quota/lỗi mạng</text>
+  </g>
+
+  <!-- ==================== TIER 5: DATA PERSISTENCE & EXTERNAL ==================== -->
+  <text x="910" y="105" class="tier-label">TẦNG DATABASE &amp; TÍCH HỢP NGOÀI</text>
+
+  <!-- SQLite Database & Prisma -->
+  <g id="node-db" transform="translate(910, 118)">
+    <rect width="240" height="244" rx="14" fill="url(#dbGrad)" class="box-bg" stroke="#4a2c11" stroke-width="1.8" filter="url(#shadow)" />
+    <rect x="14" y="14" width="30" height="30" rx="8" fill="#4a2c11" />
+    <ellipse cx="29" cy="24" rx="9" ry="3.5" fill="#f7e7ce" />
+    <path d="M20 24 V33 C20 35, 38 35, 38 33 V24" fill="none" stroke="#f7e7ce" stroke-width="1.5" />
+    <text x="52" y="30" class="card-title">Prisma ORM &amp; SQLite</text>
+    <text x="52" y="44" class="card-subtitle">prisma/dev.db (Cô lập test.db)</text>
+    <line x1="15" y1="55" x2="225" y2="55" stroke="#d5beaa" stroke-width="1" />
+
+    <text x="16" y="74" class="card-title" style="font-size:12px;">7 Bảng Dữ Liệu Thực Tế:</text>
+    <text x="16" y="92" class="card-subtitle">• Product: 6 bánh mẫu (isActive, stock)</text>
+    <text x="16" y="108" class="card-subtitle">• CakeVariant: Biến thể size &amp; delta giá</text>
+    <text x="16" y="124" class="card-subtitle">• Order &amp; OrderItem (Snapshot 100%)</text>
+    <text x="16" y="140" class="card-subtitle">• Coupon: 5 mã ưu đãi SQLite</text>
+    <text x="16" y="156" class="card-subtitle">• PaymentTransaction: Idempotency log</text>
+    <text x="16" y="172" class="card-subtitle">• CustomCakeRequest: Ghi chú thiết kế</text>
+    <text x="16" y="188" class="card-subtitle">• ChatSession &amp; ChatMessage</text>
+    <rect x="16" y="206" width="208" height="24" rx="5" fill="#2a9d8f" opacity="0.12" />
+    <text x="24" y="222" fill="#1b635b" class="badge-text">TRANSACTION ATOMIC ISOLATION</text>
+  </g>
+
+  <!-- External Services (Google Gemini & Bank Simulator) -->
+  <g id="node-external" transform="translate(910, 418)">
+    <rect width="240" height="120" rx="12" fill="url(#clientGrad)" class="box-bg" stroke="#cbb49e" stroke-width="1.5" filter="url(#shadow)" />
+    <text x="16" y="28" class="card-title">Dịch Vụ Ngoại Vi</text>
+    <text x="16" y="44" class="card-subtitle">AI &amp; Đối Tác Thanh Toán</text>
+    <line x1="15" y1="52" x2="225" y2="52" stroke="#f0e2d3" stroke-width="1" />
+    <text x="16" y="70" class="card-subtitle">• Google Gemini 1.5 Flash (Cloud API)</text>
+    <text x="16" y="86" class="card-subtitle">• VietQR QuickLink (img.vietqr.io)</text>
+    <text x="16" y="102" class="card-subtitle">• Webhook Ngân Hàng (Mô phỏng ký HMAC)</text>
+  </g>
+
+  <!-- ==================== FLOW PATHS (ĐƯỜNG NỐI TƯƠNG TÁC) ==================== -->
+  <!-- Path 1: Customer -> Next.js API (Green) -->
+  <path id="pathCustomerToApi" d="M 300 173 L 360 173 M 560 173 L 610 173" class="flow-line flow-customer" marker-end="url(#arrow-green)" />
+
+  <!-- Path 2: Admin -> Edge Middleware -> Next.js API (Gold) -->
+  <path id="pathAdminToApi" d="M 300 307 L 360 307 M 560 307 L 610 307" class="flow-line flow-admin" marker-end="url(#arrow-gold)" />
+
+  <!-- Path 3: API -> Business Services (Downwards) -->
+  <path id="pathApiToServices" d="M 680 362 L 680 395 L 185 395 L 185 418" class="flow-line flow-customer" marker-end="url(#arrow-green)" />
+  <path id="pathApiToPayment" d="M 735 362 L 735 395 L 455 395 L 455 418" class="flow-line flow-coral" marker-end="url(#arrow-coral)" />
+  <path id="pathApiToAi" d="M 790 362 L 790 418" class="flow-line flow-ai" marker-end="url(#arrow-berry)" />
+
+  <!-- Path 4: Services -> Database Prisma (Brown) -->
+  <path id="pathServiceToDb" d="M 860 240 L 910 240" class="flow-line flow-db" marker-end="url(#arrow-brown)" />
+  <path id="pathAiToDb" d="M 860 478 L 910 280" class="flow-line flow-db" marker-end="url(#arrow-brown)" />
+  <path id="pathPaymentToDb" d="M 580 478 L 910 300" class="flow-line flow-db" marker-end="url(#arrow-brown)" />
+
+  <!-- Path 5: AI Service -> External Gemini (Purple) -->
+  <path id="pathAiToExternal" d="M 860 478 L 910 478" class="flow-line flow-ai" marker-end="url(#arrow-berry)" />
+
+  <!-- ==================== ANIMATED PACKETS (GÓI DỮ LIỆU CHẠY) ==================== -->
+  <!-- 1. Customer Order Packet (Green) -->
+  <circle r="5" class="packet packet-green">
+    <animateMotion dur="3.2s" repeatCount="indefinite" path="M 300 173 L 610 173 L 680 173 L 680 395 L 185 395 L 185 418" />
+  </circle>
+
+  <!-- 2. Admin Operation Packet (Gold) -->
+  <circle r="5" class="packet packet-gold">
+    <animateMotion dur="4s" repeatCount="indefinite" path="M 300 307 L 610 307 L 735 307 L 735 395 L 455 395 L 455 418" />
+  </circle>
+
+  <!-- 3. Webhook Payment Packet (Coral) -->
+  <circle r="5" class="packet packet-coral">
+    <animateMotion dur="3s" repeatCount="indefinite" path="M 910 490 L 735 490 L 735 362" />
+  </circle>
+
+  <!-- 4. Database Transaction Commit Packet (Brown) -->
+  <circle r="4.5" class="packet packet-brown">
+    <animateMotion dur="2.5s" repeatCount="indefinite" path="M 735 240 L 910 240 M 910 240 L 735 240" />
+  </circle>
+
+  <!-- 5. AI Tool Calling & Fallback Packet (Purple) -->
+  <circle r="5" class="packet packet-purple">
+    <animateMotion dur="3.5s" repeatCount="indefinite" path="M 790 362 L 790 478 L 910 478 M 910 478 L 790 478" />
+  </circle>
+
+  <!-- ==================== FOOTER & LEGEND (CHÚ GIẢI) ==================== -->
+  <g transform="translate(60, 565)">
+    <rect width="1090" height="205" rx="14" fill="#ffffff" class="legend-bg" stroke="#decbb8" stroke-width="1.2" filter="url(#shadow)" />
+
+    <text x="24" y="28" class="card-title">CHÚ GIẢI LUỒNG DỮ LIỆU &amp; CÁC KỊCH BẢN THỰC THI CHÍNH</text>
+    <line x1="20" y1="40" x2="1070" y2="40" stroke="#f0e2d3" stroke-width="1" />
+
+    <!-- Item 1: Đặt hàng -->
+    <g transform="translate(24, 55)">
+      <circle cx="10" cy="10" r="7" fill="#2a9d8f" />
+      <text x="26" y="14" class="card-title" style="font-size:12.5px; fill:#1b635b;">Luồng Đặt Hàng &amp; Trừ Kho</text>
+      <text x="26" y="30" class="card-subtitle">Khách gửi POST /api/orders &#8594; Zod validate &#8594; Server tính lại 100% giá &amp; mã giảm giá</text>
+      <text x="26" y="44" class="card-subtitle">Trừ kho có điều kiện (stock &gt;= qty, isActive=true) trong $transaction atomic SQLite.</text>
+    </g>
+
+    <!-- Item 2: Thanh toán -->
+    <g transform="translate(24, 125)">
+      <circle cx="10" cy="10" r="7" fill="#e76f51" />
+      <text x="26" y="14" class="card-title" style="font-size:12.5px; fill:#b84328;">Thanh Toán VietQR &amp; Webhook HMAC</text>
+      <text x="26" y="30" class="card-subtitle">Khách quét VietQR chuẩn EMVCo &#8594; Ngân hàng/Admin Simulator gọi POST /api/webhooks/payment</text>
+      <text x="26" y="44" class="card-subtitle">Kiểm tra chữ ký số HMAC-SHA256 constant-time + Idempotency key chống thanh toán đúp.</text>
+    </g>
+
+    <!-- Item 3: Admin & State Machine -->
+    <g transform="translate(560, 55)">
+      <circle cx="10" cy="10" r="7" fill="#d4a373" />
+      <text x="26" y="14" class="card-title" style="font-size:12.5px; fill:#a06830;">Quản Trị Viên &amp; State Machine</text>
+      <text x="26" y="30" class="card-subtitle">Edge Middleware chặn truy cập trái phép &#8594; Admin đổi trạng thái PENDING &#8594; CONFIRMED &#8594; PREPARING...</text>
+      <text x="26" y="44" class="card-subtitle">Trình duyệt khách hàng tự động cập nhật trạng thái đơn qua Polling (4-6s) không cần tải lại.</text>
+    </g>
+
+    <!-- Item 4: Chatbot AI & RAG -->
+    <g transform="translate(560, 125)">
+      <circle cx="10" cy="10" r="7" fill="#8338ec" />
+      <text x="26" y="14" class="card-title" style="font-size:12.5px; fill:#581c87;">Trợ Lý AI Gemini &amp; Fallback</text>
+      <text x="26" y="30" class="card-subtitle">Sanitizer ẩn số điện thoại &#8594; Gọi Gemini 1.5 Flash Tool Calling tra tồn kho &amp; voucher trực tiếp DB</text>
+      <text x="26" y="44" class="card-subtitle">Tự động chuyển tiếp thông minh sang FallbackAIProvider nội bộ khi gặp 429 quota hoặc mất mạng.</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,742 @@
+# KIẾN TRÚC HỆ THỐNG — SWEETIE CAKE WEB
+
+**Dự án:** Sweetie Cake — Cửa Hàng Bánh Ngọt Pháp Cao Cấp (Boutique Pâtisserie Française)  
+**Phạm vi tài liệu:** Đặc tả kiến trúc kỹ thuật toàn diện, các tầng dữ liệu, mô hình thực thể ERD, các luồng nghiệp vụ động và ma trận bảo mật của mã nguồn thực tế tại nhánh `fix/audit-round-2`.  
+**Sơ đồ động tự chứa:**  
+![Luồng hệ thống](assets/architecture-flow.svg)  
+*(Trang tương tác trực quan từng bước: [docs/architecture-animated.html](architecture-animated.html))*
+
+---
+
+## 1. Tổng Quan & Nguyên Tắc Thiết Kế
+
+Sweetie Cake Web được xây dựng dưới dạng đồ án chuyên ngành kết hợp thương mại điện tử chuyên sâu và trợ lý ẩm thực AI. Hệ thống chạy cục bộ (local/offline) phục vụ trình diễn và bảo vệ đồ án, đồng thời áp dụng các tiêu chuẩn kiến trúc phần mềm nghiêm ngặt của một hệ thống Enterprise:
+
+1. **Server-Authoritative (Máy chủ giữ quyền quyết định tuyệt đối):**
+   - Giá thành bánh, tiền biến thể size, mã giảm giá voucher, phí vận chuyển và kiểm tra số lượng tồn kho được tính toán 100% tại máy chủ trong khối transaction. Bỏ qua hoàn toàn các tham số giá do client gửi lên nhằm triệt tiêu nguy cơ gian lận qua Browser DevTools ([src/app/api/orders/route.ts:161-230](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/route.ts#L161-L230)).
+2. **Fail-Closed by Default (Mặc định từ chối khi gặp lỗi):**
+   - Mọi API nội bộ và quản trị đều bắt buộc xác thực phiên làm việc. Khi `getServerSession` gặp ngoại lệ, mất kết nối hoặc token bị giả mạo, hệ thống lập tức từ chối với HTTP `403 Forbidden`, không tạo bất kỳ side-effect nào vào cơ sở dữ liệu ([tests/api-security.test.mjs:924-1118](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/api-security.test.mjs#L924-L1118)).
+3. **Data Immutability & Preservation (Bảo toàn lịch sử đơn hàng):**
+   - Áp dụng kỹ thuật snapshot: Khi đơn hàng được tạo, toàn bộ thông tin sản phẩm (tên bánh, ảnh, phân loại, giá đơn vị, tùy biến kem/đường/chữ viết) được chụp lại và lưu trực tiếp vào bảng `OrderItem`. Kể cả khi sản phẩm gốc bị xóa mềm hoặc thay đổi giá, lịch sử đơn hàng của khách hàng vẫn nguyên vẹn 100% ([src/app/api/orders/route.ts:266-298](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/route.ts#L266-L298)).
+4. **Privacy & PII Protection (Bảo vệ thông tin cá nhân):**
+   - Khách vãng lai xem đơn hàng bắt buộc phải mở khóa bằng số điện thoại khớp chính xác. Trước khi gửi bất kỳ prompt nào ra ngoài (Google Gemini API), bộ lọc Sanitizer sẽ tự động nhận diện và ẩn toàn bộ số điện thoại và email ([src/lib/ai/sanitizer.ts:18-38](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/ai/sanitizer.ts#L18-L38)).
+5. **High Resilience & Smart Fallback (Khả năng chịu lỗi cao):**
+   - Trợ lý AI có cơ chế Fallback hai tầng: Nếu Google Gemini API chạm giới hạn quota miễn phí (HTTP 429 Resource Exhausted) hoặc mất kết nối mạng, hệ thống tự động chuyển tiếp liền mạch sang bộ suy diễn nội bộ Heuristic/Regex mà không để gián đoạn trải nghiệm người dùng ([src/lib/ai/provider.ts:77-86](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/ai/provider.ts#L77-L86)).
+
+---
+
+## 2. Công Nghệ & Phiên Bản
+
+Toàn bộ phiên bản được trích xuất trực tiếp từ [package.json](file:///s:/VSCode/Sweetie%20Cake%20Web/package.json):
+
+| Thành phần | Công nghệ / Thư viện | Phiên bản | Mục đích & Vai trò trong hệ thống |
+| :--- | :--- | :---: | :--- |
+| **Framework nền tảng** | `next` | **14.2.20** | Full-stack framework (App Router, Server Components, Route Handlers, Edge Middleware) |
+| **Giao diện người dùng** | `react`, `react-dom` | **18.3.1** | Thư viện render giao diện phản ứng |
+| **Ngôn ngữ lập trình** | `typescript` | **5.7.2** | Kiểm soát kiểu tĩnh nghiêm ngặt trên toàn bộ codebase |
+| **ORM & Database Engine** | `prisma`, `@prisma/client` | **6.19.3** | ORM truy vấn kiểu an toàn; SQLite engine lưu trữ cục bộ |
+| **Xác thực & Phiên làm việc** | `next-auth` | **4.24.15** | Quản lý phiên JWT cho CUSTOMER và ADMIN qua Credentials Provider |
+| **Mật mã & Hash mật khẩu** | `bcryptjs` | **3.0.3** | Băm mật khẩu một chiều với salt rounds an toàn |
+| **Validation Schema** | `zod` | **4.6.7** | Xác thực dữ liệu đầu vào tại máy chủ cho đơn hàng, coupon, status |
+| **Định kiểu CSS** | `tailwindcss` | **3.4.17** | Hệ thống utility-first CSS mang bảng màu Warm Luxury Bakery |
+| **Gộp & Xử lý class CSS** | `clsx`, `tailwind-merge` | `2.1.1`, `2.5.4` | Xử lý điều kiện class name linh hoạt |
+| **Bộ Icon đồ họa** | `lucide-react` | **0.475.0** | Hệ thống icon hiện đại, nhất quán |
+| **Hiệu ứng chúc mừng** | `canvas-confetti` | **1.9.4** | Hiệu ứng pháo hoa khi đặt hàng thành công |
+| **Runtime Test Runner** | `tsx` / Node.js test | **4.23.15** | Chạy 84 bài kiểm thử tích hợp và bảo mật qua `node:test` |
+| **Kiểm thử E2E Trình duyệt**| `@playwright/test` | **1.64.1** | Tự động hóa kiểm thử trình duyệt Chrome đa luồng |
+| **Linter mã nguồn** | `eslint`, `eslint-config-next` | `8.57.0`, `14.2.20` | Rà soát tiêu chuẩn code và Next.js best practices |
+
+---
+
+## 3. Sơ Đồ Tổng Thể Các Tầng Kiến Trúc (Architecture Layers)
+
+```mermaid
+flowchart TD
+  subgraph T1["1. TẦNG TRÌNH DUYỆT (Client Browser Tier)"]
+    direction LR
+    CustBrowser["Trình Duyệt Khách Hàng<br/>(Storefront, Cart, Checkout, Chatbot, Tra Cứu Đơn)"]
+    AdminBrowser["Trình Duyệt Quản Trị Viên<br/>(Dashboard /admin, Quản Lý Bánh, Đơn, Doanh Thu)"]
+  end
+
+  subgraph T2["2. TẦNG NEXT.JS APP ROUTER & EDGE GATEWAY"]
+    direction TB
+    EdgeMW["Edge Middleware<br/>(src/middleware.ts)<br/>Chặn /admin, phân quyền RBAC NextAuth"]
+    
+    subgraph Handlers["App Router & Route Handlers"]
+      Pages["35 Trang Giao Diện SSG/SSR<br/>(src/app/**/page.tsx)"]
+      ApiRoutes["25 API Route Handlers<br/>(src/app/api/**/route.ts)"]
+    end
+  end
+
+  subgraph T3["3. TẦNG LOGIC NGHIỆP VỤ & DỊCH VỤ LÕI (Business Logic Services)"]
+    direction TB
+    OrderEngine["Bộ Tính Giá & Tồn Kho Atomic<br/>(Server price calc, stock check, coupon validation)"]
+    StateMachine["Máy Trạng Thái Đơn Hàng<br/>(src/lib/payment/state-machine.ts)"]
+    PaymentVietQR["Thanh Toán VietQR & Chữ Ký Số HMAC<br/>(NAPAS EMVCo CRC-16, signature.ts, Idempotency)"]
+    AIEngine["Trợ Lý AI & Hybrid Vector Search<br/>(Sanitizer PII, Gemini Provider, Fallback Heuristic, RAG)"]
+    EmailMock["Dịch Vụ Hóa Đơn Email<br/>(src/lib/email/invoice-email.ts - Mô phỏng log console)"]
+  end
+
+  subgraph T4["4. TẦNG TRUY XUẤT CƠ SỞ DỮ LIỆU (Data Persistence Tier)"]
+    direction TB
+    PrismaClient["Prisma ORM Client 6.19.3<br/>(src/lib/prisma.ts)"]
+    SQLiteDev[("SQLite CSDL Phát Triển<br/>(prisma/dev.db)")]
+    SQLiteTest[("SQLite CSDL Kiểm Thử Độc Lập<br/>(prisma/test.db)")]
+  end
+
+  subgraph T5["5. DỊCH VỤ NGOẠI VI & ĐỐI TÁC (External Integrations)"]
+    direction LR
+    GoogleGemini["Google Gemini 1.5 Flash Cloud API<br/>(Tích hợp AI thật qua biến GEMINI_API_KEY)"]
+    VietQRCloud["VietQR Image Cloud Gateway<br/>(img.vietqr.io - Sinh ảnh mã QR)"]
+    BankSimulator["Bộ Giả Lập Webhook Ngân Hàng<br/>(src/app/api/admin/simulate-webhook)"]
+  end
+
+  CustBrowser -->|"Yêu cầu HTTP / JSON"| EdgeMW
+  AdminBrowser -->|"Yêu cầu HTTP / Session Cookie"| EdgeMW
+  EdgeMW --> Pages
+  EdgeMW --> ApiRoutes
+
+  ApiRoutes --> OrderEngine
+  ApiRoutes --> StateMachine
+  ApiRoutes --> PaymentVietQR
+  ApiRoutes --> AIEngine
+  ApiRoutes --> EmailMock
+
+  OrderEngine --> PrismaClient
+  StateMachine --> PrismaClient
+  PaymentVietQR --> PrismaClient
+  AIEngine --> PrismaClient
+
+  PrismaClient -->|"Runtime Ứng dụng"| SQLiteDev
+  PrismaClient -.->|"Kiểm thử an toàn"| SQLiteTest
+
+  AIEngine -->|"Gọi Prompt đã che PII"| GoogleGemini
+  PaymentVietQR -->|"Sinh link QuickLink"| VietQRCloud
+  BankSimulator -->|"Ký HMAC & Gửi Webhook"| ApiRoutes
+```
+
+---
+
+## 4. Cấu Trúc Thư Mục & Vai Trò Thành Phần
+
+```text
+Sweetie-Cake-Web/
+├── .agents/                      # Cấu hình Agent và các kịch bản trợ lý AI (vibe-coding, UI master, verify)
+├── docs/                         # Tài liệu kiến trúc, audit, review và sơ đồ động
+│   ├── assets/                   # Chứa sơ đồ động SVG tự chứa (architecture-flow.svg)
+│   ├── ARCHITECTURE.md           # Tài liệu kiến trúc hệ thống chính (file này)
+│   ├── architecture-animated.html# Trang HTML tương tác trực quan từng bước luồng hệ thống
+│   ├── PROGRESS.md               # Nhật ký tiến độ 8 giai đoạn audit
+│   └── REVIEW_CODEX_ROUND2.md    # Báo cáo nghiệm thu vòng 2 đối chiếu mã nguồn thực tế
+├── prisma/                       # Cấu hình Cơ sở dữ liệu Prisma ORM
+│   ├── dev.db                    # File CSDL SQLite phát triển (chỉ đọc trong quá trình test)
+│   ├── dev.backup.v2.db          # Bản sao lưu an toàn trước khi thêm cột isActive
+│   ├── schema.prisma             # Định nghĩa 10 model thực thể CSDL
+│   └── seed.ts                   # Kịch bản nạp dữ liệu mẫu ban đầu (admin, khách, bánh, voucher)
+├── public/                       # Tài nguyên tĩnh công khai (ảnh bánh, logo, favicon)
+├── src/                          # Toàn bộ mã nguồn ứng dụng Next.js 14
+│   ├── middleware.ts             # Edge Middleware bảo vệ tuyến /admin và /api/admin
+│   ├── app/                      # Next.js App Router (Pages, Layouts, Route Handlers)
+│   │   ├── (storefront)/         # Trang chủ (/), danh mục (/products), chi tiết (/products/[slug])
+│   │   ├── cart/ & checkout/     # Trang giỏ hàng và thanh toán đặt hàng
+│   │   ├── orders/               # Trang tra cứu đơn hàng (/orders/[id]) và hóa đơn (/invoice)
+│   │   ├── custom-cake/          # Trang đặt bánh theo yêu cầu thiết kế riêng
+│   │   ├── auth/                 # Trang đăng nhập (/login), đăng ký (/register), từ chối (/unauthorized)
+│   │   ├── admin/                # Phân hệ quản trị (dashboard, orders, products, coupons, chats, homepage)
+│   │   └── api/                  # 25 Route Handlers xử lý RESTful API (phân quyền fail-closed)
+│   ├── components/               # Các React Components tái sử dụng (ChatbotWidget, Navbar, Footer...)
+│   ├── context/                  # React Contexts (AuthContext, CartContext, ToastContext)
+│   ├── data/                     # Dữ liệu tĩnh dự phòng (categories, coupons, products)
+│   └── lib/                      # Logic nghiệp vụ lõi (Business Engine)
+│       ├── ai/                   # AI Provider (Gemini, Fallback), RAG, Tools, Vector Search, Sanitizer
+│       ├── email/                # Xây dựng template HTML và mô phỏng gửi email hóa đơn
+│       ├── payment/              # Chuẩn hóa VietQR EMVCo, HMAC-SHA256, State Machine vòng đời đơn
+│       ├── validations/          # Zod Schemas xác thực dữ liệu đầu vào phía máy chủ
+│       ├── auth.ts               # Cấu hình NextAuth Options, JWT strategy, bcrypt verify
+│       ├── chat-auth.ts          # HMAC token sở hữu phiên chat khách vãng lai, masking SĐT
+│       ├── rate-limiter.ts       # Rate Limiter bộ nhớ trượt (sliding window) theo IP và khóa SĐT
+│       └── prisma.ts             # Khởi tạo PrismaClient singleton
+├── tests/                        # Hệ sinh thái kiểm thử độc lập
+│   ├── helpers/                  # Test runner (run-tests.mjs), setup DB sạch (setup-test-db.mjs)
+│   ├── e2e/                      # Playwright E2E spec (admin-flow, customer-flow, data-sync)
+│   ├── admin-features.test.mjs   # Test nghiệp vụ quản trị CMS, ảnh thật, chat
+│   ├── ai-eval.test.mjs          # 30 kịch bản đánh giá AI (tra cứu, an toàn prompt, RAG)
+│   ├── api-security.test.mjs     # Test bảo mật, ma trận phân quyền RBAC 25 route, rate limit
+│   ├── business-logic.test.mjs   # Test logic tính giá, mã giảm giá, SEO sitemap
+│   ├── payment-webhook.test.mjs  # Test chữ ký HMAC, VietQR, idempotency, chuyển trạng thái
+│   └── soft-delete.test.mjs      # Test xóa mềm isActive, ẩn khỏi storefront, bảo toàn OrderItem
+├── package.json                  # Khai báo dependency và script thực thi
+├── playwright.config.ts          # Cấu hình Playwright (cổng 3005, reuseServer: false, test.db)
+└── tsconfig.json                 # Cấu hình trình biên dịch TypeScript
+```
+
+---
+
+## 5. Bản Đồ Trang & Ma Trận Phân Quyền Tuyến API (RBAC Matrix)
+
+Hệ thống Next.js 14 sinh ra tổng cộng **35 Static & Dynamic Pages** kết hợp **25 API Route Handlers**.
+
+### 5.1. Bản đồ các Trang Giao Diện (Pages)
+- **Công khai (Khách vãng lai & CUSTOMER):**
+  - `/`: Trang chủ trình bày Hero Banner động, Danh mục bánh, Sản phẩm bán chạy ([src/app/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/page.tsx)).
+  - `/products` & `/products/[slug]`: Danh mục sản phẩm và trang chi tiết bánh kèm lựa chọn size/độ ngọt ([src/app/products/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/products/page.tsx)).
+  - `/cart` & `/checkout`: Giỏ hàng và trang đặt bánh nhập thông tin giao hàng ([src/app/checkout/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/checkout/page.tsx)).
+  - `/custom-cake`: Đặt bánh thiết kế theo yêu cầu cá nhân hóa ([src/app/custom-cake/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/custom-cake/page.tsx)).
+  - `/orders/[id]` & `/orders/[id]/invoice`: Theo dõi lộ trình xe lạnh và xem/in hóa đơn bánh ([src/app/orders/[id]/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/orders/%5Bid%5D/page.tsx)).
+  - `/auth/login`, `/auth/register`, `/auth/unauthorized`: Các trang xác thực tài khoản.
+- **Dành riêng cho Quản Trị Viên (Yêu cầu `role === "ADMIN"`):**
+  - `/admin`: Bảng điều khiển tổng quan doanh thu, số lượng đơn hàng ([src/app/admin/page.tsx](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/admin/page.tsx)).
+  - `/admin/orders`: Quản lý danh sách đơn hàng, lọc theo trạng thái, cập nhật trạng thái bếp.
+  - `/admin/products`: Quản lý danh mục bánh, thêm mới, xóa mềm (ngừng bán), đổi ảnh thật.
+  - `/admin/coupons`: Quản lý mã ưu đãi voucher, cấu hình % giảm hoặc giảm cố định.
+  - `/admin/custom-cakes`: Quản lý các yêu cầu bánh thiết kế riêng và gửi báo giá chính thức.
+  - `/admin/chats`: Quản lý hội thoại trực tuyến và tiếp quản chat từ AI.
+  - `/admin/homepage`: Cấu hình nội dung trang chủ (Hero, Banner, Câu chuyện thương hiệu).
+
+### 5.2. Ma Trận Phân Quyền Tuyến API (25 Route Handlers)
+
+Toàn bộ 25 file Route Handler đều được bảo vệ và kiểm thử tự động tại [tests/api-security.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/api-security.test.mjs):
+
+| STT | File Tuyến Đường API | Method | Quyền Truy Cập | Cơ Chế Bảo Vệ & Đánh Giá | Bằng Chứng Mã Nguồn |
+| :---: | :--- | :---: | :---: | :--- | :--- |
+| 1 | `api/admin/chats` | `GET` | **ADMIN** | `getServerSession` fail-closed (403 nếu khách/CUSTOMER) | [chats/route.ts:12-21](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/admin/chats/route.ts#L12-L21) |
+| 2 | `api/admin/chats/[id]` | `GET`, `POST` | **ADMIN** | Trả 403 nếu thiếu quyền; gửi tin nhắn với tư cách Quản lý | [chats/[id]/route.ts:14-23](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/admin/chats/%5Bid%5D/route.ts#L14-L23) |
+| 3 | `api/admin/products/upload-image` | `POST` | **ADMIN** | Upload ảnh bánh thật (chặn khách thường 403) | [upload-image/route.ts:14-24](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/admin/products/upload-image/route.ts#L14-L24) |
+| 4 | `api/admin/simulate-webhook` | `POST` | **ADMIN** | Ký HMAC từ máy chủ để bắn webhook mô phỏng (403 với CUSTOMER) | [simulate-webhook/route.ts:16-25](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/admin/simulate-webhook/route.ts#L16-L25) |
+| 5 | `api/ai/admin-assistant` | `POST` | **ADMIN** | Tạo mô tả bánh và tổng hợp doanh thu bằng AI | [admin-assistant/route.ts:11-20](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/ai/admin-assistant/route.ts#L11-L20) |
+| 6 | `api/ai/chat` | `POST` | Public | Giới hạn 500 ký tự prompt, Rate limit IP, che PII SĐT | [ai/chat/route.ts:25-50](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/ai/chat/route.ts#L25-L50) |
+| 7 | `api/ai/custom-cake-suggest` | `POST` | Public | Phân tích ý tưởng bánh tùy chỉnh bằng AI Vision / Prompt | [custom-cake-suggest/route.ts:15-35](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/ai/custom-cake-suggest/route.ts#L15-L35) |
+| 8 | `api/auth/register` | `POST` | Public | Đăng ký tài khoản CUSTOMER, kiểm tra trùng email, hash bcrypt | [auth/register/route.ts:15-45](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/auth/register/route.ts#L15-L45) |
+| 9 | `api/auth/[...nextauth]` | `GET`, `POST` | Public | Bộ định tuyến xác thực NextAuth (Credentials Provider) | [auth/[...nextauth]/route.ts](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/auth/%5B...nextauth%5D/route.ts) |
+| 10 | `api/chat/message` | `POST` | Chat Token | Đọc token từ header `x-chat-token` để ghi tin nhắn khách | [chat/message/route.ts:18-28](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/chat/message/route.ts#L18-L28) |
+| 11 | `api/chat/request-staff` | `POST` | Chat Token | Yêu cầu gặp nhân viên tư vấn, đổi trạng thái WAITING_STAFF | [request-staff/route.ts:18-28](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/chat/request-staff/route.ts#L18-L28) |
+| 12 | `api/chat/session` | `GET`, `POST` | Chat Token | POST tạo phiên; GET bắt buộc token hợp lệ (403 nếu thiếu) | [chat/session/route.ts:13-35](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/chat/session/route.ts#L13-L35) |
+| 13 | `api/coupons` | `GET`, `POST` | GET: All<br/>POST: **ADMIN** | GET lấy danh sách; POST tạo mã mới yêu cầu quyền ADMIN (403 nếu không) | [coupons/route.ts:15-46](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/coupons/route.ts#L15-L46) |
+| 14 | `api/coupons/validate` | `POST` | Public | Kiểm tra tính hợp lệ, hạn dùng, minSpend trên database | [coupons/validate/route.ts:28-60](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/coupons/validate/route.ts#L28-L60) |
+| 15 | `api/custom-cakes` | `GET`, `POST` | GET: **ADMIN**<br/>POST: Public | Khách POST tạo yêu cầu (gán `adminNotes: null`); GET xem DS là ADMIN | [custom-cakes/route.ts:13-74](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/custom-cakes/route.ts#L13-L74) |
+| 16 | `api/custom-cakes/[id]` | `PATCH` | **ADMIN** | Chỉ Admin mới được cập nhật `adminNotes` và gửi `quotedPrice` | [custom-cakes/[id]/route.ts:15-35](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/custom-cakes/%5Bid%5D/route.ts#L15-L35) |
+| 17 | `api/orders` | `GET`, `POST` | GET: Owner/Admin<br/>POST: Public | GET xem đơn của mình/admin xem hết; POST đặt hàng tính giá & trừ kho | [orders/route.ts:21-70, 76-115](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/route.ts#L21-L115) |
+| 18 | `api/orders/[id]` | `GET`, `PATCH` | Owner/Phone | GET tra cứu che PII; PATCH khách hủy đơn khi PENDING/CONFIRMED | [orders/[id]/route.ts:34-98](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/%5Bid%5D/route.ts#L34-L98) |
+| 19 | `api/orders/[id]/status` | `PATCH` | **ADMIN** | Cập nhật trạng thái đơn (chuyển sang PREPARING/READY...) | [orders/[id]/status/route.ts:30-45](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/%5Bid%5D/status/route.ts#L30-L45) |
+| 20 | `api/products` | `GET`, `POST` | GET: All<br/>POST: **ADMIN** | GET lọc `isActive: true` (trừ khi admin chọn xem lưu trữ); POST tạo bánh mới | [products/route.ts:25-35, 55-64](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/products/route.ts#L25-L64) |
+| 21 | `api/products/[id]` | `PUT`, `DELETE` | **ADMIN** | PUT sửa bánh/kích hoạt lại; DELETE xóa mềm (`isActive: false`, giữ `OrderItem`) | [products/[id]/route.ts:21-75](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/products/%5Bid%5D/route.ts#L21-L75) |
+| 22 | `api/recommendations` | `GET` | Public | Gợi ý sản phẩm tương đồng, combo ghép đôi tiệc hoặc cá nhân hóa | [recommendations/route.ts:15-45](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/recommendations/route.ts#L15-L45) |
+| 23 | `api/search/semantic` | `GET` | Public | Tìm kiếm ngữ nghĩa vector 16 chiều kết hợp từ khóa (chỉ bánh active) | [search/semantic/route.ts:15-35](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/search/semantic/route.ts#L15-L35) |
+| 24 | `api/settings/homepage` | `PUT`, `POST` | **ADMIN** | Cập nhật cấu hình giao diện trang chủ hoặc reset mặc định | [settings/homepage/route.ts:20-65](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/settings/homepage/route.ts#L20-L65) |
+| 25 | `api/webhooks/payment` | `POST` | Chữ ký HMAC | Webhook nhận thông báo ngân hàng; bắt buộc chữ ký số `x-signature` hợp lệ | [webhooks/payment/route.ts:30-55](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/webhooks/payment/route.ts#L30-L55) |
+
+---
+
+## 6. Mô Hình Dữ Liệu Thực Thể (ERD - Entity Relationship Diagram)
+
+Sơ đồ ER dưới đây được trích xuất trực tiếp và khớp 100% với [prisma/schema.prisma](file:///s:/VSCode/Sweetie%20Cake%20Web/prisma/schema.prisma):
+
+```mermaid
+erDiagram
+  USER ||--o{ ORDER : "đặt"
+  CATEGORY ||--o{ PRODUCT : "chứa"
+  PRODUCT ||--o{ CAKE_VARIANT : "có các kích thước"
+  PRODUCT ||--o{ ORDER_ITEM : "được tham chiếu"
+  ORDER ||--|{ ORDER_ITEM : "bao gồm chi tiết"
+  ORDER ||--o{ PAYMENT_TRANSACTION : "có lịch sử giao dịch"
+  CHAT_SESSION ||--o{ CHAT_MESSAGE : "chứa tin nhắn"
+
+  USER {
+    String id PK "cuid()"
+    String email UK "Duy nhất"
+    String name "Tên khách/Admin"
+    String phone "Số điện thoại"
+    String passwordHash "Băm bcrypt salt"
+    String role "CUSTOMER | ADMIN"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+
+  CATEGORY {
+    String id PK "Slug ID (banh-sinh-nhat...)"
+    String name "Tên danh mục"
+    String slug UK "Đường dẫn SEO"
+    String description "Mô tả ngắn"
+    String iconName "Tên icon Lucide"
+    Int order "Thứ tự sắp xếp"
+  }
+
+  PRODUCT {
+    String id PK "cake-strawberry-shortcake..."
+    String name "Tên bánh"
+    String slug UK "Đường dẫn SEO"
+    String categoryId FK "Khóa ngoại Category"
+    Int basePrice "Giá gốc VND"
+    Int originalPrice "Giá gạch ngang VND"
+    String images "JSON mảng ảnh"
+    String shortDescription "Mô tả ngắn"
+    String description "Mô tả chi tiết"
+    String ingredients "JSON nguyên liệu"
+    String allergens "JSON dị ứng"
+    String storageInstructions "Bảo quản lạnh"
+    Int preparationHours "Giờ chuẩn bị (2h)"
+    Boolean isBestSeller "Bán chạy"
+    Boolean isNewArrival "Mới ra lò"
+    Boolean isFeatured "Nổi bật"
+    Boolean isActive "Xóa mềm (Soft delete)"
+    String badge "Huy hiệu (Ảnh thật...)"
+    String badgePosition "left | right"
+    Float rating "Điểm đánh giá (5.0)"
+    Int reviewCount "Lượt đánh giá"
+    Int stock "Số lượng tồn kho"
+  }
+
+  CAKE_VARIANT {
+    String id PK "Mã biến thể size"
+    String productId FK "Khóa ngoại Product"
+    String name "Size 14cm / 18cm..."
+    Int sizeCm "Đường kính cm"
+    String servings "Số người ăn (4-6 người)"
+    Int priceDelta "Chênh lệch giá VND"
+  }
+
+  COUPON {
+    String id PK "cuid()"
+    String code UK "BANHMOI10, SWEETIE100K..."
+    String discountType "PERCENT | FIXED"
+    Int discountValue "Giá trị chiết khấu"
+    Int minSpend "Chi tiêu tối thiểu"
+    Int maxDiscount "Giảm tối đa (nếu %)"
+    String description "Mô tả ưu đãi"
+    Boolean isActive "Kích hoạt"
+    DateTime expiresAt "Hạn sử dụng"
+  }
+
+  ORDER {
+    String id PK "SW-XXXXXX"
+    String userId FK "Khóa ngoại User (optional)"
+    String customerName "Họ tên người nhận"
+    String customerPhone "SĐT nhận bánh"
+    String customerEmail "Email nhận hóa đơn"
+    String city "Tỉnh/Thành phố"
+    String district "Quận/Huyện"
+    String ward "Phường/Xã"
+    String address "Địa chỉ chi tiết"
+    String deliveryDate "Ngày giao YYYY-MM-DD"
+    String deliveryTimeSlot "Khung giờ giao"
+    String notes "Ghi chú tài xế"
+    Int subtotal "Tiền hàng máy chủ tính"
+    Int discountAmount "Tiền giảm voucher"
+    String couponCode "Mã voucher áp dụng"
+    Int deliveryFee "Phí ship (0đ nếu >= 500k)"
+    Int totalAmount "Tổng thanh toán cuối"
+    String paymentMethod "COD | VIETQR | CARD"
+    String paymentStatus "UNPAID | PAID | REFUNDED"
+    String status "PENDING -> CONFIRMED -> ..."
+    String statusHistory "JSON lịch sử trạng thái"
+  }
+
+  ORDER_ITEM {
+    String id PK "cuid()"
+    String orderId FK "Khóa ngoại Order"
+    String productId FK "Khóa ngoại Product"
+    String productName "Tên bánh (Snapshot)"
+    String productImage "Ảnh bánh (Snapshot)"
+    String variantName "Size đã chọn (Snapshot)"
+    Int quantity "Số lượng đặt"
+    Int unitPrice "Đơn giá snapshot VND"
+    Int totalPrice "Thành tiền VND"
+    String customization "JSON độ ngọt, chữ viết bánh"
+  }
+
+  PAYMENT_TRANSACTION {
+    String id PK "cuid()"
+    String orderId FK "Khóa ngoại Order"
+    String gateway "VIETQR | MOMO | VNPAY"
+    String transactionId UK "Idempotency Key duy nhất"
+    Int amount "Số tiền đã thanh toán"
+    String currency "VND"
+    String status "SUCCESS | FAILED"
+    String signature "Chữ ký HMAC lưu trữ"
+    String rawPayload "Toàn bộ JSON ngân hàng"
+  }
+
+  CUSTOM_CAKE_REQUEST {
+    String id PK "REQ-XXXX"
+    String customerName "Họ tên khách"
+    String customerPhone "SĐT liên hệ"
+    String customerEmail "Email"
+    String occasion "Dịp kỷ niệm"
+    String servingsGuests "Số khách"
+    String tiers "Số tầng bánh"
+    String flavor "Hương vị cốt bánh"
+    String filling "Nhân kem"
+    String frostingStyle "Phong cách phủ kem"
+    String messageOnCake "Thông điệp trên bánh"
+    String desiredDeliveryDate "Ngày giao"
+    String desiredDeliveryTime "Giờ giao"
+    String referenceImageUrl "Ảnh mẫu phác thảo"
+    Int budgetEstimate "Ngân sách dự kiến"
+    Int quotedPrice "Báo giá chính thức Admin"
+    String status "PENDING_QUOTE | QUOTED..."
+    String adminNotes "Ghi chú nội bộ của Admin"
+  }
+
+  CHAT_SESSION {
+    String id PK "cuid()"
+    String customerName "Tên khách vãng lai"
+    String customerPhone "SĐT khách (Đã mask PII)"
+    String status "AI_ACTIVE | WAITING_STAFF..."
+    String lastMessage "Tin nhắn mới nhất"
+    Int unreadAdminCount "Tin chưa đọc phía Admin"
+    Int unreadCustomerCount "Tin chưa đọc phía Khách"
+  }
+
+  CHAT_MESSAGE {
+    String id PK "cuid()"
+    String sessionId FK "Khóa ngoại ChatSession"
+    String sender "USER | AI | ADMIN"
+    String senderName "Tên người gửi"
+    String content "Nội dung tin nhắn"
+    String products "JSON đính kèm thẻ sản phẩm"
+  }
+
+  SITE_SETTING {
+    String key PK "homepage_config"
+    String value "JSON cấu hình CMS"
+  }
+```
+
+### Điểm nhấn thiết kế quan trọng:
+1. **Soft Delete (`isActive: Boolean`):** Khi Admin xóa bánh đã có đơn hàng, hệ thống chỉ đổi `isActive: false`, `stock: 0` và `badge: "Đã ngừng bán"`. Sản phẩm bị loại trừ khỏi API khách, trang chủ, sitemap, tìm kiếm vector nhưng khóa ngoại `OrderItem.productId` vẫn hợp lệ, không gây lỗi database.
+2. **Snapshot toàn vẹn (`OrderItem`):** Các trường `productName`, `productImage`, `variantName`, `unitPrice` được ghi cứng giá trị tại thời điểm mua, độc lập hoàn toàn với biến động giá sau này của bảng `Product`.
+
+---
+
+## 7. Các Luồng Nghiệp Vụ Chính (Sequence Diagrams)
+
+### Luồng (a): Khách Đặt Hàng & Trừ Tồn Kho Atomic trong Transaction
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Khach as Khách Hàng (Browser)
+  participant ApiOrders as POST /api/orders
+  participant ZodVal as CreateOrderSchema
+  participant DB as SQLite (via Prisma)
+
+  Khach->>ApiOrders: Gửi giỏ hàng, thông tin giao hàng & coupon
+  ApiOrders->>ZodVal: Xác thực cấu trúc payload
+  ZodVal-->>ApiOrders: Payload hợp lệ
+  
+  ApiOrders->>DB: findMany(Product) & findUnique(Coupon)
+  DB-->>ApiOrders: Trả về thông tin gốc từ database
+  
+  Note over ApiOrders: Máy chủ tự tính lại 100%:<br/>- basePrice + variant delta<br/>- Kiểm tra coupon còn hạn & minSpend<br/>- Phí ship (0đ nếu >= 500k)<br/>- Kiểm tra isActive !== false
+  
+  ApiOrders->>DB: Bắt đầu $transaction(tx)
+  loop Từng sản phẩm trong giỏ
+    ApiOrders->>DB: tx.product.updateMany(stock >= qty AND isActive = true)
+    alt Không đủ tồn kho hoặc bánh đã ngừng bán
+      DB-->>ApiOrders: count === 0 (Thất bại)
+      Note over ApiOrders,DB: Throw Error -> Tự động ROLLBACK toàn bộ transaction
+      ApiOrders-->>Khach: 400 Bad Request ("Bánh hiện không đủ số lượng...")
+    else Trừ kho thành công
+      DB-->>ApiOrders: count === 1 (Đã trừ kho)
+    end
+  end
+
+  ApiOrders->>DB: tx.order.create(Order + OrderItems snapshot)
+  DB-->>ApiOrders: Ghi thành công Order #SW-XXXXXX
+  Note over ApiOrders,DB: COMMIT Transaction an toàn
+  ApiOrders-->>Khach: 200 OK { orderId: "SW-849201", totalAmount }
+```
+
+---
+
+### Luồng (b): Thanh Toán VietQR, Webhook Ký HMAC & Chống Trùng Lệnh
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Khach as Khách Hàng (App Ngân Hàng)
+  actor Admin as Quản Trị Viên (Simulator)
+  participant WebhookApi as POST /api/webhooks/payment
+  participant SecLib as signature.ts (HMAC-SHA256)
+  participant DB as SQLite (via Prisma)
+  participant EmailService as invoice-email.ts
+
+  alt Khách quét mã VietQR thật
+    Khach->>Khach: Quét mã VietQR chuẩn NAPAS EMVCo (Chuyển khoản thật)
+    Note over Khach,WebhookApi: Cổng ngân hàng đối tác gửi Webhook
+  else Admin kiểm thử trên giao diện
+    Admin->>Admin: Nhấn nút "Bắn Webhook Khớp Lệnh" trên /orders/[id]
+    Admin->>WebhookApi: POST kèm x-signature được ký từ server bằng WEBHOOK_SECRET
+  end
+
+  WebhookApi->>SecLib: verifyHmacSignature(payload, signature)
+  alt Chữ ký sai hoặc bị can thiệp
+    SecLib-->>WebhookApi: false
+    WebhookApi-->>Admin: 401 Unauthorized ("Chữ ký số không hợp lệ")
+  else Chữ ký đúng (Constant-time check)
+    SecLib-->>WebhookApi: true
+  end
+
+  WebhookApi->>DB: findUnique(PaymentTransaction where transactionId)
+  alt Giao dịch đã tồn tại trước đó (Trùng lặp / Double Spend)
+    DB-->>WebhookApi: Bản ghi đã tồn tại
+    WebhookApi-->>Admin: 200 OK (Idempotent: "Giao dịch đã ghi nhận trước đó")
+  else Giao dịch mới
+    WebhookApi->>DB: $transaction: Lưu PaymentTransaction + Cập nhật Order(paymentStatus: PAID, status: CONFIRMED)
+    DB-->>WebhookApi: Transaction thành công
+    WebhookApi->>EmailService: Gửi email hóa đơn bất đồng bộ (Mô phỏng in console)
+    WebhookApi-->>Admin: 200 OK { orderId, paymentStatus: "PAID" }
+  end
+```
+
+---
+
+### Luồng (c): Admin Xử Lý Đơn & Đồng Bộ Trạng Thái Realtime Không Cần Reload
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Admin as Quản Trị Viên (/admin/orders)
+  participant StatusApi as PATCH /api/orders/[id]/status
+  participant StateMac as state-machine.ts
+  participant DB as SQLite (via Prisma)
+  actor KhachBrowser as Trình Duyệt Khách (/orders/[id])
+
+  Admin->>StatusApi: Chọn đổi trạng thái: PENDING -> CONFIRMED -> PREPARING
+  StatusApi->>StateMac: canTransitionOrder("PENDING", "PREPARING", "ADMIN")
+  StateMac-->>StatusApi: { allowed: true }
+  
+  StatusApi->>DB: update Order(status: "PREPARING", ghi statusHistory)
+  DB-->>StatusApi: Cập nhật thành công
+  StatusApi-->>Admin: 200 OK { success: true, status: "PREPARING" }
+
+  loop Hook Polling chạy ngầm mỗi 4 giây (Không reload trang)
+    KhachBrowser->>DB: GET /api/orders/SW-849201
+    DB-->>KhachBrowser: status: "PREPARING"
+    Note over KhachBrowser: expect.poll phát hiện trạng thái mới:<br/>Thanh tiến trình đổi sang 60% (Đang làm bánh)
+  end
+```
+
+---
+
+### Luồng (d): Xác Thực NextAuth & Middleware Chặn Phân Hệ /admin
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User as Người Dùng (Khách vãng lai / CUSTOMER)
+  participant MW as Edge Middleware (src/middleware.ts)
+  participant NextAuth as NextAuth JWT Provider
+  participant DB as SQLite (via Prisma)
+
+  User->>MW: Truy cập đường dẫn "/admin" hoặc "/api/admin/products"
+  MW->>NextAuth: Đọc JWT session token từ request cookie
+  alt Không có token (Chưa đăng nhập)
+    NextAuth-->>MW: null
+    MW-->>User: Chuyển hướng 307 sang "/auth/login?callbackUrl=/admin"
+  else Đăng nhập với role === "CUSTOMER"
+    NextAuth-->>MW: { user: { role: "CUSTOMER" } }
+    alt Truy cập trang web giao diện /admin
+      MW-->>User: Rewrite sang trang thông báo "/auth/unauthorized"
+    else Gọi API /api/admin/*
+      MW-->>User: 403 Forbidden { success: false, message: "Yêu cầu quyền ADMIN" }
+    end
+  else Đăng nhập với role === "ADMIN"
+    NextAuth-->>MW: { user: { role: "ADMIN" } }
+    MW->>User: 200 OK Cho phép truy cập Dashboard quản trị
+  end
+```
+
+---
+
+### Luồng (e): Trợ Lý Chatbot AI — Gemini Tool Calling & Fallback Tự Động
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Khach as Khách Hàng (Chatbot Widget)
+  participant ChatApi as POST /api/ai/chat
+  participant Sanitizer as sanitizer.ts (Che PII)
+  participant RobustWrap as RobustAIProviderWrapper
+  participant GeminiCloud as Google Gemini 1.5 Flash
+  participant Tools as tools.ts (checkStock, validateCoupon)
+  participant FallbackProv as FallbackAIProvider (Nội bộ)
+  participant DB as SQLite (via Prisma)
+
+  Khach->>ChatApi: "Bánh dâu tây còn không tiệm? SĐT mình 0909123456"
+  ChatApi->>Sanitizer: sanitizeUserText(prompt)
+  Note over Sanitizer: Ẩn SĐT -> "Bánh dâu tây còn không tiệm? SĐT mình [SĐT_ĐÃ_ẨN]"
+  
+  ChatApi->>RobustWrap: chat({ messages, tools })
+  RobustWrap->>GeminiCloud: Gửi prompt đã che PII kèm khai báo Tools
+  
+  alt Google Gemini gặp lỗi 429 Quota Exhausted hoặc mất mạng
+    GeminiCloud-->>RobustWrap: Error 429 Resource Exhausted
+    Note over RobustWrap: Tự động kích hoạt FallbackAIProvider!
+    RobustWrap->>FallbackProv: chat({ messages })
+    FallbackProv->>DB: Truy vấn SQLite lấy danh sách bánh & tồn kho
+    FallbackProv-->>ChatApi: Trả lời mượt mà: "Dạ tiệm còn bánh Strawberry Chantilly..."
+  else Gemini hoạt động bình thường
+    GeminiCloud-->>RobustWrap: function_call: checkStock({ productName: "dâu tây" })
+    RobustWrap->>Tools: executeTool("checkStock", args)
+    Tools->>DB: prisma.product.findMany(where: { isActive: true })
+    DB-->>Tools: stock: 12 chiếc
+    Tools-->>GeminiCloud: tool_response: { inStock: true, stock: 12 }
+    GeminiCloud-->>RobustWrap: "Dạ bánh Strawberry Chantilly hiện còn 12 chiếc ạ!"
+    RobustWrap-->>ChatApi: Phản hồi văn bản + Thẻ sản phẩm gợi ý
+  end
+
+  ChatApi-->>Khach: 200 OK kèm Thẻ bánh để bấm "Thêm vào giỏ" ngay lập tức
+```
+
+---
+
+### Luồng (f): Tìm Kiếm Ngữ Nghĩa (Hybrid Vector) & Động Cơ Gợi Ý (Recommendations)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Khach as Khách Hàng
+  participant SearchApi as GET /api/search/semantic?q=matcha+ít+ngọt
+  participant VecSearch as vector-search.ts (16 Chiều)
+  participant RecEngine as recommendations.ts
+  participant DB as SQLite (via Prisma)
+
+  Khach->>SearchApi: Tìm kiếm: "matcha ít ngọt tiệc trà"
+  SearchApi->>DB: Lấy toàn bộ sản phẩm đang kinh doanh (isActive = true)
+  DB-->>SearchApi: Danh sách bánh active
+  
+  SearchApi->>VecSearch: performHybridSearch(query, products)
+  Note over VecSearch: 1. Trích xuất Query Vector 16 chiều:<br/>tea_matcha=0.95, low_sugar=0.95, afternoon_tea=0.85<br/>2. Tính Cosine Similarity với PRODUCT_VECTORS<br/>3. Tính Sparse Keyword Score<br/>4. Điểm tổng = 0.6 * Cosine + 0.4 * Keyword
+  VecSearch-->>SearchApi: Xếp hạng top: Kyoto Uji Matcha Zen (Score: 0.92)
+  SearchApi-->>Khach: 200 OK { data: [bánh kèm lý do "Thanh mát ít ngọt"] }
+
+  Note over Khach,RecEngine: Khách mở trang chi tiết bánh Uji Matcha:
+  Khach->>RecEngine: getPairingProducts("cake-uji-matcha")
+  Note over RecEngine: Động cơ Cross-sell phân tích vị giác:<br/>Matcha Uji kết hợp hoàn hảo cùng Bánh Dâu Tây (Đỏ-Xanh may mắn)<br/>và Valrhona Chocolate (Vị đắng bổ trợ giải ngấy)
+  RecEngine-->>Khach: Trả về Combo ghép đôi tiệc trà
+```
+
+---
+
+## 8. Kiến Trúc Bảo Mật (Security Architecture)
+
+Hệ thống Sweetie Cake áp dụng mô hình phòng thủ theo chiều sâu (Defense-in-Depth):
+
+### 8.1. Xác Thực & Phân Quyền Fail-Closed
+- **Xác thực:** Sử dụng NextAuth với chiến lược JSON Web Token (JWT) có thời hạn 30 ngày. Mật khẩu lưu trữ dưới dạng băm `bcrypt` với salt rounds chuẩn ([src/lib/auth.ts:43](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/auth.ts#L43)).
+- **Phân quyền hai lớp (Two-tier Enforcement):**
+  - *Lớp 1 (Edge Middleware):* Chặn cứng từ tầng gateway mọi truy cập vào `/admin` và `/api/admin` nếu không mang token vai trò `ADMIN` ([src/middleware.ts:10-25](file:///s:/VSCode/Sweetie%20Cake%20Web/src/middleware.ts#L10-L25)).
+  - *Lớp 2 (Route Handler Level):* Từng route quản trị kiểm tra lại bằng `await getServerSession(authOptions)` trong khối `try/catch`. Nếu phiên bị lỗi hoặc là `CUSTOMER`, lập tức trả về `403 Forbidden`, không xử lý tiếp logic nghiệp vụ.
+
+### 8.2. Bảo Vệ Dữ Liệu Riêng Tư & Chống Brute Force Số Điện Thoại
+- **Mặt nạ PII (PII Masking):** Khách vãng lai xem chi tiết đơn hàng hoặc chat chỉ thấy số điện thoại dạng ẩn `090****456` ([src/lib/chat-auth.ts:52-57](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/chat-auth.ts#L52-L57)).
+- **Khóa tạm thời chống dò quét (Lockout Mechanism):** Để mở khóa họ tên đầy đủ và địa chỉ giao hàng, người dùng phải nhập đúng số điện thoại đặt hàng. Nếu nhập sai liên tiếp **5 lần**, hệ thống sẽ khóa chức năng tra cứu của mã đơn đó trong vòng **15 phút** ([src/lib/rate-limiter.ts:20-22, 99-108](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/rate-limiter.ts#L20-L108)).
+
+### 8.3. Bảo Mật Phiên Chat Khách Vãng Lai (Chat Session Possession Token)
+- Khách vãng lai không cần đăng nhập vẫn được tạo phiên chat tư vấn. Để ngăn kẻ xấu đoán `sessionId` và xem trộm lịch sử chat, máy chủ sinh ra Possession Token bằng thuật toán HMAC-SHA256: `HMAC_SHA256(sessionId, SECRET)`.
+- Client lưu token và truyền lên máy chủ qua HTTP Header chuẩn: `x-chat-token: <token>` hoặc `Authorization: Bearer <token>`. Tuyệt đối không để lộ token trên URL query string ([src/components/chat/ChatbotWidget.tsx:90-103](file:///s:/VSCode/Sweetie%20Cake%20Web/src/components/chat/ChatbotWidget.tsx#L90-L103)).
+
+### 8.4. Quản Lý Secret & Biến Môi Trường (Zero Hardcoded Secrets)
+Hệ thống nghiêm cấm mọi giá trị fallback cố định trong mã nguồn. Toàn bộ các secret bắt buộc phải được truyền qua biến môi trường tại thời điểm runtime:
+- `NEXTAUTH_SECRET`: Khóa bí mật ký phiên JWT người dùng.
+- `WEBHOOK_SECRET` (hoặc alias `PAYMENT_WEBHOOK_SECRET`): Khóa bí mật dùng để xác thực và ký chữ ký số HMAC-SHA256 của Webhook ngân hàng.
+- `CHAT_SESSION_SECRET`: Khóa bí mật sinh token sở hữu phiên chat.
+- `GEMINI_API_KEY`: Khóa API truy cập Google Gemini 1.5 Flash.
+- `DATABASE_URL`: Đường dẫn file SQLite (mặc định `file:./dev.db`).
+
+### 8.5. Giới Hạn Tần Suất (In-memory Rate Limiting)
+- Được triển khai bằng thuật toán cửa sổ trượt (Sliding Window In-Memory) theo địa chỉ IP:
+  - Tạo đơn hàng (`POST /api/orders`): Tối đa **30 yêu cầu / phút / IP** ([src/app/api/orders/route.ts:79](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/route.ts#L79)).
+  - Gửi yêu cầu thiết kế bánh (`POST /api/custom-cakes`): Tối đa **20 yêu cầu / phút / IP** kèm giới hạn dung lượng ảnh phác thảo không quá **5MB** ([src/app/api/custom-cakes/route.ts:33-48](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/custom-cakes/route.ts#L33-L48)).
+  - Gọi Chatbot AI (`POST /api/ai/chat`): Tối đa **10 yêu cầu / phút / IP** ([src/lib/ai/provider.ts:10](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/ai/provider.ts#L10)).
+
+---
+
+## 9. Kiến Trúc & Quy Trình Kiểm Thử (Testing Architecture)
+
+Dự án sở hữu hệ sinh thái kiểm thử khép kín, phân tách hoàn toàn giữa cơ sở dữ liệu phát triển và kiểm thử:
+
+### 9.1. Cô Lập Tuyệt Đối Cơ Sở Dữ Liệu Kiểm Thử
+- **Không sao chép database phát triển:** File [tests/helpers/setup-test-db.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/helpers/setup-test-db.mjs) khởi tạo CSDL `prisma/test.db` mới toanh từ `prisma/schema.prisma` và nạp fixture giả lập. Tuyệt đối không sao chép từ `dev.db` hay `dev.backup.db` nhằm loại trừ nguy cơ rò rỉ dữ liệu cá nhân (PII).
+- **Safety Guard Checksum:** Script điều phối [tests/helpers/run-tests.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/helpers/run-tests.mjs) tính mã băm SHA-256 của `prisma/dev.db` trước khi chạy. Nếu phát hiện `dev.db` bị thay đổi dù chỉ 1 byte, tiến trình kiểm thử sẽ lập tức báo lỗi nghiêm trọng và dừng lại.
+
+### 9.2. Phân Bổ Các Bộ Kiểm Thử (84 Unit/Integration + 6 E2E Tests)
+1. **Kiểm thử Đơn vị & Tích hợp API (84 Tests):**
+   - Chạy lệnh: `npm test` (sử dụng Node.js test runner `--test-concurrency=1` để tránh tranh chấp SQLite lock).
+   - [tests/api-security.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/api-security.test.mjs): Bao phủ ma trận RBAC trên 25 route, kiểm tra fail-closed và zero side-effects.
+   - [tests/soft-delete.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/soft-delete.test.mjs): Kiểm tra soft delete `isActive`, ẩn khỏi catalog và rollback khi giỏ hàng chứa sản phẩm đã ngừng bán.
+   - [tests/payment-webhook.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/payment-webhook.test.mjs): Kiểm tra sinh VietQR NAPAS, chữ ký HMAC, chống thanh toán đúp và khóa dò SĐT.
+   - [tests/ai-eval.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/ai-eval.test.mjs): 30 kịch bản đánh giá chất lượng phản hồi AI, chống jailbreak prompt injection, và RAG tools.
+   - [tests/business-logic.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/business-logic.test.mjs) & [tests/admin-features.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/admin-features.test.mjs): Kiểm tra tính giá, voucher, sitemap và loại bỏ LocalStorage giả ở admin.
+2. **Kiểm thử Đầu-Cuối Trình Duyệt E2E (6 Playwright Tests):**
+   - Chạy lệnh: `npm run test:e2e`
+   - Cấu hình [playwright.config.ts](file:///s:/VSCode/Sweetie%20Cake%20Web/playwright.config.ts) khởi chạy server Next.js độc lập trên cổng **3005** trỏ vào `test.db`, ép `reuseExistingServer: false`.
+   - Bắt lỗi console: Bộ guard [tests/e2e/helpers/console-guard.ts](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/e2e/helpers/console-guard.ts) tự động bắt toàn bộ `console.error` và `pageerror` trên trình duyệt.
+   - Kiểm tra Polling Realtime không cần reload: [tests/e2e/data-sync.spec.ts](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/e2e/data-sync.spec.ts) mở 2 browser context độc lập (Khách & Admin), xác nhận khách tự đổi sang trạng thái `Đã thanh toán` trong vòng 4-6 giây khi Admin kích hoạt webhook giả lập.
+
+---
+
+## 10. Chạy Ứng Dụng & Hướng Dẫn Triển Khai
+
+### 10.1. Chạy trong môi trường Phát Triển (Local Development)
+1. Cài đặt các thư viện phụ thuộc:
+   ```bash
+   npm install
+   ```
+2. Khởi tạo cơ sở dữ liệu và dữ liệu mẫu SQLite:
+   ```bash
+   npx prisma db push
+   npx tsx prisma/seed.ts
+   ```
+3. Khởi chạy máy chủ phát triển Next.js:
+   ```bash
+   npm run dev
+   # Ứng dụng chạy tại: http://localhost:3000
+   ```
+
+### 10.2. Biên Dịch Sản Phẩm & Khởi Chạy (Production Build & Start)
+1. Biên dịch tối ưu hóa toàn bộ 35 trang:
+   ```bash
+   npm run build
+   ```
+2. Khởi chạy máy chủ sản xuất:
+   ```bash
+   npm run start
+   # Chạy trên cổng mặc định 3000
+   ```
+
+### 10.3. Các Biến Môi Trường Cần Thiết
+Khai báo tại file `.env.local` (tham khảo [.env.example](file:///s:/VSCode/Sweetie%20Cake%20Web/.env.example)):
+- `DATABASE_URL="file:./dev.db"` *(Bắt buộc)*
+- `NEXTAUTH_SECRET="chuoi_bi_mat_ngau_nhien_toi_thieu_32_ky_tu"` *(Bắt buộc)*
+- `NEXTAUTH_URL="http://localhost:3000"` *(Bắt buộc)*
+- `WEBHOOK_SECRET="chuoi_bi_mat_ky_webhook_thanh_toan_2026"` *(Bắt buộc)*
+- `CHAT_SESSION_SECRET="chuoi_bi_mat_sinh_token_phien_chat_khach"` *(Bắt buộc)*
+- `GEMINI_API_KEY="AIzaSy..."` *(Tùy chọn: Nếu để trống, hệ thống tự động chạy FallbackAIProvider nội bộ hoàn toàn miễn phí)*
+- `GEMINI_MODEL="gemini-1.5-flash"`
+
+---
+
+## 11. Giới Hạn Hiện Tại, Phần Mô Phỏng & Hướng Mở Rộng
+
+Nhằm giữ tính trung thực tuyệt đối của tài liệu kỹ thuật, bảng dưới đây phân định rõ ràng giữa các tính năng **ĐÃ LÀM THẬT** và các tính năng **MÔ PHỎNG (MOCK)**:
+
+| Phân hệ chức năng | Trạng thái hiện tại | Mô tả chi tiết trong mã nguồn |
+| :--- | :---: | :--- |
+| **Tính giá & Mã giảm giá** | **ĐÃ LÀM THẬT** | Máy chủ tính lại 100% giá, kiểm tra hạn dùng và số tiền tối thiểu trong SQLite ([orders/route.ts:161-230](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/route.ts#L161-L230)). |
+| **Trừ tồn kho Atomic** | **ĐÃ LÀM THẬT** | Dùng câu lệnh cập nhật có điều kiện trong transaction, chống race condition ([orders/route.ts:243-264](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/route.ts#L243-L264)). |
+| **Xóa mềm (Soft Delete)** | **ĐÃ LÀM THẬT** | Cột `isActive` ẩn bánh khỏi storefront, giữ nguyên bản ghi `OrderItem` ([products/[id]/route.ts:58-75](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/products/%5Bid%5D/route.ts#L58-L75)). |
+| **Xác thực Webhook HMAC** | **ĐÃ LÀM THẬT** | Tính và kiểm tra chữ ký HMAC-SHA256, kiểm tra idempotency chống nạp tiền đúp ([webhooks/payment/route.ts:30-98](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/webhooks/payment/route.ts#L30-L98)). |
+| **Trợ lý AI & Vector Search**| **ĐÃ LÀM THẬT** | Tích hợp Google Gemini 1.5 Flash Cloud qua API Key, Tool Calling đọc CSDL SQLite, Vector Search 16 chiều ([src/lib/ai/*](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/ai/)). |
+| **Gửi Email Hóa Đơn** | **MÔ PHỎNG** | Hàm `sendOrderConfirmationEmail` sinh nội dung HTML hóa đơn đầy đủ nhưng chỉ **in log ra console terminal** (`📧 [INVOICE EMAIL] Sent to...`), chưa tích hợp dịch vụ SMTP thật như Resend hay SendGrid ([src/lib/email/invoice-email.ts:137](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/email/invoice-email.ts#L137)). |
+| **Webhook Ngân Hàng** | **MÔ PHỎNG** | Cơ chế xác thực webhook là thật; tuy nhiên việc nhận tiền từ ngân hàng được mô phỏng thông qua nút bấm của Admin tại route `/api/admin/simulate-webhook` do đồ án chạy local không có IP tĩnh Internet ([src/app/api/admin/simulate-webhook/route.ts:7-96](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/admin/simulate-webhook/route.ts#L7-L96)). |
+| **Thanh toán Thẻ Quốc Tế** | **MÔ PHỎNG** | Phương thức CARD chuyển hướng sang màn hình giả lập thẻ, chưa kết nối cổng thẻ quốc tế (Stripe/VNPay) thật. |
+| **Lưu Trữ Ảnh Tải Lên** | **MÔ PHỎNG / CỤC BỘ** | Ảnh tải lên được chuyển thành chuỗi Base64 lưu trực tiếp vào CSDL SQLite hoặc thư mục tĩnh `public/`, chưa dùng S3 / Cloudinary. |
+| **Cơ sở dữ liệu SQLite** | **GIỚI HẠN LOCAL** | SQLite chỉ hỗ trợ 1 tiến trình ghi tại một thời điểm, rất nhẹ và phù hợp chạy demo đồ án không tốn tiền hosting. Khi đưa lên mạng Internet phục vụ hàng ngàn khách, cần chuyển sang PostgreSQL. |
+
+### Hướng Mở Rộng Khi Triển Khai Thực Tế (Production Scaling):
+1. **Chuyển đổi CSDL:** Đổi `provider = "sqlite"` sang `"postgresql"` trong `prisma/schema.prisma` và trỏ tới dịch vụ đám mây (Supabase, Neon hoặc AWS RDS).
+2. **Cổng Email Thực Tế:** Cấu hình thư viện `resend` hoặc `nodemailer` kết nối tài khoản SMTP doanh nghiệp để gửi email hóa đơn thực đến hộp thư khách hàng.
+3. **Phân tán Rate Limiting:** Chuyển bộ lưu trữ rate-limiting trong bộ nhớ (`Map`) sang Redis (Upstash Redis) để đồng bộ tần suất truy cập khi chạy Next.js trên nhiều container/instance.
+4. **Lưu Trữ Ảnh Đám Mây:** Tích hợp AWS S3 hoặc Cloudinary để tối ưu hóa nén ảnh WebP/AVIF và giảm tải cho máy chủ web.
