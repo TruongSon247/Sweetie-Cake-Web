@@ -53,9 +53,6 @@ module.exports = {
       borderRadius: {
         xs: "0.125rem",
       },
-      spacing: {
-        "0.2": "0.05rem",
-      },
     },
   },
   plugins: [],

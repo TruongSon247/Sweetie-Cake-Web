@@ -328,7 +328,7 @@ export default function CustomCakePage() {
                     <div>
                       <h3 className="font-serif font-bold text-sm text-stone-900 flex items-center gap-1.5">
                         <span>Trợ Lý Bếp Trưởng AI</span>
-                        <span className="bg-bakery-pink text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full uppercase">
+                        <span className="bg-bakery-pink text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase">
                           Mới
                         </span>
                       </h3>

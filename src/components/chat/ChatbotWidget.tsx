@@ -430,7 +430,7 @@ export default function ChatbotWidget() {
               <div>
                 <h3 className="font-serif font-bold text-xs sm:text-sm tracking-tight flex items-center gap-1.5">
                   <span>{sessionStatus === "STAFF_ACTIVE" ? "Quản Lý Sweetie Cake" : "Trợ Lý Bếp Bánh Sweetie"}</span>
-                  <span className="bg-amber-400/20 text-bakery-gold text-[9px] font-semibold px-1.5 py-0.2 rounded uppercase">
+                  <span className="bg-amber-400/20 text-bakery-gold text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase">
                     {sessionStatus === "STAFF_ACTIVE" ? "Trực tiếp" : "AI"}
                   </span>
                 </h3>
@@ -540,7 +540,7 @@ export default function ChatbotWidget() {
                           {m.senderName || (isStaff ? "Quản lý Sweetie Cake" : "Trợ lý AI")}
                         </span>
                         {isStaff && (
-                          <span className="bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded text-[9px]">
+                          <span className="bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded text-[9px]">
                             Nhân sự tiệm
                           </span>
                         )}

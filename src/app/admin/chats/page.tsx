@@ -403,17 +403,17 @@ export default function AdminLiveChatPage() {
 
                       <div className="mt-1.5 flex items-center gap-1.5">
                         {isWaiting && (
-                          <span className="bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-bold px-2 py-0.2 rounded-full">
+                          <span className="bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
                             🟡 Chờ Quản lý
                           </span>
                         )}
                         {isStaff && (
-                          <span className="bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-bold px-2 py-0.2 rounded-full">
+                          <span className="bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
                             🟢 Đang chat trực tiếp
                           </span>
                         )}
                         {s.status === "AI_ACTIVE" && (
-                          <span className="bg-stone-100 text-stone-600 text-[10px] font-medium px-2 py-0.2 rounded-full">
+                          <span className="bg-stone-100 text-stone-600 text-[10px] font-medium px-2 py-0.5 rounded-full">
                             🤖 AI tự động
                           </span>
                         )}
@@ -452,12 +452,12 @@ export default function AdminLiveChatPage() {
                         Mã phiên: #{currentSession.id.slice(-8)}
                       </span>
                       {currentSession.status === "WAITING_STAFF" && (
-                        <span className="bg-amber-100 text-amber-900 text-[10px] font-bold px-2 py-0.2 rounded-full">
+                        <span className="bg-amber-100 text-amber-900 text-[10px] font-bold px-2 py-0.5 rounded-full">
                           Khách đang chờ Quản lý trả lời
                         </span>
                       )}
                       {currentSession.status === "STAFF_ACTIVE" && (
-                        <span className="bg-emerald-100 text-emerald-900 text-[10px] font-bold px-2 py-0.2 rounded-full">
+                        <span className="bg-emerald-100 text-emerald-900 text-[10px] font-bold px-2 py-0.5 rounded-full">
                           Quản lý đang trực tiếp hỗ trợ
                         </span>
                       )}
