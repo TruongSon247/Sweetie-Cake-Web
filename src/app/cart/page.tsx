@@ -131,7 +131,7 @@ export default function CartPage() {
                   <button
                     type="button"
                     onClick={clearCart}
-                    className="min-h-[36px] px-2.5 py-1 text-xs text-stone-500 hover:text-rose-600 hover:bg-rose-50 transition rounded-lg focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none"
+                    className="min-h-[44px] px-3 py-2 text-xs text-stone-500 hover:text-rose-600 hover:bg-rose-50 transition rounded-xl focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none"
                   >
                     Xoá tất cả
                   </button>

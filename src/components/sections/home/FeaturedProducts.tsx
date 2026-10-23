@@ -50,7 +50,7 @@ export default function FeaturedProducts({ products }: FeaturedProductsProps) {
                 role="tab"
                 aria-selected={activeTab === "all"}
                 onClick={() => setActiveTab("all")}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
                   activeTab === "all"
                     ? "bg-white text-bakery-chocolate shadow-xs"
                     : "text-stone-600 hover:text-stone-900"
@@ -63,7 +63,7 @@ export default function FeaturedProducts({ products }: FeaturedProductsProps) {
                 role="tab"
                 aria-selected={activeTab === "bestseller"}
                 onClick={() => setActiveTab("bestseller")}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
                   activeTab === "bestseller"
                     ? "bg-white text-bakery-chocolate shadow-xs"
                     : "text-stone-600 hover:text-stone-900"
@@ -76,7 +76,7 @@ export default function FeaturedProducts({ products }: FeaturedProductsProps) {
                 role="tab"
                 aria-selected={activeTab === "birthday"}
                 onClick={() => setActiveTab("birthday")}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
                   activeTab === "birthday"
                     ? "bg-white text-bakery-chocolate shadow-xs"
                     : "text-stone-600 hover:text-stone-900"
@@ -89,7 +89,7 @@ export default function FeaturedProducts({ products }: FeaturedProductsProps) {
                 role="tab"
                 aria-selected={activeTab === "mousse"}
                 onClick={() => setActiveTab("mousse")}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
                   activeTab === "mousse"
                     ? "bg-white text-bakery-chocolate shadow-xs"
                     : "text-stone-600 hover:text-stone-900"

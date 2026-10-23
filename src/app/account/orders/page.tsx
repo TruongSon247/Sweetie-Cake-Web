@@ -18,8 +18,10 @@ import { formatVND, formatDate, getOrderStatusBadge, getOrderStatusLabel } from 
 import { mapDbOrderToClient } from "@/lib/order-mapper";
 import { OrderCardSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { useAuth } from "@/context/AuthContext";
 
 export default function AccountOrdersPage() {
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -28,7 +30,18 @@ export default function AccountOrdersPage() {
   const [isGuest, setIsGuest] = useState(false);
 
   useEffect(() => {
+    if (isAuthLoading) return;
+
     async function fetchOrders() {
+      if (!isAuthenticated) {
+        // Guest mode: show orders placed from current browser session without hitting 401 API
+        setIsGuest(true);
+        const local = StorageService.getOrders();
+        setOrders(local);
+        setIsLoading(false);
+        return;
+      }
+
       try {
         setIsLoading(true);
         const res = await fetch("/api/orders");
@@ -44,14 +57,13 @@ export default function AccountOrdersPage() {
         setIsLoading(false);
       }
 
-      // Guest mode fallback: show orders placed from current browser session
       setIsGuest(true);
       const local = StorageService.getOrders();
       setOrders(local);
     }
 
     fetchOrders();
-  }, []);
+  }, [isAuthenticated, isAuthLoading]);
 
   const filteredOrders = orders.filter((order) => {
     if (filterStatus !== "all" && order.status !== filterStatus) {
@@ -113,11 +125,11 @@ export default function AccountOrdersPage() {
               placeholder="Nhập mã đơn (vd: SW-849201)"
               value={lookupId}
               onChange={(e) => setLookupId(e.target.value)}
-              className="bg-transparent text-xs sm:text-sm px-3 py-1.5 outline-none font-mono uppercase text-stone-900 w-44 sm:w-56 min-h-[40px]"
+              className="bg-transparent text-xs sm:text-sm px-3 py-2 outline-none font-mono uppercase text-stone-900 w-44 sm:w-56 min-h-[44px]"
             />
             <button
               type="submit"
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light active:scale-[0.98] transition"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light active:scale-[0.98] transition"
             >
               Tra cứu
             </button>
@@ -135,7 +147,7 @@ export default function AccountOrdersPage() {
             </div>
             <Link
               href="/auth/login"
-              className="min-h-[40px] inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition shadow-xs shrink-0"
+              className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition shadow-xs shrink-0"
             >
               Đăng nhập ngay
             </Link>
@@ -156,7 +168,7 @@ export default function AccountOrdersPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setFilterStatus(tab.id)}
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
                   filterStatus === tab.id
                     ? "bg-white text-bakery-chocolate shadow-xs"
                     : "text-stone-600 hover:text-stone-900"
@@ -178,7 +190,7 @@ export default function AccountOrdersPage() {
               placeholder="Tìm theo tên hoặc SĐT..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full min-h-[40px] bg-white border border-stone-200 rounded-xl px-4 py-2 pl-9 text-xs outline-none focus:border-bakery-chocolate transition"
+              className="w-full min-h-[44px] bg-white border border-stone-200 rounded-xl px-4 py-2.5 pl-9 text-xs outline-none focus:border-bakery-chocolate transition"
             />
             <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
           </div>

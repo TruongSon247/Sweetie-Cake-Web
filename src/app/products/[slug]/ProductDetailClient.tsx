@@ -193,7 +193,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
 
                 <button
                   onClick={handleShare}
-                  className="inline-flex items-center gap-1 text-xs text-stone-500 hover:text-bakery-chocolate transition cursor-pointer"
+                  className="min-h-[44px] px-2.5 -mr-2.5 inline-flex items-center gap-1 text-xs text-stone-500 hover:text-bakery-chocolate transition cursor-pointer rounded-xl"
                   title="Chia sẻ bánh"
                 >
                   <Share2 className="w-3.5 h-3.5" />

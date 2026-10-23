@@ -77,7 +77,7 @@ export default function OrderInvoicePage() {
       <div className="max-w-3xl mx-auto px-4 mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link
           href={`/orders/${order.id}`}
-          className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-stone-900 transition bg-white px-3.5 py-2 rounded-xl border border-stone-200 shadow-xs"
+          className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-stone-900 transition bg-white px-4 py-2.5 rounded-xl border border-stone-200 shadow-xs"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Theo dõi lộ trình đơn</span>
@@ -86,7 +86,7 @@ export default function OrderInvoicePage() {
         <button
           type="button"
           onClick={handlePrint}
-          className="min-h-[40px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-bakery-chocolate text-white text-xs font-bold hover:bg-bakery-chocolate-light transition shadow-warm"
+          className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-bold hover:bg-bakery-chocolate-light transition shadow-warm"
         >
           <Printer className="w-4 h-4" />
           <span>In Hóa Đơn & Phiếu Giao</span>

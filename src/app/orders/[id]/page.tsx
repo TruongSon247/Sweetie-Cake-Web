@@ -412,7 +412,7 @@ export default function OrderTrackingPage() {
             <Link
               href={`/orders/${order.id}/invoice`}
               target="_blank"
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-bakery-chocolate text-white hover:bg-bakery-chocolate-light text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-xs"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-bakery-chocolate text-white hover:bg-bakery-chocolate-light text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-xs"
             >
               <FileText className="w-3.5 h-3.5" />
               Phiếu Giao Xe Lạnh
@@ -420,7 +420,7 @@ export default function OrderTrackingPage() {
             <button
               type="button"
               onClick={handlePrint}
-              className="min-h-[40px] px-4 py-2 rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 text-xs font-semibold inline-flex items-center gap-1.5 transition"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 text-xs font-semibold inline-flex items-center gap-1.5 transition"
             >
               <Printer className="w-3.5 h-3.5" />
               In Hoá Đơn
@@ -429,7 +429,7 @@ export default function OrderTrackingPage() {
               <button
                 type="button"
                 onClick={() => setIsCancelModalOpen(true)}
-                className="min-h-[40px] px-4 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition"
               >
                 Huỷ đơn
               </button>
@@ -590,7 +590,7 @@ export default function OrderTrackingPage() {
                         </strong>
                         <button
                           onClick={() => copyToClipboard(BAKERY_BANK_CONFIG.accountNumber, "Số tài khoản")}
-                          className="p-1 text-stone-400 hover:text-stone-700 transition"
+                          className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition"
                           title="Sao chép STK"
                         >
                           {copiedField === "Số tài khoản" ? (
@@ -610,7 +610,7 @@ export default function OrderTrackingPage() {
                         </strong>
                         <button
                           onClick={() => copyToClipboard(order.totalAmount.toString(), "Số tiền")}
-                          className="p-1 text-stone-400 hover:text-stone-700 transition"
+                          className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition"
                           title="Sao chép số tiền"
                         >
                           {copiedField === "Số tiền" ? (
@@ -630,7 +630,7 @@ export default function OrderTrackingPage() {
                         </strong>
                         <button
                           onClick={() => copyToClipboard(order.id, "Nội dung chuyển khoản")}
-                          className="p-1 text-stone-400 hover:text-stone-700 transition"
+                          className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition"
                           title="Sao chép mã đơn"
                         >
                           {copiedField === "Nội dung chuyển khoản" ? (

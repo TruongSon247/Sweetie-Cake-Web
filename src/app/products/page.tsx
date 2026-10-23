@@ -216,7 +216,7 @@ function ProductsContent() {
                 aria-label="Tìm kiếm bánh kem"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border border-stone-200 rounded-xl px-4 py-2.5 pl-10 pr-10 text-xs sm:text-sm outline-hidden focus:border-bakery-chocolate shadow-xs transition"
+                className="w-full min-h-[44px] bg-white border border-stone-200 rounded-xl px-4 py-2.5 pl-10 pr-10 text-xs sm:text-sm outline-hidden focus:border-bakery-chocolate shadow-xs transition"
               />
               <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               {isSemanticSearching ? (
@@ -393,7 +393,7 @@ function ProductsContent() {
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   aria-label="Sắp xếp danh sách bánh"
-                  className="min-h-[40px] bg-bakery-paper border border-stone-200 rounded-xl px-3 py-1.5 text-xs text-stone-800 outline-hidden focus:border-bakery-chocolate cursor-pointer transition"
+                  className="min-h-[44px] bg-bakery-paper border border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-800 outline-hidden focus:border-bakery-chocolate cursor-pointer transition"
                 >
                   <option value="featured">Nổi bật nhất</option>
                   <option value="price-asc">Giá: Thấp đến cao</option>
