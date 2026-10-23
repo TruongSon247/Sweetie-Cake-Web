@@ -16,6 +16,8 @@ import { PRODUCTS } from "@/data/products";
 import { CATEGORIES } from "@/data/categories";
 import { Product } from "@/lib/types";
 import ProductCard from "@/components/products/ProductCard";
+import { ProductCardSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 function ProductsContent() {
   const searchParams = useSearchParams();
@@ -30,9 +32,11 @@ function ProductsContent() {
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [semanticResults, setSemanticResults] = useState<Record<string, { score: number; reasons: string[] }>>({});
   const [isSemanticSearching, setIsSemanticSearching] = useState(false);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [productsList, setProductsList] = useState<Product[]>(PRODUCTS);
 
   React.useEffect(() => {
+    setIsLoadingProducts(true);
     fetch("/api/products")
       .then((res) => res.json())
       .then((data) => {
@@ -40,8 +44,31 @@ function ProductsContent() {
           setProductsList(data.data);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        setIsLoadingProducts(false);
+      });
   }, []);
+
+  // Lock background scroll & close mobile filter drawer on Escape, with guaranteed cleanup
+  React.useEffect(() => {
+    if (!isMobileFilterOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMobileFilterOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMobileFilterOpen]);
 
   // Debounced semantic search
   React.useEffect(() => {
@@ -186,9 +213,10 @@ function ProductsContent() {
               <input
                 type="text"
                 placeholder="Tìm kiếm: 'ít ngọt', 'trẻ em', 'matcha'..."
+                aria-label="Tìm kiếm bánh kem"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border border-stone-200 rounded-xl px-4 py-2.5 pl-10 pr-10 text-xs sm:text-sm outline-none focus:border-bakery-chocolate shadow-xs transition"
+                className="w-full bg-white border border-stone-200 rounded-xl px-4 py-2.5 pl-10 pr-10 text-xs sm:text-sm outline-hidden focus:border-bakery-chocolate shadow-xs transition"
               />
               <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               {isSemanticSearching ? (
@@ -196,7 +224,7 @@ function ProductsContent() {
               ) : searchQuery ? (
                 <button
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-600 hover:bg-stone-100 transition"
                   aria-label="Xoá từ khoá tìm kiếm"
                 >
                   <X className="w-4 h-4" />
@@ -340,8 +368,11 @@ function ProductsContent() {
             <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-stone-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => setIsMobileFilterOpen(true)}
-                  className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 bg-bakery-cream text-bakery-chocolate rounded-xl text-xs font-semibold"
+                  aria-expanded={isMobileFilterOpen}
+                  aria-label="Mở bộ lọc sản phẩm"
+                  className="lg:hidden min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-bakery-cream text-bakery-chocolate rounded-xl text-xs font-semibold hover:bg-bakery-beige/80 transition active:scale-[0.98]"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   Bộ Lọc ({hasActiveFilters ? "Đang lọc" : "Tất cả"})
@@ -361,7 +392,8 @@ function ProductsContent() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-bakery-paper border border-stone-200 rounded-xl px-3 py-1.5 text-xs text-stone-800 outline-none focus:border-bakery-chocolate cursor-pointer"
+                  aria-label="Sắp xếp danh sách bánh"
+                  className="min-h-[40px] bg-bakery-paper border border-stone-200 rounded-xl px-3 py-1.5 text-xs text-stone-800 outline-hidden focus:border-bakery-chocolate cursor-pointer transition"
                 >
                   <option value="featured">Nổi bật nhất</option>
                   <option value="price-asc">Giá: Thấp đến cao</option>
@@ -377,41 +409,61 @@ function ProductsContent() {
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-stone-500 text-[11px]">Đang lọc:</span>
                 {selectedCategory !== "all" && (
-                  <span className="inline-flex items-center gap-1 bg-bakery-cream text-bakery-chocolate px-2.5 py-1 rounded-full font-medium">
-                    {CATEGORIES.find((c) => c.slug === selectedCategory)?.name}
+                  <span className="inline-flex items-center gap-1 bg-bakery-cream text-bakery-chocolate pl-3 pr-1.5 py-1 rounded-full font-medium min-h-[36px]">
+                    <span>{CATEGORIES.find((c) => c.slug === selectedCategory)?.name}</span>
                     <button
+                      type="button"
                       onClick={() => setSelectedCategory("all")}
-                      className="hover:text-rose-600"
+                      aria-label="Xoá bộ lọc danh mục"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-bakery-chocolate/10 hover:text-rose-600 transition"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </span>
                 )}
                 {searchQuery && (
-                  <span className="inline-flex items-center gap-1 bg-bakery-cream text-bakery-chocolate px-2.5 py-1 rounded-full font-medium">
-                    &ldquo;{searchQuery}&rdquo;
+                  <span className="inline-flex items-center gap-1 bg-bakery-cream text-bakery-chocolate pl-3 pr-1.5 py-1 rounded-full font-medium min-h-[36px]">
+                    <span>&ldquo;{searchQuery}&rdquo;</span>
                     <button
+                      type="button"
                       onClick={() => setSearchQuery("")}
-                      className="hover:text-rose-600"
+                      aria-label="Xoá bộ lọc từ khoá"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-bakery-chocolate/10 hover:text-rose-600 transition"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </span>
                 )}
                 {priceRange !== "all" && (
-                  <span className="inline-flex items-center gap-1 bg-bakery-cream text-bakery-chocolate px-2.5 py-1 rounded-full font-medium">
-                    Giá: {priceRange}
+                  <span className="inline-flex items-center gap-1 bg-bakery-cream text-bakery-chocolate pl-3 pr-1.5 py-1 rounded-full font-medium min-h-[36px]">
+                    <span>Giá: {priceRange}</span>
                     <button
+                      type="button"
                       onClick={() => setPriceRange("all")}
-                      className="hover:text-rose-600"
+                      aria-label="Xoá bộ lọc mức giá"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-bakery-chocolate/10 hover:text-rose-600 transition"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                )}
+                {specialFilter !== "all" && (
+                  <span className="inline-flex items-center gap-1 bg-bakery-cream text-bakery-chocolate pl-3 pr-1.5 py-1 rounded-full font-medium min-h-[36px]">
+                    <span>Đặc điểm: {specialFilter}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSpecialFilter("all")}
+                      aria-label="Xoá bộ lọc đặc điểm"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-bakery-chocolate/10 hover:text-rose-600 transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </span>
                 )}
                 <button
+                  type="button"
                   onClick={resetFilters}
-                  className="text-xs text-rose-600 hover:underline font-semibold ml-2"
+                  className="min-h-[36px] px-2 text-xs text-rose-600 hover:underline font-semibold ml-1"
                 >
                   Xoá lọc
                 </button>
@@ -419,34 +471,37 @@ function ProductsContent() {
             )}
 
             {/* Products Grid */}
-            {filteredProducts.length === 0 ? (
-              <div className="p-12 text-center bg-white rounded-3xl border border-stone-200 space-y-4">
-                <div className="w-16 h-16 rounded-full bg-bakery-cream flex items-center justify-center text-bakery-chocolate mx-auto">
-                  <Cake className="w-8 h-8 opacity-40" />
-                </div>
-                <h3 className="font-serif text-lg font-bold text-stone-800">
-                  Không tìm thấy mẫu bánh phù hợp
-                </h3>
-                <p className="text-xs text-stone-500 max-w-sm mx-auto">
-                  Bạn có thể thử tìm với từ khoá khác hoặc đặt làm bánh theo mẫu riêng độc bản cùng nghệ nhân Sweetie Cake!
-                </p>
-                <div className="flex justify-center gap-3 pt-2">
-                  <button
-                    onClick={resetFilters}
-                    className="px-5 py-2.5 rounded-xl border border-stone-300 text-stone-700 text-xs font-semibold hover:bg-stone-50"
-                  >
-                    Xem tất cả bánh
-                  </button>
-                  <Link
-                    href="/custom-cake"
-                    className="px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light"
-                  >
-                    Đặt bánh theo mẫu
-                  </Link>
-                </div>
+            {isLoadingProducts ? (
+              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+                {[1, 2, 3, 4, 5, 6].map((idx) => (
+                  <ProductCardSkeleton key={idx} />
+                ))}
               </div>
+            ) : filteredProducts.length === 0 ? (
+              <EmptyState
+                icon={<Cake className="w-8 h-8 text-bakery-chocolate/60" />}
+                title="Không tìm thấy mẫu bánh phù hợp"
+                description="Bạn có thể thử tìm với từ khoá khác hoặc đặt làm bánh theo mẫu riêng độc bản cùng nghệ nhân Sweetie Cake!"
+                action={
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="min-h-[44px] px-5 py-2.5 rounded-xl border border-stone-300 text-stone-700 text-xs font-semibold hover:bg-stone-50 transition active:scale-[0.98]"
+                    >
+                      Xem tất cả bánh
+                    </button>
+                    <Link
+                      href="/custom-cake"
+                      className="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-bakery-chocolate text-white text-xs font-semibold hover:bg-bakery-chocolate-light transition active:scale-[0.98]"
+                    >
+                      Đặt bánh theo mẫu
+                    </Link>
+                  </div>
+                }
+              />
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
                 {filteredProducts.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -462,20 +517,27 @@ function ProductsContent() {
 
       {/* Mobile Filters Drawer */}
       {isMobileFilterOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Bộ lọc sản phẩm"
+        >
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
             onClick={() => setIsMobileFilterOpen(false)}
           />
-          <div className="relative ml-auto w-full max-w-xs bg-white h-full p-6 overflow-y-auto space-y-6 shadow-2xl flex flex-col justify-between">
+          <div className="relative ml-auto w-full max-w-xs bg-white h-full p-6 overflow-y-auto space-y-6 shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-300">
             <div className="space-y-6">
               <div className="flex items-center justify-between pb-3 border-b border-stone-200">
                 <h3 className="font-serif font-bold text-base text-stone-900">
                   Bộ Lọc Sản Phẩm
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setIsMobileFilterOpen(false)}
-                  className="p-1 text-stone-400 hover:text-stone-700"
+                  aria-label="Đóng bộ lọc"
+                  className="min-w-[44px] min-h-[44px] -mr-2 inline-flex items-center justify-center rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -488,29 +550,31 @@ function ProductsContent() {
                 </h4>
                 <div className="space-y-1">
                   <button
+                    type="button"
                     onClick={() => {
                       setSelectedCategory("all");
                       setIsMobileFilterOpen(false);
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium ${
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium min-h-[40px] ${
                       selectedCategory === "all"
                         ? "bg-bakery-cream text-bakery-chocolate font-bold"
-                        : "text-stone-600"
+                        : "text-stone-600 hover:bg-stone-50"
                     }`}
                   >
                     Tất Cả Bánh
                   </button>
                   {CATEGORIES.map((c) => (
                     <button
+                      type="button"
                       key={c.id}
                       onClick={() => {
                         setSelectedCategory(c.slug);
                         setIsMobileFilterOpen(false);
                       }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium ${
+                      className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium min-h-[40px] ${
                         selectedCategory === c.slug
                           ? "bg-bakery-cream text-bakery-chocolate font-bold"
-                          : "text-stone-600"
+                          : "text-stone-600 hover:bg-stone-50"
                       }`}
                     >
                       {c.name}
@@ -521,8 +585,9 @@ function ProductsContent() {
             </div>
 
             <button
+              type="button"
               onClick={() => setIsMobileFilterOpen(false)}
-              className="w-full py-3 bg-bakery-chocolate text-white rounded-xl text-xs font-bold"
+              className="w-full min-h-[44px] py-3 bg-bakery-chocolate text-white rounded-xl text-xs font-bold hover:bg-bakery-chocolate-light transition active:scale-[0.98]"
             >
               Áp Dụng Bộ Lọc
             </button>
@@ -537,8 +602,14 @@ export default function ProductsPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-12 text-center text-sm text-stone-500">
-          Đang tải danh sách bánh...
+        <div className="min-h-screen bg-bakery-paper py-8 sm:py-12">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+              {[1, 2, 3, 4, 5, 6].map((idx) => (
+                <ProductCardSkeleton key={idx} />
+              ))}
+            </div>
+          </div>
         </div>
       }
     >

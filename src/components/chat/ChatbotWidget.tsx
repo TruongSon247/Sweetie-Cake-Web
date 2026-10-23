@@ -222,6 +222,18 @@ export default function ChatbotWidget() {
     }
   }, [messages, isOpen]);
 
+  // Close chat window on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen]);
+
   const handleSendMessage = async (userText?: string) => {
     const textToSend = (userText || input).trim();
     if (!textToSend || isLoading) return;
@@ -383,15 +395,16 @@ export default function ChatbotWidget() {
   if (isAdminRoute || isCartOpen) return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 print:hidden font-sans">
+    <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-40 print:hidden font-sans">
       {/* Floating Trigger Button */}
       {!isOpen && (
         <button
+          type="button"
           onClick={() => {
             setIsOpen(true);
             setHasUnread(false);
           }}
-          className="group relative flex items-center gap-2.5 px-4 py-3 bg-bakery-chocolate text-white rounded-full shadow-warm hover:bg-bakery-chocolate-light hover:scale-105 transition-all duration-300 cursor-pointer"
+          className="group relative flex items-center gap-2.5 min-h-[44px] min-w-[44px] px-4 py-3 bg-bakery-chocolate text-white rounded-full shadow-warm hover:bg-bakery-chocolate-light hover:scale-105 active:scale-[0.98] transition-all duration-300 cursor-pointer"
           aria-label="Mở trợ lý tư vấn bánh AI & Quản lý tiệm"
         >
           <div className="relative">
@@ -420,7 +433,11 @@ export default function ChatbotWidget() {
 
       {/* Floating Chat Modal */}
       {isOpen && (
-        <div className="w-[92vw] sm:w-[420px] h-[600px] max-h-[85vh] bg-white rounded-3xl shadow-2xl border border-stone-200/80 flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-200">
+        <div
+          role="dialog"
+          aria-label="Trợ lý tư vấn bánh Sweetie Cake"
+          className="w-[92vw] sm:w-[420px] h-[560px] sm:h-[600px] max-h-[75vh] sm:max-h-[85vh] bg-white rounded-3xl shadow-2xl border border-stone-200/80 flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-200"
+        >
           {/* Header */}
           <div className="p-3.5 bg-bakery-chocolate text-white flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2.5">
@@ -569,6 +586,7 @@ export default function ChatbotWidget() {
                                     src={product.image || "/images/cakes/hero-cake.jpg"}
                                     alt={product.name}
                                     fill
+                                    sizes="36px"
                                     className="object-cover"
                                   />
                                 </div>
@@ -621,6 +639,7 @@ export default function ChatbotWidget() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
+                aria-label="Nhập nội dung tin nhắn tư vấn"
                 placeholder={
                   sessionStatus === "WAITING_STAFF"
                     ? "Nhập câu hỏi để Quản lý tiệm trả lời..."
@@ -629,12 +648,12 @@ export default function ChatbotWidget() {
                     : "Hỏi về vị bánh, dị ứng, mã giảm giá, đơn hàng..."
                 }
                 maxLength={500}
-                className="flex-1 px-3.5 py-2.5 rounded-2xl border border-stone-200 text-xs outline-none focus:border-bakery-chocolate focus:ring-1 focus:ring-bakery-chocolate/20 transition"
+                className="flex-1 min-h-[44px] px-3.5 py-2.5 rounded-2xl border border-stone-200 text-xs outline-hidden focus:border-bakery-chocolate focus:ring-1 focus:ring-bakery-chocolate/20 transition"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || isLoading}
-                className="p-2.5 rounded-2xl bg-bakery-chocolate text-white hover:bg-bakery-chocolate-light transition disabled:opacity-40 disabled:cursor-not-allowed shadow-xs cursor-pointer"
+                className="min-w-[44px] min-h-[44px] p-2.5 rounded-2xl bg-bakery-chocolate text-white hover:bg-bakery-chocolate-light transition disabled:opacity-40 disabled:cursor-not-allowed shadow-xs cursor-pointer inline-flex items-center justify-center"
                 aria-label="Gửi tin nhắn"
               >
                 <Send className="w-4 h-4" />
