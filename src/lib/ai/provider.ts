@@ -1,6 +1,32 @@
-import { AIProvider } from "./types";
-import { GeminiAIProvider } from "./gemini-provider";
+import { AIProvider, AIChatOptions, AIChatResponse } from "./types";
+import { GeminiAIProvider, GeminiHttpError, getErrorKind } from "./gemini-provider";
 import { FallbackAIProvider } from "./fallback-provider";
+
+export { GeminiHttpError, getErrorKind };
+
+/**
+ * Determine if an error is transient and eligible for retry.
+ * Only HTTP 429 (Rate Limit) or 5xx (Server Errors), or transient network errors are retried.
+ * Timeouts (AbortError) and 4xx client errors (400, 401, 403, 404) are NEVER retried.
+ */
+export function isTransientError(err: any): boolean {
+  if (err?.name === "AbortError" || err?.code === "ABORT_ERR") {
+    return false;
+  }
+  if (err instanceof GeminiHttpError || typeof err?.status === "number") {
+    const s = err.status;
+    return s === 429 || s >= 500;
+  }
+  if (
+    err instanceof TypeError ||
+    String(err?.message || "").includes("fetch failed") ||
+    err?.code === "ECONNRESET" ||
+    err?.code === "ETIMEDOUT"
+  ) {
+    return true;
+  }
+  return false;
+}
 
 // In-memory rate limiter: maximum calls per minute per IP/Session
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -55,33 +81,48 @@ export class RobustAIProviderWrapper implements AIProvider {
     return this.fallbackProvider;
   }
 
-  private async withRetry<T>(fn: () => Promise<T>, attempts: number = 2): Promise<T> {
+  private async withRetry<T>(fn: () => Promise<T>, maxRetries: number = 1): Promise<T> {
     let lastError: any;
-    for (let i = 0; i < attempts; i++) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         return await fn();
       } catch (err: any) {
         lastError = err;
-        const msg = String(err?.message || "");
-        // Do not retry 400 (bad user request) or 401 (invalid api key)
-        if (msg.includes("400") || msg.includes("401") || msg.includes("403")) {
+        if (attempt >= maxRetries) {
           break;
         }
-        // Exponential backoff 300ms, 600ms
-        await new Promise((resolve) => setTimeout(resolve, (i + 1) * 300));
+        if (!isTransientError(err)) {
+          break;
+        }
+        // Exponential backoff 300ms
+        await new Promise((resolve) => setTimeout(resolve, (attempt + 1) * 300));
       }
     }
     throw lastError;
   }
 
-  async chat(options: any) {
+  async chat(options: AIChatOptions): Promise<AIChatResponse> {
+    const startTime = Date.now();
+    const model =
+      (this.primaryProvider as any)?.model ||
+      process.env.GEMINI_MODEL ||
+      "gemini-1.5-flash";
+
     try {
-      return await this.withRetry(() => this.primaryProvider.chat(options));
-    } catch (err: any) {
-      console.warn(
-        `[AI Fallback] Primary provider unavailable (${err?.message?.slice(0, 80) || "error"}). Seamlessly using local FallbackAIProvider.`
+      const response = await this.withRetry(() => this.primaryProvider.chat(options));
+      const duration = Date.now() - startTime;
+      console.log(
+        `[AI Chat] source=gemini model=${model} duration=${duration}ms status=200`
       );
-      return this.fallbackProvider.chat(options);
+      return response;
+    } catch (err: any) {
+      const errorKind = getErrorKind(err);
+      const response = await this.fallbackProvider.chat(options);
+      const totalDuration = Date.now() - startTime;
+      console.warn(
+        `[AI Chat] source=fallback model=${model} duration=${totalDuration}ms error=${errorKind}`
+      );
+      return response;
     }
   }
 
@@ -89,8 +130,9 @@ export class RobustAIProviderWrapper implements AIProvider {
     try {
       return await this.withRetry(() => this.primaryProvider.analyzeCustomCake(options));
     } catch (err: any) {
+      const errorKind = getErrorKind(err);
       console.warn(
-        `[AI Fallback] Primary Vision unavailable (${err?.message?.slice(0, 80) || "error"}). Falling back to local logic.`
+        `[AI Fallback] Primary Vision unavailable (error=${errorKind}). Falling back to local logic.`
       );
       return this.fallbackProvider.analyzeCustomCake(options);
     }
@@ -100,8 +142,9 @@ export class RobustAIProviderWrapper implements AIProvider {
     try {
       return await this.withRetry(() => this.primaryProvider.generateDescription(options));
     } catch (err: any) {
+      const errorKind = getErrorKind(err);
       console.warn(
-        `[AI Fallback] Primary description unavailable (${err?.message?.slice(0, 80) || "error"}). Falling back to local logic.`
+        `[AI Fallback] Primary description unavailable (error=${errorKind}). Falling back to local logic.`
       );
       return this.fallbackProvider.generateDescription(options);
     }
@@ -111,8 +154,9 @@ export class RobustAIProviderWrapper implements AIProvider {
     try {
       return await this.withRetry(() => this.primaryProvider.summarizeRevenue(options));
     } catch (err: any) {
+      const errorKind = getErrorKind(err);
       console.warn(
-        `[AI Fallback] Primary revenue summary unavailable (${err?.message?.slice(0, 80) || "error"}). Falling back to local logic.`
+        `[AI Fallback] Primary revenue summary unavailable (error=${errorKind}). Falling back to local logic.`
       );
       return this.fallbackProvider.summarizeRevenue(options);
     }

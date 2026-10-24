@@ -304,3 +304,164 @@ test("TC-GEMINI-08: In-memory chat rate limiter enforces limits per IP", () => {
   assert.equal(blocked.allowed, false);
   assert.ok(blocked.retryAfterSeconds > 0);
 });
+
+test("TC-GEMINI-09: Robust Wrapper does NOT retry on timeout/abort (calls fetch exactly 1 time)", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    const abortErr = new Error("This operation was aborted");
+    abortErr.name = "AbortError";
+    throw abortErr;
+  };
+
+  try {
+    const mockGemini = new GeminiAIProvider("mock_test_key_123", "gemini-3.8-flash");
+    const wrapper = new RobustAIProviderWrapper(mockGemini);
+
+    const res = await wrapper.chat({
+      messages: [{ role: "user", content: "Bánh sinh nhật socola" }],
+    });
+
+    // Must NOT retry timeout/abort: exactly 1 fetch attempt
+    assert.equal(fetchCount, 1, "Must NOT retry on timeout/abort");
+    assert.ok(res.message.content.length > 0, "Seamlessly falls back to local provider");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("TC-GEMINI-10: Robust Wrapper does NOT retry on HTTP 4xx client errors (400, 401, 403)", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    return {
+      ok: false,
+      status: 400,
+      statusText: "Bad Request",
+      text: async () => JSON.stringify({ error: { message: "Invalid argument: model not supported" } }),
+    };
+  };
+
+  try {
+    const mockGemini = new GeminiAIProvider("mock_test_key_123", "gemini-3.8-flash");
+    const wrapper = new RobustAIProviderWrapper(mockGemini);
+
+    const res = await wrapper.chat({
+      messages: [{ role: "user", content: "Tư vấn bánh ít ngọt 400k" }],
+    });
+
+    // Prompt contains "400" but status is 400: must NOT retry
+    assert.equal(fetchCount, 1, "Must NOT retry on HTTP 400 client error");
+    assert.ok(res.message.content.length > 0, "Falls back to local provider");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("TC-GEMINI-11: Robust Wrapper retries at most 1 time on transient errors (503 / 429) and succeeds on retry", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    if (fetchCount === 1) {
+      // First attempt fails with transient 503 UNAVAILABLE
+      return {
+        ok: false,
+        status: 503,
+        statusText: "Service Unavailable",
+        text: async () => JSON.stringify({ error: { message: "High demand spike" } }),
+      };
+    }
+    // Second attempt (retry) succeeds with 200
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [{ text: "Dạ tiệm có bánh bắp phô mai rất thơm ngon ạ! 🌽" }],
+            },
+          },
+        ],
+      }),
+    };
+  };
+
+  try {
+    const mockGemini = new GeminiAIProvider("mock_test_key_123", "gemini-3.8-flash");
+    const wrapper = new RobustAIProviderWrapper(mockGemini);
+
+    const res = await wrapper.chat({
+      messages: [{ role: "user", content: "Có bánh bắp không?" }],
+    });
+
+    // Exactly 2 fetch attempts (1 initial + 1 retry)
+    assert.equal(fetchCount, 2, "Must retry exactly 1 time on transient 503");
+    assert.ok(res.message.content.includes("bánh bắp phô mai"), "Returns Gemini response on retry success");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("TC-GEMINI-12: Server logs format verification (single line, no API key, source=gemini/fallback)", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalLog = console.log;
+  const originalWarn = console.warn;
+  const logMessages = [];
+
+  console.log = (...args) => {
+    logMessages.push(args.join(" "));
+    originalLog(...args);
+  };
+  console.warn = (...args) => {
+    logMessages.push(args.join(" "));
+    originalWarn(...args);
+  };
+
+  try {
+    // 1. Success call
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: "Chào bạn!" }] } }],
+      }),
+    });
+
+    const mockGemini = new GeminiAIProvider("SECRET_API_KEY_NEVER_LOG", "gemini-3.8-flash");
+    const wrapper = new RobustAIProviderWrapper(mockGemini);
+
+    await wrapper.chat({ messages: [{ role: "user", content: "Xin chào" }] });
+
+    const successLog = logMessages.find((msg) => msg.includes("[AI Chat] source=gemini"));
+    assert.ok(successLog, "Must log source=gemini on success");
+    assert.ok(successLog.includes("model=gemini-3.8-flash"));
+    assert.ok(successLog.includes("status=200"));
+    assert.ok(!successLog.includes("SECRET_API_KEY_NEVER_LOG"), "Never leak API key");
+
+    // 2. Fallback call
+    globalThis.fetch = async () => {
+      const abortErr = new Error("This operation was aborted");
+      abortErr.name = "AbortError";
+      throw abortErr;
+    };
+
+    await wrapper.chat({ messages: [{ role: "user", content: "Bánh dâu" }] });
+
+    const fallbackLog = logMessages.find((msg) => msg.includes("[AI Chat] source=fallback"));
+    assert.ok(fallbackLog, "Must log source=fallback on failure");
+    assert.ok(fallbackLog.includes("model=gemini-3.8-flash"));
+    assert.ok(fallbackLog.includes("error=timeout"));
+    assert.ok(!fallbackLog.includes("SECRET_API_KEY_NEVER_LOG"), "Never leak API key in fallback log");
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.log = originalLog;
+    console.warn = originalWarn;
+  }
+});

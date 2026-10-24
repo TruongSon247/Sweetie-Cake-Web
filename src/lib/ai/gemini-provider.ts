@@ -12,10 +12,35 @@ import { sanitizeMessages } from "./sanitizer";
 import { toAIMessageProducts } from "./fallback-provider";
 import { prisma } from "../prisma";
 
+export class GeminiHttpError extends Error {
+  status: number;
+  statusText: string;
+
+  constructor(status: number, statusText: string, bodyText: string) {
+    super(`Gemini API error (${status}): ${statusText} ${bodyText.slice(0, 100)}`.trim());
+    this.name = "GeminiHttpError";
+    this.status = status;
+    this.statusText = statusText;
+  }
+}
+
+export function getErrorKind(err: any): string {
+  if (err?.name === "AbortError" || err?.code === "ABORT_ERR") {
+    return "timeout";
+  }
+  if (err instanceof GeminiHttpError || typeof err?.status === "number") {
+    return `http-${err.status}`;
+  }
+  if (err instanceof TypeError || String(err?.message || "").includes("fetch failed")) {
+    return "network";
+  }
+  return "error";
+}
+
 export class GeminiAIProvider implements AIProvider {
   name = "Google Gemini Provider";
-  private apiKey: string;
-  private model: string;
+  public apiKey: string;
+  public model: string;
 
   constructor(apiKey: string, model?: string) {
     this.apiKey = apiKey.trim();
@@ -50,7 +75,7 @@ export class GeminiAIProvider implements AIProvider {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000); // 12s timeout
+    const timeoutId = setTimeout(() => controller.abort(), 20000); // 20s timeout
 
     try {
       const res = await fetch(url, {
@@ -64,7 +89,7 @@ export class GeminiAIProvider implements AIProvider {
 
       if (!res.ok) {
         const errText = await res.text().catch(() => "");
-        throw new Error(`Gemini API error (${res.status}): ${res.statusText} ${errText.slice(0, 100)}`);
+        throw new GeminiHttpError(res.status, res.statusText, errText);
       }
 
       const data = await res.json();
@@ -106,8 +131,11 @@ export class GeminiAIProvider implements AIProvider {
           },
         ];
 
+        const turn2Start = Date.now();
         const ctrl2 = new AbortController();
-        const timeout2 = setTimeout(() => ctrl2.abort(), 12000);
+        const timeout2 = setTimeout(() => ctrl2.abort(), 20000); // 20s timeout
+        let turn2Error: any = null;
+
         try {
           const res2 = await fetch(url, {
             method: "POST",
@@ -134,12 +162,23 @@ export class GeminiAIProvider implements AIProvider {
                 finishReason: "stop",
               };
             }
+          } else {
+            const errText2 = await res2.text().catch(() => "");
+            turn2Error = new GeminiHttpError(res2.status, res2.statusText, errText2);
           }
-        } catch {
+        } catch (err: any) {
           clearTimeout(timeout2);
+          turn2Error = err;
         }
 
-        // Fallback message if 2nd turn times out
+        // Log when second turn fails ("half Gemini" branch)
+        const turn2Duration = Date.now() - turn2Start;
+        const turn2ErrorKind = getErrorKind(turn2Error);
+        console.warn(
+          `[AI Chat] source=gemini (tool-turn2-fallback) model=${this.model} duration=${turn2Duration}ms error=${turn2ErrorKind}`
+        );
+
+        // Fallback message if 2nd turn times out or fails
         return {
           message: {
             role: "assistant",
@@ -196,7 +235,7 @@ Yêu cầu: "${options.prompt}"
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const timeoutId = setTimeout(() => controller.abort(), 20000); // 20s timeout
 
     try {
       const res = await fetch(url, {
@@ -207,7 +246,10 @@ Yêu cầu: "${options.prompt}"
       });
       clearTimeout(timeoutId);
 
-      if (!res.ok) throw new Error(`Gemini Vision request failed (${res.status})`);
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new GeminiHttpError(res.status, res.statusText, errText);
+      }
       const data = await res.json();
       let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
       text = text.replace(/```json/g, "").replace(/```/g, "").trim();
@@ -233,7 +275,7 @@ Trả về DUY NHẤT một JSON hợp lệ:
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const timeoutId = setTimeout(() => controller.abort(), 20000); // 20s timeout
 
     try {
       const res = await fetch(url, {
@@ -244,7 +286,10 @@ Trả về DUY NHẤT một JSON hợp lệ:
       });
       clearTimeout(timeoutId);
 
-      if (!res.ok) throw new Error(`Gemini description failed (${res.status})`);
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new GeminiHttpError(res.status, res.statusText, errText);
+      }
       const data = await res.json();
       let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
       text = text.replace(/```json/g, "").replace(/```/g, "").trim();
@@ -271,7 +316,7 @@ Trả về DUY NHẤT JSON:
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const timeoutId = setTimeout(() => controller.abort(), 20000); // 20s timeout
 
     try {
       const res = await fetch(url, {
@@ -282,7 +327,10 @@ Trả về DUY NHẤT JSON:
       });
       clearTimeout(timeoutId);
 
-      if (!res.ok) throw new Error(`Gemini revenue summary failed (${res.status})`);
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new GeminiHttpError(res.status, res.statusText, errText);
+      }
       const data = await res.json();
       let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
       text = text.replace(/```json/g, "").replace(/```/g, "").trim();
