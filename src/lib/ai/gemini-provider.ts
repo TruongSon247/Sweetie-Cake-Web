@@ -112,14 +112,15 @@ export class GeminiAIProvider implements AIProvider {
         }
 
         // Second turn: send function response back to Gemini to synthesize natural response
+        // Preserve candidate.content (with thoughtSignature & id) and use role "user" for functionResponse
         const turn2Contents = [
           ...contents,
-          {
+          candidate.content || {
             role: "model",
             parts: [{ functionCall: { name, args } }],
           },
           {
-            role: "function",
+            role: "user",
             parts: [
               {
                 functionResponse: {
