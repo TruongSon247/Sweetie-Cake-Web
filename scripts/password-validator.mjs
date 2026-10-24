@@ -42,3 +42,4 @@ export function validateAdminPassword(password) {
 
   return { valid: true };
 }
+
