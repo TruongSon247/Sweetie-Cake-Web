@@ -7,7 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.19.3-teal?logo=prisma)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-sky?logo=tailwind-css)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Automated_Tests-88_Passing-success)]()
+[![Tests](https://img.shields.io/badge/Automated_Tests-89_Passing-success)]()
 [![E2E Tests](https://img.shields.io/badge/Playwright_E2E-6_Passing-success)]()
 [![Code Quality](https://img.shields.io/badge/ESLint-0_Warnings-brightgreen)]()
 
@@ -241,7 +241,7 @@ Truy cập ứng dụng tại: `http://localhost:3000`
 
 ## 7. Kiểm Thử Tự Động & Đảm Bảo Chất Lượng (QA)
 
-### Chạy toàn bộ 88 Unit, Integration & API Security Tests:
+### Chạy toàn bộ 89 Unit, Integration & API Security Tests:
 ```bash
 npm test
 ```
@@ -251,9 +251,9 @@ npm test
 - `tests/payment-webhook.test.mjs`: Kiểm thử chuẩn VietQR EMVCo, xác thực chữ ký HMAC-SHA256, chuyển dịch State Machine và hủy đơn.
 - `tests/gemini-provider.test.mjs`: Kiểm thử Tool calling SQLite, PII sanitizer, Fallback chống sập khi gặp 429 quota.
 - `tests/ai-eval.test.mjs`: Bộ đánh giá chất lượng phản hồi AI, chống Jailbreak, tư vấn kích thước & hương vị.
-- `tests/business-logic.test.mjs`: Kiểm thử quy tắc kinh doanh, tính phí giao hàng xe lạnh, format tiền tệ VND.
+- `tests/business-logic.test.mjs`: Kiểm thử quy tắc kinh doanh, tính phí giao hàng xe lạnh, format tiền tệ VND, xác thực mật khẩu quản trị viên an toàn.
 
-*Kết quả:* **88/88 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
+*Kết quả:* **89/89 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
 
 ### Chạy toàn bộ bộ kiểm thử trình duyệt End-to-End (Playwright E2E):
 ```bash
@@ -315,6 +315,35 @@ npm run build
    pm2 startup
    ```
 4. Cấu hình Reverse Proxy Nginx với SSL Let's Encrypt trỏ về port 3000.
+
+### Trình Diễn & Mở Rộng Ra Ngoài Bằng Tunnel (Cloudflare Tunnel, ngrok, localtunnel)
+
+Khi cần mở web từ máy cục bộ ra Internet để trình diễn, nghiệm thu từ xa hoặc thử nghiệm thanh toán VietQR / Webhook:
+
+1. **Tuyệt đối KHÔNG kích hoạt Demo Mode:**
+   - Đảm bảo biến `NEXT_PUBLIC_DEMO_MODE` không đặt hoặc bằng `""` / `"false"` trong môi trường build.
+   - Nếu trước đó từng build với `NEXT_PUBLIC_DEMO_MODE="true"`, phải xóa thư mục `.next` và build lại sạch sẽ.
+
+2. **Đổi mật khẩu Quản trị viên mặc định trước khi mở tunnel:**
+   - Chạy script đổi mật khẩu an toàn chạy cục bộ trên terminal:
+     ```bash
+     node scripts/reset-admin-password.mjs
+     ```
+   - Script tự động ẩn ký tự khi nhập, yêu cầu xác nhận 2 lần, từ chối mật khẩu ngắn hơn 10 ký tự hoặc trùng mật khẩu mặc định/mẫu, mã hóa 10 vòng bcryptjs và ghi vào cơ sở dữ liệu sau khi bạn xác nhận `(y/N)`. Tuyệt đối không in mật khẩu hay hash ra terminal.
+   - *Lưu ý:* Nếu chạy lại `npx prisma db seed`, mật khẩu tài khoản quản trị sẽ bị đưa về mật khẩu mặc định của file seed.
+
+3. **Biên dịch và chạy bản Production:**
+   - Luôn sử dụng bản phát hành Production (`npm run build && npm run start`), tuyệt đối không dùng `npm run dev` khi mở tunnel ra mạng ngoài:
+     ```bash
+     npm run build
+     npm run start
+     ```
+   - Khởi chạy tunnel (ví dụ Cloudflare Tunnel hoặc ngrok) trỏ đến cổng ứng dụng (mặc định 3000):
+     ```bash
+     cloudflared tunnel --url http://localhost:3000
+     # hoặc
+     ngrok http 3000
+     ```
 
 ---
 

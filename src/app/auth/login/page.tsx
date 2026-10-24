@@ -17,18 +17,21 @@ function LoginFormContent() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
-  const isDev = process.env.NEXT_PUBLIC_APP_ENV !== "production" && process.env.NODE_ENV !== "production";
+  const isDemoMode =
+    process.env.NEXT_PUBLIC_DEMO_MODE === "true" ||
+    (process.env.NEXT_PUBLIC_APP_ENV !== "production" &&
+      process.env.NODE_ENV !== "production");
 
   React.useEffect(() => {
     const roleParam = searchParams.get("role");
     if (roleParam === "admin" && !email) {
       setEmail("admin@sweetiecake.vn");
-      if (isDev) setPassword("Admin@123456");
+      if (isDemoMode) setPassword("Admin@123456");
     } else if (roleParam === "customer" && !email) {
       setEmail("khachhang@sweetiecake.vn");
-      if (isDev) setPassword("Khach@123456");
+      if (isDemoMode) setPassword("Khach@123456");
     }
-  }, [searchParams, email, isDev]);
+  }, [searchParams, email, isDemoMode]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,11 +94,11 @@ function LoginFormContent() {
           </p>
         </div>
 
-        {/* Quick Demo Login Credentials (shown in development only) */}
-        {isDev && (
+        {/* Quick Demo Login Credentials (shown in development or demo mode only) */}
+        {isDemoMode && (
           <div className="p-3.5 bg-bakery-cream/70 rounded-2xl border border-bakery-chocolate/10 space-y-2">
             <span className="text-xs font-bold text-bakery-chocolate uppercase tracking-wider block">
-              Tài khoản thử nghiệm nhanh (Môi trường Dev):
+              Tài khoản thử nghiệm nhanh (Chế độ Demo):
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <button

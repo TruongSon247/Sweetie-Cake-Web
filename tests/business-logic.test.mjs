@@ -204,3 +204,52 @@ test("SEO Dynamic Sitemap Structure", async () => {
   }
 });
 
+
+test("Admin Password Validation Security Rules", async () => {
+  const { validateAdminPassword } = await import("../scripts/password-validator.mjs");
+
+  // Rejects empty or invalid types
+  assert.equal(validateAdminPassword("").valid, false);
+  assert.equal(validateAdminPassword("   ").valid, false);
+  assert.equal(validateAdminPassword(null).valid, false);
+  assert.equal(validateAdminPassword(undefined).valid, false);
+  assert.equal(validateAdminPassword(1234567890).valid, false);
+
+  // Rejects passwords shorter than 10 characters
+  const short1 = validateAdminPassword("pass123");
+  assert.equal(short1.valid, false);
+  assert.match(short1.error, /10 ký tự/);
+
+  const short2 = validateAdminPassword("123456789");
+  assert.equal(short2.valid, false);
+  assert.match(short2.error, /10 ký tự/);
+
+  // Rejects default / placeholder passwords (case-insensitive & trimmed)
+  const def1 = validateAdminPassword("Admin@123456");
+  assert.equal(def1.valid, false);
+  assert.match(def1.error, /mặc định/);
+
+  const def2 = validateAdminPassword("admin@123456");
+  assert.equal(def2.valid, false);
+  assert.match(def2.error, /mặc định/);
+
+  const def3 = validateAdminPassword("  Admin@123456  ");
+  assert.equal(def3.valid, false);
+  assert.match(def3.error, /mặc định/);
+
+  const def4 = validateAdminPassword("admin123");
+  assert.equal(def4.valid, false);
+
+  const def5 = validateAdminPassword("Admin_Secure_Password_Placeholder_2026");
+  assert.equal(def5.valid, false);
+  assert.match(def5.error, /mặc định/);
+
+  // Accepts valid strong passwords (>= 10 characters and non-default)
+  const valid1 = validateAdminPassword("MyStrongSecret2026!");
+  assert.equal(valid1.valid, true);
+  assert.equal(valid1.error, undefined);
+
+  const valid2 = validateAdminPassword("BanhKemTuoi#9999");
+  assert.equal(valid2.valid, true);
+  assert.equal(valid2.error, undefined);
+});
