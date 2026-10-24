@@ -147,9 +147,9 @@ Hệ thống AI của Sweetie Cake Web được thiết kế theo mô hình **Hy
    ▼                                              ▼
 RobustAIProviderWrapper                 FallbackAIProvider
    │                                    (Heuristic + Vector Cosine
-   ├─► Gemini 1.5 Flash (Free Tier)      + Tool Calling cục bộ)
+   ├─► Gemini (khuyến nghị gemini-3.5-flash-lite) (Free Tier)      + Tool Calling cục bộ)
    │     ├─► Tool Calling (Prisma DB)
-   │     └─► 12s Timeout / 2 Retries
+   │     └─► 20s Timeout / 1 Retry chỉ với 429/5xx (ngắt ngay khi timeout/abort)
    │
    └─► [Gặp lỗi 429/503/Timeout] ──► Tự động rơi về FallbackAIProvider
 ```
@@ -158,7 +158,7 @@ RobustAIProviderWrapper                 FallbackAIProvider
 
 | Chức Năng | Khi có `GEMINI_API_KEY` (Gemini thật) | Khi không có Key hoặc Hết Hạn Mức (Fallback) |
 |---|---|---|
-| **Chatbot Tư Vấn Bánh** | Gọi Gemini 1.5 Flash, tự động gọi Tool `searchProducts`, `checkStock`, `validateCoupon`, `trackOrder` | Dùng bộ phân tích ngữ nghĩa, Vector Search 16 chiều Cosine Similarity và gọi Tool cục bộ |
+| **Chatbot Tư Vấn Bánh** | Gọi Gemini (khuyến nghị gemini-3.5-flash-lite), tự động gọi Tool `searchProducts`, `checkStock`, `validateCoupon`, `trackOrder` | Dùng bộ phân tích ngữ nghĩa, Vector Search 16 chiều Cosine Similarity và gọi Tool cục bộ |
 | **Bảo Vệ PII Khách Hàng** | Tin nhắn được lọc sạch SĐT và email bằng `sanitizeMessages()` trước khi gửi lên máy chủ Google | Tra cứu đơn hàng trên CSDL nội bộ, yêu cầu SĐT và đếm lỗi / khóa tạm 15 phút sau 5 lần sai |
 | **Chống Bịa Đặt Dữ Liệu** | Bắt buộc lấy giá tiền, tồn kho, mã giảm giá trực tiếp từ SQLite Database qua Tool Calling | Lấy dữ liệu trực tiếp từ SQLite Database qua Tool Calling |
 | **Phân Tích Bánh Custom** | Gemini Multimodal Vision phân tích ảnh mẫu / prompt thành cấu hình bánh JSON | Phân tích quy tắc từ khóa (rule-based) ra số tầng, cốt bánh và dự toán |
@@ -180,6 +180,10 @@ RobustAIProviderWrapper                 FallbackAIProvider
 | `TC-GEMINI-06` | Tính toàn vẹn dữ liệu: `checkStock` và `validateCoupon` khớp chính xác 100% CSDL | **PASS** |
 | `TC-GEMINI-07` | AI Tool `trackOrder` bắt buộc SĐT, đếm số lần sai và kích hoạt khóa tạm 15 phút sau 5 lần | **PASS** |
 | `TC-GEMINI-08` | Bộ giới hạn tần suất in-memory chặn quá 10 request/phút theo IP | **PASS** |
+| `TC-GEMINI-09` | Wrapper KHÔNG retry khi timeout/abort (ngắt ngay sau 1 lần gọi để chuyển fallback) | **PASS** |
+| `TC-GEMINI-10` | Wrapper KHÔNG retry với lỗi HTTP 4xx (400, 401, 403) ngay cả khi prompt có số 400 | **PASS** |
+| `TC-GEMINI-11` | Wrapper retry tối đa 1 lần với lỗi tạm thời (503/429) và nhận kết quả thành công | **PASS** |
+| `TC-GEMINI-12` | Xác thực log nguồn máy chủ một dòng (source=gemini/fallback, model, duration, status/error) không lộ key | **PASS** |
 
 ---
 
@@ -195,7 +199,9 @@ RobustAIProviderWrapper                 FallbackAIProvider
 Mở tệp `.env.local` tại thư mục gốc và thêm dòng:
 ```bash
 GEMINI_API_KEY="AIzaSy_dien_khoa_cua_ban_tai_day"
-GEMINI_MODEL="gemini-1.5-flash"
+# GEMINI_MODEL: Bắt buộc cấu hình rõ ràng. Khuyến nghị: gemini-3.5-flash-lite
+# (Ghi chú: gemini-3.8-flash có thể chậm/quá tải ở gói miễn phí; gemini-3.1-flash-lite là phương án dự phòng)
+GEMINI_MODEL="gemini-3.5-flash-lite"
 AI_PROVIDER_DEFAULT="auto"
 ```
 *(Lưu ý: Tệp `.env.local` đã nằm trong `.gitignore`, tuyệt đối không commit lên git).*

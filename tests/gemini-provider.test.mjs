@@ -94,7 +94,7 @@ test("TC-GEMINI-03: Gemini Chat with mocked successful response", async () => {
   };
 
   try {
-    const provider = new GeminiAIProvider("mock_test_key_123", "gemini-1.5-flash");
+    const provider = new GeminiAIProvider("mock_test_key_123", "gemini-3.5-flash-lite");
     const res = await provider.chat({
       messages: [{ role: "user", content: "Tôi cần bánh sinh nhật dâu sđt 0909111222" }],
     });
@@ -165,7 +165,7 @@ test("TC-GEMINI-04: Gemini Tool Calling loop against Prisma SQLite DB", async ()
   };
 
   try {
-    const provider = new GeminiAIProvider("mock_test_key_123", "gemini-1.5-flash");
+    const provider = new GeminiAIProvider("mock_test_key_123", "gemini-3.5-flash-lite");
     const res = await provider.chat({
       messages: [{ role: "user", content: "Bánh Strawberry Chantilly còn không tiệm?" }],
     });

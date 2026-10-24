@@ -54,7 +54,7 @@
 | `94baf4e` | `fix(ui): prevent topbar line-wrapping and fix chat auto-scroll window pull-down` | Khắc phục thanh topbar bị rớt dòng (`flex-nowrap` + thanh trạng thái Admin chuyên biệt); sửa dứt điểm lỗi Live Chat tự động kéo tụt cửa sổ trình duyệt (thay `scrollIntoView` bằng cuộn nội bộ container và nhận diện người dùng đang đọc tin cũ). |
 | `cfc8f36` | `fix(auth): sync seed dev passwords and auto-fill credentials for dev role links` | Đồng bộ mật khẩu mẫu Admin trong `prisma/seed.ts` và tự động điền credentials khi truy cập `/auth/login?role=admin` trong môi trường dev, sửa lỗi không đăng nhập được qua link test nhanh. |
 | `c27ba4c` | `feat(admin): live chat dual-engine with staff takeover, real photo upload and dynamic homepage CMS` | Xây dựng Trung tâm Live Chat CSKH 2 chế độ (AI tự động + Quản lý tiếp quản với chuông báo âm thanh), module CMS tùy biến Trang chủ trực tiếp (Banner, Khuyến mãi, Live Preview) và tính năng tải ảnh chụp thực tế cho sản phẩm bánh. |
-| `f3aef60` | `feat(ai): integrate Gemini free tier with PII sanitizer, DB tool calling and zero-crash fallback` | Tích hợp Google Gemini API gói miễn phí (`gemini-2.5-flash`), bộ lọc che PII số điện thoại/email, cơ chế Tool Calling vào SQLite và lớp bọc Fallback chống sập 100% khi hết hạn mức (429) hoặc mạng chập chờn. |
+| `f3aef60` | `feat(ai): integrate Gemini free tier with PII sanitizer, DB tool calling and zero-crash fallback` | Tích hợp Google Gemini API gói miễn phí (`gemini-3.5-flash-lite`), bộ lọc che PII số điện thoại/email, cơ chế Tool Calling vào SQLite và lớp bọc Fallback chống sập 100% khi hết hạn mức (429) hoặc mạng chập chờn. |
 | `06e16d9` | `feat(phase-1.5): database sync, rate limit lockout, server-signed webhook and route handler tests` | Đồng bộ hóa toàn bộ đơn hàng vào SQLite/Prisma, cơ chế khóa tra cứu 15 phút sau 5 lần sai SĐT, bộ giả lập Webhook ký HMAC-SHA256 phía server an toàn. |
 | `be56134` | `fix(security): remove hardcoded auth secrets and enforce customer phone verification on order cancellation` | Loại bỏ mật khẩu/secret hardcode, bắt buộc xác minh số điện thoại khi hủy đơn hàng. |
 
@@ -63,7 +63,13 @@
 ## 2. QUYẾT ĐỊNH KỸ THUẬT ĐÃ CHỌN & LÝ DO
 
 ### 2.1. Lựa chọn Model Google Gemini & Chiến lược Chi phí 0 Đồng
-- **Model chính:** `gemini-2.5-flash` (với biến môi trường `GEMINI_MODEL`, có thể linh hoạt chuyển sang `gemini-1.5-flash` hoặc `gemini-pro`).
+- **Model chính khuyến nghị:** `gemini-3.5-flash-lite` (với biến môi trường `GEMINI_MODEL`, có thể linh hoạt chuyển sang `gemini-3.1-flash-lite` làm phương án dự phòng; lưu ý: `gemini-3.8-flash` có thể phản hồi chậm hoặc quá tải HTTP 503 ở gói miễn phí khi tải cao).
+- **Quy tắc cấu hình:** Biến `GEMINI_MODEL` bắt buộc phải được đặt rõ ràng trong môi trường (.env.local / production env) và không có giá trị mặc định ẩn (mã nguồn dùng fallback `gemini-3.5-flash-lite` nếu không khai báo).
+- **Cơ chế gọi & Khả năng chịu lỗi:**
+  - Timeout: **20s** (nâng từ 12s để xử lý prompt lớn kèm tool declarations).
+  - Thử lại: Tối đa **1 lần** với lỗi tạm thời (`HTTP 429` hoặc `HTTP 5xx`) kèm exponential backoff 300ms. **Tuyệt đối không thử lại** khi lỗi là timeout/abort (`AbortError`) hoặc lỗi client 4xx.
+  - Phân loại lỗi số học: Dựa trực tiếp trên mã trạng thái HTTP (`status: number`), không dò chuỗi thông báo lỗi.
+  - Nhật ký nguồn máy chủ: Mỗi lượt gọi ghi đúng 1 dòng log `[AI Chat] source=gemini|fallback model=<model> duration=<ms>ms status/error=<status/kind>`, ghi nhận cả nhánh lỗi lượt 2 sau tool call mà không rò rỉ API key hay gửi về client.
 - **Lý do lựa chọn:**
   - Hỗ trợ gói **Free Tier** chính thức từ Google AI Studio với hạn mức 15 requests/phút (RPM) và 1 triệu tokens/phút, hoàn toàn **không yêu cầu thẻ tín dụng hay trả phí**.
   - Tốc độ suy luận và phản hồi cực nhanh (~500ms - 1s), phù hợp cho widget chatbot tương tác trực tiếp với khách hàng.
@@ -201,7 +207,7 @@
 - `SEED_ADMIN_PASSWORD`: Mật khẩu khởi tạo ban đầu cho tài khoản Quản trị viên (nếu bỏ trống ở môi trường dev sẽ dùng giá trị dev mặc định).
 - `SEED_CUSTOMER_PASSWORD`: Mật khẩu khởi tạo ban đầu cho tài khoản Khách hàng mẫu.
 - `GEMINI_API_KEY`: Khóa API Google Gemini (lấy miễn phí từ Google AI Studio, chỉ dùng phía server).
-- `GEMINI_MODEL`: Tên định danh model Gemini muốn sử dụng (ví dụ: `gemini-2.5-flash`).
+- `GEMINI_MODEL`: Tên định danh model Gemini muốn sử dụng (ví dụ: `gemini-3.5-flash-lite`).
 - `NEXT_PUBLIC_APP_ENV`: Môi trường ứng dụng (`development` hoặc `production`).
 - `NEXT_PUBLIC_APP_URL`: URL công khai của website dùng cho cấu hình SEO OpenGraph và Sitemap.
 

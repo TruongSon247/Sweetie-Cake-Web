@@ -10,7 +10,7 @@
 
 ## 1. Tổng Quan & Nguyên Tắc Thiết Kế
 
-Sweetie Cake Web được xây dựng dưới dạng đồ án chuyên ngành kết hợp thương mại điện tử chuyên sâu và trợ lý ẩm thực AI. Hệ thống được thiết kế để chạy cục bộ (local) phục vụ trình diễn và bảo vệ đồ án. Khi không có kết nối Internet (offline), toàn bộ luồng thương mại điện tử (duyệt bánh, giỏ hàng, đặt hàng, snapshot giá, lưu trữ SQLite), phân hệ quản trị Admin và trợ lý AI nội bộ (`FallbackAIProvider`) vẫn hoạt động trơn tru 100%; riêng tính năng trợ lý AI nâng cao Google Gemini 1.5 Flash Cloud API (`GeminiAIProvider`) bắt buộc phải có kết nối mạng Internet để gửi yêu cầu đến máy chủ Google. Dự án đồng thời áp dụng các tiêu chuẩn kiến trúc phần mềm nghiêm ngặt của một hệ thống Enterprise:
+Sweetie Cake Web được xây dựng dưới dạng đồ án chuyên ngành kết hợp thương mại điện tử chuyên sâu và trợ lý ẩm thực AI. Hệ thống được thiết kế để chạy cục bộ (local) phục vụ trình diễn và bảo vệ đồ án. Khi không có kết nối Internet (offline), toàn bộ luồng thương mại điện tử (duyệt bánh, giỏ hàng, đặt hàng, snapshot giá, lưu trữ SQLite), phân hệ quản trị Admin và trợ lý AI nội bộ (`FallbackAIProvider`) vẫn hoạt động trơn tru 100%; riêng tính năng trợ lý AI nâng cao Google Gemini API (khuyến nghị mặc định: gemini-3.5-flash-lite) (`GeminiAIProvider`) bắt buộc phải có kết nối mạng Internet để gửi yêu cầu đến máy chủ Google. Dự án đồng thời áp dụng các tiêu chuẩn kiến trúc phần mềm nghiêm ngặt của một hệ thống Enterprise:
 
 1. **Server-Authoritative (Máy chủ giữ quyền quyết định tuyệt đối):**
    - Giá thành bánh, tiền biến thể size, mã giảm giá voucher, phí vận chuyển và kiểm tra số lượng tồn kho được tính toán 100% tại máy chủ trong khối transaction. Bỏ qua hoàn toàn các tham số giá do client gửi lên nhằm triệt tiêu nguy cơ gian lận qua Browser DevTools ([src/app/api/orders/route.ts:161-230](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/route.ts#L161-L230)).
@@ -86,7 +86,7 @@ flowchart TD
 
   subgraph T5["5. DỊCH VỤ NGOẠI VI & ĐỐI TÁC (External Integrations)"]
     direction LR
-    GoogleGemini["Google Gemini 1.5 Flash Cloud API<br/>(Tích hợp AI thật qua biến GEMINI_API_KEY)"]
+    GoogleGemini["Google Gemini API (khuyến nghị mặc định: gemini-3.5-flash-lite)<br/>(Tích hợp AI thật qua biến GEMINI_API_KEY)"]
     VietQRCloud["VietQR Image Cloud Gateway<br/>(img.vietqr.io - Sinh ảnh mã QR)"]
     BankSimulator["Bộ Giả Lập Webhook Ngân Hàng<br/>(src/app/api/admin/simulate-webhook)"]
   end
@@ -589,7 +589,7 @@ sequenceDiagram
   participant ChatApi as POST /api/ai/chat
   participant Sanitizer as sanitizer.ts (Che PII)
   participant RobustWrap as RobustAIProviderWrapper
-  participant GeminiCloud as Google Gemini 1.5 Flash
+  participant GeminiCloud as Google Gemini (gemini-3.5-flash-lite)
   participant Tools as tools.ts (checkStock, validateCoupon)
   participant FallbackProv as FallbackAIProvider (Nội bộ)
   participant DB as SQLite (via Prisma)
@@ -673,7 +673,7 @@ Hệ thống nghiêm cấm mọi giá trị fallback cố định trong mã ngu�
 - `NEXTAUTH_SECRET`: Khóa bí mật ký phiên JWT người dùng.
 - `WEBHOOK_SECRET` (hoặc alias `PAYMENT_WEBHOOK_SECRET`): Khóa bí mật dùng để xác thực và ký chữ ký số HMAC-SHA256 của Webhook ngân hàng.
 - `CHAT_SESSION_SECRET`: Khóa bí mật sinh token sở hữu phiên chat.
-- `GEMINI_API_KEY`: Khóa API truy cập Google Gemini 1.5 Flash.
+- `GEMINI_API_KEY`: Khóa API truy cập Google Gemini (gemini-3.5-flash-lite).
 - `DATABASE_URL`: Đường dẫn file SQLite (mặc định `file:./dev.db`).
 
 ### 8.5. Giới Hạn Tần Suất (In-memory Rate Limiting)
@@ -750,7 +750,7 @@ Khai báo tại file `.env.local` (tham khảo [.env.example](file:///s:/VSCode/
 - `WEBHOOK_SECRET="<tạo-chuỗi-ngẫu-nhiên-32-byte-hex>"` *(Bắt buộc — khóa bí mật ký HMAC Webhook)*
 - `CHAT_SESSION_SECRET="<tạo-chuỗi-ngẫu-nhiên-32-byte-hex>"` *(Bắt buộc — khóa bí mật sinh token chat)*
 - `GEMINI_API_KEY="<khóa-api-google-ai-studio>"` *(Tùy chọn: Nếu để trống, hệ thống tự động chạy FallbackAIProvider nội bộ hoàn toàn miễn phí và không cần Internet)*
-- `GEMINI_MODEL="gemini-1.5-flash"` *(Tùy chọn: Mặc định trong code là gemini-1.5-flash)*
+- `GEMINI_MODEL="gemini-3.5-flash-lite"` *(Bắt buộc cấu hình rõ ràng trong môi trường; khuyến nghị mặc định: gemini-3.5-flash-lite; ghi chú: gemini-3.8-flash có thể chậm/quá tải 503 ở gói miễn phí; gemini-3.1-flash-lite là phương án dự phòng)*
 
 **Lệnh tạo chuỗi bí mật ngẫu nhiên bảo mật cao (Node.js Crypto):**
 ```bash
@@ -787,7 +787,7 @@ Nhằm giữ tính trung thực tuyệt đối của tài liệu kỹ thuật, b
 | **Trừ tồn kho Atomic** | **ĐÃ LÀM THẬT** | Dùng câu lệnh cập nhật có điều kiện trong transaction, chống race condition ([orders/route.ts:243-264](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/orders/route.ts#L243-L264)). |
 | **Xóa mềm (Soft Delete)** | **ĐÃ LÀM THẬT** | Cột `isActive` ẩn bánh khỏi storefront, giữ nguyên bản ghi `OrderItem` ([products/[id]/route.ts:58-75](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/products/%5Bid%5D/route.ts#L58-L75)). |
 | **Xác thực Webhook HMAC** | **ĐÃ LÀM THẬT** | Tính và kiểm tra chữ ký HMAC-SHA256, kiểm tra idempotency chống nạp tiền đúp ([webhooks/payment/route.ts:30-98](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/webhooks/payment/route.ts#L30-L98)). |
-| **Trợ lý AI & Vector Search**| **ĐÃ LÀM THẬT** | Tích hợp Google Gemini 1.5 Flash Cloud qua API Key, Tool Calling đọc CSDL SQLite, Vector Search 16 chiều ([src/lib/ai/*](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/ai/)). |
+| **Trợ lý AI & Vector Search**| **ĐÃ LÀM THẬT** | Tích hợp Google Gemini (gemini-3.5-flash-lite) Cloud qua API Key, Tool Calling đọc CSDL SQLite, Vector Search 16 chiều ([src/lib/ai/*](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/ai/)). |
 | **Gửi Email Hóa Đơn** | **MÔ PHỎNG** | Hàm `sendOrderConfirmationEmail` sinh nội dung HTML hóa đơn đầy đủ nhưng chỉ **in log ra console terminal** (`📧 [INVOICE EMAIL] Sent to...`), chưa tích hợp dịch vụ SMTP thật như Resend hay SendGrid ([src/lib/email/invoice-email.ts:137](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/email/invoice-email.ts#L137)). |
 | **Webhook Ngân Hàng** | **MÔ PHỎNG** | Cơ chế xác thực webhook là thật; tuy nhiên việc nhận tiền từ ngân hàng được mô phỏng thông qua nút bấm của Admin tại route `/api/admin/simulate-webhook` do đồ án chạy local không có IP tĩnh Internet ([src/app/api/admin/simulate-webhook/route.ts:7-96](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/admin/simulate-webhook/route.ts#L7-L96)). |
 | **Thanh toán Thẻ Quốc Tế** | **MÔ PHỎNG** | Phương thức CARD chuyển hướng sang màn hình giả lập thẻ, chưa kết nối cổng thẻ quốc tế (Stripe/VNPay) thật. |

@@ -7,7 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.19.3-teal?logo=prisma)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-sky?logo=tailwind-css)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Automated_Tests-84_Passing-success)]()
+[![Tests](https://img.shields.io/badge/Automated_Tests-88_Passing-success)]()
 [![E2E Tests](https://img.shields.io/badge/Playwright_E2E-6_Passing-success)]()
 [![Code Quality](https://img.shields.io/badge/ESLint-0_Warnings-brightgreen)]()
 
@@ -200,6 +200,13 @@ WEBHOOK_SECRET="your-payment-webhook-secret-32-chars-minimum"
 
 # Chat Session HMAC Secret (Khóa bí mật cấp & xác minh token phiên chat khách)
 CHAT_SESSION_SECRET="your-chat-session-secret-32-chars-minimum"
+
+# Google Gemini AI Configuration (Free Tier từ Google AI Studio)
+GEMINI_API_KEY="your-gemini-api-key"
+# Bắt buộc đặt rõ ràng, khuyến nghị mặc định: gemini-3.5-flash-lite
+# (Lưu ý: gemini-3.8-flash có thể chậm/quá tải 503 trên gói miễn phí; gemini-3.1-flash-lite là phương án dự phòng)
+GEMINI_MODEL="gemini-3.5-flash-lite"
+AI_PROVIDER_DEFAULT="auto"
 ```
 
 ---
@@ -234,7 +241,7 @@ Truy cập ứng dụng tại: `http://localhost:3000`
 
 ## 7. Kiểm Thử Tự Động & Đảm Bảo Chất Lượng (QA)
 
-### Chạy toàn bộ 84 Unit, Integration & API Security Tests:
+### Chạy toàn bộ 88 Unit, Integration & API Security Tests:
 ```bash
 npm test
 ```
@@ -246,7 +253,7 @@ npm test
 - `tests/ai-eval.test.mjs`: Bộ đánh giá chất lượng phản hồi AI, chống Jailbreak, tư vấn kích thước & hương vị.
 - `tests/business-logic.test.mjs`: Kiểm thử quy tắc kinh doanh, tính phí giao hàng xe lạnh, format tiền tệ VND.
 
-*Kết quả:* **84/84 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
+*Kết quả:* **88/88 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
 
 ### Chạy toàn bộ bộ kiểm thử trình duyệt End-to-End (Playwright E2E):
 ```bash

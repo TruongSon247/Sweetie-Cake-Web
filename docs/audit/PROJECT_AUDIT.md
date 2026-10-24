@@ -518,7 +518,7 @@ Khi chạy `.agents/skills/verify-and-ship/scripts/run_checks.py`:
    - *Giải pháp đã thực hiện:* Cập nhật [`tests/payment-webhook.test.mjs`](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/payment-webhook.test.mjs) kiểm thử trực tiếp Route Handler thật (`PATCH /api/orders/[id]/status` và `POST /api/webhooks/payment`) với cơ sở dữ liệu Prisma SQLite. Đầy đủ các ca: sai chữ ký/thiếu chữ ký (401), thiếu tiền (400), thanh toán thành công (200), trùng lặp idempotent (200), sai SĐT (403), sai quá 5 lần bị khóa (429), đúng SĐT hủy thành công (200). Đạt 47/47 tests pass.
 6. **Tích hợp Google Gemini API Free Tier & Fallback Chống Sập:**
    - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED - Giai đoạn AI)**.
-   - *Giải pháp đã thực hiện:* Kết nối `gemini-2.5-flash` qua SDK chính thức `@google/genai`, lọc PII (số điện thoại, email) trước khi gửi ra ngoài, hỗ trợ Tool Calling trực tiếp vào SQLite DB và tự động chuyển về `FallbackAIProvider` khi gặp lỗi 429 quota hoặc timeout. Đạt 8/8 test suite Gemini pass.
+   - *Giải pháp đã thực hiện:* Kết nối `gemini-3.5-flash-lite` qua SDK chính thức `@google/genai`, lọc PII (số điện thoại, email) trước khi gửi ra ngoài, hỗ trợ Tool Calling trực tiếp vào SQLite DB và tự động chuyển về `FallbackAIProvider` khi gặp lỗi 429 quota hoặc timeout. Đạt 8/8 test suite Gemini pass.
 7. **Nâng cấp Trung tâm Live Chat CSKH Dual-Engine:**
    - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED - Giai đoạn Nâng cấp Admin)**.
    - *Giải pháp đã thực hiện:* Quản lý xem toàn bộ hội thoại của AI với khách hàng, có chuông báo nhẹ nhàng khi khách yêu cầu gặp người thật, tiếp quản trả lời trực tiếp hoặc chuyển giao lại cho AI. Đã sửa lỗi cuộn trang bằng smart scroll lock nội bộ container.

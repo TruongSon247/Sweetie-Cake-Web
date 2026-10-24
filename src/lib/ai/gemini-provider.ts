@@ -44,7 +44,7 @@ export class GeminiAIProvider implements AIProvider {
 
   constructor(apiKey: string, model?: string) {
     this.apiKey = apiKey.trim();
-    this.model = model || process.env.GEMINI_MODEL || "gemini-1.5-flash";
+    this.model = model || process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   }
 
   async chat(options: AIChatOptions): Promise<AIChatResponse> {

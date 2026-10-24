@@ -106,7 +106,7 @@ export class RobustAIProviderWrapper implements AIProvider {
     const model =
       (this.primaryProvider as any)?.model ||
       process.env.GEMINI_MODEL ||
-      "gemini-1.5-flash";
+      "gemini-3.5-flash-lite";
 
     try {
       const response = await this.withRetry(() => this.primaryProvider.chat(options));
@@ -170,7 +170,7 @@ export class AIProviderFactory {
     if (this.instance) return this.instance;
 
     const geminiKey = process.env.GEMINI_API_KEY;
-    const geminiModel = process.env.GEMINI_MODEL || "gemini-1.5-flash";
+    const geminiModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     const defaultChoice = process.env.AI_PROVIDER_DEFAULT || "auto";
 
     if (geminiKey && geminiKey.trim() && defaultChoice !== "fallback") {

@@ -626,7 +626,7 @@
           {
             badge: "BƯỚC 2: GEMINI TOOL CALLING (CẦN INTERNET)",
             title: "Gemini Phân Tích Ý Định & Gọi Tool DB",
-            desc: "Yêu cầu kết nối Internet để gọi Google Gemini Cloud API (mặc định model gemini-1.5-flash). Mô hình trả về tool_call (checkStock, validateCoupon, trackOrder). Hệ thống thực thi tool trực tiếp trên SQLite để lấy số lượng tồn thật.",
+            desc: "Yêu cầu kết nối Internet để gọi Google Gemini Cloud API (mặc định model gemini-3.5-flash-lite). Mô hình trả về tool_call (checkStock, validateCoupon, trackOrder). Hệ thống thực thi tool trực tiếp trên SQLite để lấy số lượng tồn thật.",
             evidenceFile: "src/lib/ai/tools.ts:15-110",
             evidenceDetail: "checkStock() và validateCoupon() đọc bảng Product (isActive=true) và Coupon, đảm bảo AI tư vấn chính xác 100% dữ liệu thực tế.",
             activeNodes: ["svg-node-service", "svg-node-ext"],
