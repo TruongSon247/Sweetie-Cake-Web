@@ -799,3 +799,56 @@ Nhằm giữ tính trung thực tuyệt đối của tài liệu kỹ thuật, b
 2. **Cổng Email Thực Tế:** Cấu hình thư viện `resend` hoặc `nodemailer` kết nối tài khoản SMTP doanh nghiệp để gửi email hóa đơn thực đến hộp thư khách hàng.
 3. **Phân tán Rate Limiting:** Chuyển bộ lưu trữ rate-limiting trong bộ nhớ (`Map`) sang Redis (Upstash Redis) để đồng bộ tần suất truy cập khi chạy Next.js trên nhiều container/instance.
 4. **Lưu Trữ Ảnh Đám Mây:** Tích hợp AWS S3 hoặc Cloudinary để tối ưu hóa nén ảnh WebP/AVIF và giảm tải cho máy chủ web.
+
+## 12. Hệ Thống Thiết Kế (Design System & UI Architecture)
+
+### 12.1. Triết Lý Thiết Kế: Warm Luxury Boutique Pâtisserie
+Hệ thống giao diện của Sweetie Cake Web được định hình theo trường phái **Warm Luxury (Boutique Bánh Ngọt Pháp Ấm Áp & Sang Trọng)**, mang lại cảm giác thủ công tinh tế, thơm ngọt và cao cấp, đối lập với phong cách công nghiệp hay thương mại điện tử đại trà.
+
+### 12.2. Bảng Tokens Màu Sắc (Color Tokens)
+Hệ thống token màu được khai báo tập trung trong `tailwind.config.js` dưới namespace `bakery`:
+- **Nhóm Sô-cô-la & Nền Tối:**
+  - `bakery-chocolate` (`#3D2314`): Tông màu chủ đạo thương hiệu cho tiêu đề, nút hành động chính và viền vi tế.
+  - `bakery-chocolate-dark` (`#2B1810`): Nền thanh điều hướng tối, footer và các khối tương phản cao.
+  - `bakery-chocolate-light` (`#5A3825`): Trạng thái hover cho các thành phần màu sô-cô-la.
+- **Nhóm Kem & Giấy Nướng (Warm Backgrounds):**
+  - `bakery-cream` (`#FAF6F0`): Màu nền kem ấm đặc trưng thay thế cho nền trắng gắt (`#FFFFFF`).
+  - `bakery-cream-light` (`#FFFDF9`): Nền sáng nhẹ cho bề mặt thẻ nội dung.
+  - `bakery-paper` (`#FAF8F5`): Tông màu giấy lót nướng bánh, dùng cho các khối phụ và thanh tab.
+  - `bakery-ivory` (`#F7F5F0`) & `bakery-beige` (`#F5EBE1`): Màu ngăn cách phân vùng nhẹ nhàng.
+- **Nhóm Điểm Xuyết (Accents & Highlights):**
+  - `bakery-pink` (`#D9777F`), `bakery-pink-light` (`#F7E6E8`), `bakery-pink-dark` (`#B85B63`): Tông hồng dâu thanh lịch cho huy hiệu "Bán Chạy", tag ưu đãi và trạng thái active.
+  - `bakery-gold` (`#C99A45`), `bakery-gold-light` (`#F3E3B6`): Tông vàng mật ong cho huy hiệu hoàng gia, xếp hạng và điểm nhấn cao cấp.
+  - `bakery-muted` (`#6B5E57`): Màu xám ấm cho văn bản phụ và mô tả chi tiết.
+
+### 12.3. Kiểu Chữ (Typography)
+- **Serif Font (`font-serif`):** Sử dụng `Playfair Display` (Google Fonts) nạp qua `next/font/google` với biến `--font-playfair`. Áp dụng cho các tiêu đề chính (H1, H2, H3), tên sản phẩm bánh, tạo dấu ấn thẩm mỹ thủ công nước Pháp.
+- **Sans-Serif Font (`font-sans`):** Sử dụng `Plus Jakarta Sans` với biến `--font-jakarta`. Áp dụng cho toàn bộ nội dung văn bản, bảng dữ liệu, form biểu mẫu và giá tiền nhằm đảm bảo khả năng đọc thông tin tối ưu trên mọi màn hình.
+
+### 12.4. Hệ Thống Bóng Đổ (Elevation & Shadows)
+Hệ thống shadow tùy chỉnh tạo chiều sâu tự nhiên với sắc thái sô-cô-la (`rgba(61, 35, 20, ...)`) thay vì bóng đen thô:
+- `shadow-2xs`: `0 1px 1px 0 rgba(61, 35, 20, 0.04)` (viền nổi nhẹ cho thẻ phụ).
+- `shadow-xs`: `0 1px 2px 0 rgba(61, 35, 20, 0.05)` (nổi cho các input, button nhỏ).
+- `shadow-soft`: `0 4px 20px -2px rgba(61, 35, 20, 0.06)` (thẻ sản phẩm trạng thái tĩnh).
+- `shadow-warm`: `0 10px 30px -4px rgba(61, 35, 20, 0.12)` (thẻ sản phẩm khi hover, nâng lên nhẹ nhàng).
+- `shadow-luxury`: `0 12px 32px -8px rgba(61, 35, 20, 0.10)` (khung giỏ hàng trượt và modal).
+- `shadow-glow`: `0 0 25px rgba(217, 119, 127, 0.25)` (vùng phát sáng hồng cho CTA).
+
+### 12.5. Bộ Thành Phần Tái Sử Dụng (UI Primitives - `src/components/ui/`)
+1. **`ConfirmModal` (`ConfirmModal.tsx`):**
+   - Hộp thoại xác nhận thay thế hoàn toàn `window.confirm()`.
+   - Các biến thể: `danger` (xác nhận hủy đơn, xóa/lưu trữ sản phẩm), `warning` (khôi phục cài đặt gốc), `info`.
+   - Hỗ trợ phím tắt `Escape`, khóa cuộn nền (`overflow = "hidden"`) và tự động dọn dẹp khi đóng hoặc khi unmount khỏi DOM.
+2. **`EmptyState` (`EmptyState.tsx`):**
+   - Trình bày trực quan trạng thái không có dữ liệu (giỏ hàng rỗng, không tìm thấy bánh khi lọc, chưa có đơn hàng).
+   - Đi kèm icon, mô tả nhẹ nhàng và nút hành động chuyển hướng thuận tiện.
+3. **`Skeleton` (`Skeleton.tsx`):**
+   - Bộ khung nạp dữ liệu với hiệu ứng chuyển sắc ánh kim (`animate-pulse`), ngăn ngừa tối đa hiện tượng chớp layout (Cumulative Layout Shift - CLS) khi tải danh sách bánh và lịch sử đơn hàng.
+4. **`Reveal` (`Reveal.tsx`):**
+   - Khối bọc hiệu ứng cuộn trang sử dụng `IntersectionObserver`.
+   - Cấu hình `animation-fill-mode: backwards` và kết thúc ở `transform: none` nhằm triệt tiêu lỗi layout với các phần tử con.
+   - Tuyệt đối không bọc quanh phần tử `position: fixed` hoặc khối LCP đầu màn hình.
+
+### 12.6. Quy Ước Animation & Hỗ Trợ `prefers-reduced-motion`
+- **Thời lượng:** Chuẩn hóa thời lượng hoạt ảnh ngắn và tinh tế (`duration-200` đến `duration-300`).
+- **Khả năng tiếp cận:** Tích hợp quy tắc CSS `@media (prefers-reduced-motion: reduce)` trong `src/app/globals.css`. Khi người dùng bật tùy chọn giảm chuyển động trong hệ điều hành, toàn bộ animation và transition phức tạp được đưa về trạng thái tức thì (`duration: 0.01ms`, `transform: none`), đảm bảo trải nghiệm an toàn cho người dùng nhạy cảm với chuyển động.

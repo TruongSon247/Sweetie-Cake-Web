@@ -44,9 +44,47 @@
   - `sections/`: Các khối giao diện phân trang (`home/`, `products/`)
 - **Khu vực cách ly tài nguyên:** `_to_delete/` chứa tài nguyên mồ côi tạm cách ly chờ người dùng xem xét.
 
+
 ---
 
-## 2. Lộ Trình 5 Tuần Nâng Cấp (5-Week Engineering Evolution)
+## 2. Giao Diện & Trải Nghiệm Người Dùng (UI/UX Gallery & Design System)
+
+Giao diện của Sweetie Cake Web được chuẩn hóa toàn diện theo phong cách **Warm Luxury Boutique Pâtisserie**, kết hợp thẩm mỹ tinh tế của nghệ thuật làm bánh Pháp với trải nghiệm mua sắm mượt mà trên mọi thiết bị di động và máy tính bảng.
+
+### 2.1. Bộ Ảnh Chụp Thực Tế Giao Diện Hệ Thống
+
+| 01. Trang Chủ Nghệ Thuật (Storefront Homepage) | 02. Danh Mục Bánh & Bộ Lọc (/products) |
+| :---: | :---: |
+| ![Trang chủ Sweetie Cake](docs/screenshots/01-homepage.jpg) | ![Danh mục sản phẩm](docs/screenshots/02-products.jpg) |
+| *Hero banner LCP tối ưu, danh mục bánh, trợ lý tư vấn & cam kết tiệm* | *Lưới bánh 2 cột mobile, thanh tìm kiếm nhanh & drawer lọc tiện dụng* |
+
+| 03. Chi Tiết Bánh & Tùy Biến (/products/[slug]) | 04. Giỏ Hàng & Thanh Toán (/checkout) |
+| :---: | :---: |
+| ![Chi tiết sản phẩm](docs/screenshots/03-product-detail.jpg) | ![Thanh toán đơn hàng](docs/screenshots/04-checkout.jpg) |
+| *Xem ảnh phóng to, chọn kích thước, độ ngọt, nến và ghi lời chúc* | *Form chuẩn WCAG 2.1 AA 14 nhãn, tóm tắt chi phí & pháo hoa chúc mừng* |
+
+| 05. Bảng Quản Trị Trung Tâm (/admin/orders) |
+| :---: |
+| ![Quản trị đơn hàng](docs/screenshots/05-admin.jpg) |
+| *Quản lý trạng thái đơn hàng thời gian thực, điều hướng cuộn ngang mượt mà trên mobile* |
+
+### 2.2. Các Tính Năng Nổi Bật Về UI/UX & Khả Năng Tiếp Cận (Accessibility)
+- **Bảng Màu Warm Luxury & Typography:**
+  - Tông màu bánh nướng thủ công: `bakery-chocolate` (#3D2314), `bakery-cream` (#FAF6F0), `bakery-pink` (#D9777F), `bakery-gold` (#C99A45).
+  - Kết hợp nghệ thuật giữa font tiêu đề Pháp `Playfair Display` và font đọc hiện đại `Plus Jakarta Sans`.
+- **Chuẩn Accessibility (WCAG 2.1 AA):**
+  - **Vùng chạm công thái học:** Toàn bộ nút bấm, icon thao tác, ô chọn và liên kết điều hướng đều đạt kích thước tối thiểu $\ge$ 44px trên thiết bị di động (`min-h-[44px]` / `min-w-[44px]`).
+  - **Nhãn biểu mẫu hoàn chỉnh:** 100% các ô nhập liệu, textarea và select box được gắn định danh `id` và nhãn `htmlFor` tương ứng; các nút icon có nhãn ẩn `aria-label`.
+  - **Điều hướng bàn phím:** Các Drawer giỏ hàng, Drawer bộ lọc và `ConfirmModal` đều hỗ trợ đóng bằng phím `Escape`, khóa cuộn trang chống nhảy màn hình và dọn dẹp (`cleanup`) khôi phục cuộn trang khi đóng hoặc chuyển trang.
+- **Hiệu Ứng Micro-interactions & Phản Hồi Trực Quan:**
+  - Hiệu ứng cuộn trang `Reveal` mượt mà với `animation-fill-mode: backwards` (không để lại `transform` sau khi chạy).
+  - Tự động tắt hoạt ảnh khi người dùng bật `prefers-reduced-motion` trong hệ điều hành.
+  - Loại bỏ hoàn toàn 100% các popup hệ thống `window.confirm()` sang component `ConfirmModal` chuẩn thương hiệu tiệm bánh.
+  - Khóa nút gửi đơn ngay lần bấm đầu tiên và suốt quá trình gửi để chống tạo đơn trùng lặp.
+
+--- 
+
+## 3. Lộ Trình 5 Tuần Nâng Cấp (5-Week Engineering Evolution)
 
 ```mermaid
 graph TD
@@ -90,7 +128,7 @@ graph TD
 
 ---
 
-## 3. Sơ Đồ Cơ Sở Dữ Liệu (Prisma Schema)
+## 4. Sơ Đồ Cơ Sở Dữ Liệu (Prisma Schema)
 
 ```mermaid
 erDiagram
@@ -135,7 +173,7 @@ erDiagram
 
 ---
 
-## 4. Biến Môi Trường (.env)
+## 5. Biến Môi Trường (.env)
 
 Tạo tệp `.env` tại thư mục gốc của dự án:
 
@@ -166,7 +204,7 @@ CHAT_SESSION_SECRET="your-chat-session-secret-32-chars-minimum"
 
 ---
 
-## 5. Hướng Dẫn Cài Đặt & Chạy Cục Bộ (Local Setup)
+## 6. Hướng Dẫn Cài Đặt & Chạy Cục Bộ (Local Setup)
 
 ### Yêu Cầu
 - **Node.js**: v18.17+ hoặc v20+ LTS
@@ -194,7 +232,7 @@ Truy cập ứng dụng tại: `http://localhost:3000`
 
 ---
 
-## 6. Kiểm Thử Tự Động & Đảm Bảo Chất Lượng (QA)
+## 7. Kiểm Thử Tự Động & Đảm Bảo Chất Lượng (QA)
 
 ### Chạy toàn bộ 84 Unit, Integration & API Security Tests:
 ```bash
@@ -235,7 +273,7 @@ npm run build
 
 ---
 
-## 7. Hướng Dẫn Triển Khai Lên Môi Trường Thực Tế (Deployment Guide)
+## 8. Hướng Dẫn Triển Khai Lên Môi Trường Thực Tế (Deployment Guide)
 
 ### Triển khai trên Vercel (Khuyến nghị cho Next.js)
 1. Đăng nhập [Vercel Dashboard](https://vercel.com) và nhập (Import) repository `Sweetie-Cake-Web`.
@@ -273,5 +311,5 @@ npm run build
 
 ---
 
-## 8. Bản Quyền & Giấy Phép
+## 9. Bản Quyền & Giấy Phép
 Dự án được phát triển riêng cho thương hiệu **Sweetie Cake - Haute Pâtisserie & Bakery**. Mọi quyền sở hữu trí tuệ về thiết kế giao diện, logo và công thức bánh thuộc về Sweetie Cake Studio.

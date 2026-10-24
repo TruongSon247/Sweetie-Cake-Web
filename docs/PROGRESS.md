@@ -1,13 +1,29 @@
 # TIẾN ĐỘ DỰ ÁN (PROJECT PROGRESS)
 ## HỆ THỐNG THƯƠNG MẠI ĐIỆN TỬ SWEETIE CAKE
 
-> **Thời điểm cập nhật:** 23/10/2026<br>
-> **Trạng thái tổng thể:** Hoàn thành 100% kế hoạch Rà soát & Khắc phục Toàn diện Đợt 2 (PLAN_ROUND_2.md): Loại bỏ secret fallback & thực thi kiểm tra biến môi trường thời gian chạy (SEC-NEW-01), cô lập 100% database test (TEST-NEW-01), loại bỏ fake product creation fallback (DATA-NEW-01), triển khai soft delete với `isActive` (DATA-NEW-02), loại bỏ `adminNotes` khỏi schema khách vãng lai (DATA-NEW-03), kiểm toán phân quyền & fail-closed 25 API routes (AUTH-NEW-01), nâng cấp kịch bản Playwright E2E có chiều sâu với mutation thật, polling realtime và console guards (TEST-NEW-02/03/04), chuẩn hóa truyền chat token qua HTTP headers (`x-chat-token`, `Authorization: Bearer`), củng cố reset SQLite an toàn chống EBUSY, làm sạch whitespace và đồng bộ tài liệu hệ thống.<br>
-> **Chất lượng kiểm thử:** **84/84 Unit/Integration/API Security tests passed (100%)**, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, Production Build 35/35 trang thành công 100%.
+> **Thời điểm cập nhật:** 24/10/2026<br>
+> **Trạng thái tổng thể:** **Hoàn thành 100% Giai đoạn Chuẩn hóa & Nâng cấp Giao diện Toàn diện (UI/UX & Design System Polish)** qua 7 bước trên nhánh `feat/ui-polish`: Hệ thống design tokens Warm Luxury (bảng màu bánh Pháp, bóng đổ mềm mại, fonts chữ Playfair Display & Plus Jakarta Sans), bộ UI primitives tái sử dụng (`ConfirmModal`, `EmptyState`, `Skeleton`, `Reveal`), chuẩn hóa accessibility WCAG 2.1 AA (nhãn `aria-label`, liên kết `id`/`htmlFor`, vùng bấm tối thiểu $\ge$ 44px trên mobile), hiệu ứng cuộn mượt (tôn trọng `prefers-reduced-motion`), thanh điều hướng cuộn ngang tiện dụng cho mobile admin, loại bỏ 100% `window.confirm` sang modal chuẩn thương hiệu, bảo toàn tuyệt đối logic nghiệp vụ, bảo mật RBAC, cơ sở dữ liệu `prisma/dev.db` và vượt qua toàn bộ 5 cổng kiểm định.<br>
+> **Chất lượng kiểm thử:** **84/84 Unit/Integration/API Security tests passed (100%)**, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, TypeScript compile 0 errors, Production Build 35/35 trang thành công 100%, Production Start xác thực thành công.
 
 ---
 
 ## 1. GIAI ĐOẠN / CÔNG VIỆC VỪA HOÀN THÀNH & COMMITS TƯƠNG ỨNG
+
+### Phân Hệ Hoàn Thiện Giao Diện (UI/UX Polish - Nhánh `feat/ui-polish`)
+
+| Commit Hash | Tên Commit | Nội dung thực hiện chi tiết |
+| :--- | :--- | :--- |
+| `147e89d` | `feat(ui): step 7 polish admin layout, confirm modals, mobile tables and live chat` | **Bước 7:** Tinh gọn sidebar Admin trên mobile/tablet thành thanh ngang cuộn được, thay `window.confirm` bằng `ConfirmModal` cho sản phẩm và trang chủ, bố cục chat 375px dạng 2 panel chuyên biệt, chuẩn hóa kích thước bấm $\ge$ 44px và bọc cuộn bảng chống tràn. |
+| `a3228ae` | `feat(ui): step 6b polish custom-cake multi-step builder and mobile summary bar` | **Bước 6B:** Tinh chỉnh trang Đặt bánh theo yêu cầu `/custom-cake` (chuyển bước 1→2→3 mượt mà, thanh giá cố định ở đáy trên mobile 375px không che nút hay chat, confetti nhẹ khi gửi thành công, khóa nút gửi chống trùng lặp). |
+| `b8913b5` | `fix(ui): enforce 44px touch targets across secondary controls and prevent guest 401 console error on account/orders` | **Hotfix UI:** Chuẩn hóa vùng bấm 44px cho toàn bộ nút phụ và icon đóng, xử lý triệt để console error 401 khi khách vãng lai chưa đăng nhập truy cập `/account/orders`. |
+| `3e8d947` | `style(auth,orders): polish login/register a11y, order history skeleton, detail confirm modal & mobile invoice` | **Bước 6A:** Gắn `id`/`htmlFor` cho mọi form auth/orders, Skeleton chống chớp nháy khi tải danh sách đơn, `ConfirmModal` hủy đơn hàng an toàn, bảng in hóa đơn A4 và responsive 375px. |
+| `96f3a54` | `style(checkout): polish cart & checkout a11y labels, 44px touch targets, mobile summary bar & confetti` | **Bước 5:** Nâng cấp `/cart` và `/checkout` (chuẩn hóa 14 trường thông tin thanh toán, thanh tóm tắt đơn hàng gọn gàng trên mobile, hiệu ứng pháo hoa khi đặt hàng thành công, khóa nút đặt hàng chống double-submit). |
+| `80fabcd` | `style(products): polish catalog 2-col mobile grid, filter drawer a11y, product detail & chatbot widget` | **Bước 4:** Lưới sản phẩm 2 cột tối ưu trên mobile 375px, drawer bộ lọc hỗ trợ phím `Escape` và khóa cuộn trang chuẩn a11y, trang chi tiết bánh với lựa chọn nến/đường đạt 44px, widget Chatbot không che chắn nội dung đáy. |
+| `2e40671` | `feat(ui): refine homepage sections, scroll reveal animations, and ProductCard touch targets` | **Bước 3:** Tinh chỉnh toàn bộ các khối Trang chủ (Hero LCP tối ưu, danh mục, sản phẩm nổi bật, câu chuyện thương hiệu, FAQ accordion mượt mà), hiệu ứng cuộn `Reveal` tự nhiên, `ProductCard` có vùng bấm 44px và nhấc nhẹ khi hover. |
+| `52bcf7b` | `feat(ui): polish Navbar, AnnouncementBar, Footer, and CartDrawer responsiveness and micro-interactions` | **Bước 2:** Thanh thông báo khuyến mãi mượt mà, Navbar sticky tinh tế, Footer responsive đa cột, CartDrawer trượt mượt mà với tính năng áp dụng mã ưu đãi trực quan. |
+| `e682901` | `feat(ui): standardize Warm Luxury design tokens, fonts, animations, and reusable UI primitives` | **Bước 1:** Thiết lập bộ design tokens Warm Luxury trong `tailwind.config.js`, nạp font `Playfair Display` & `Plus Jakarta Sans`, xây dựng bộ UI primitives (`ConfirmModal`, `EmptyState`, `Skeleton`, `Reveal`), cấu hình quy ước animation trong `globals.css`. |
+
+### Phân Hệ Nghiệm Thu Hệ Thống & Bảo Mật (Audit Round 2 - Nhánh `fix/audit-round-2`)
 
 | Commit Hash | Tên Commit | Nội dung thực hiện chi tiết |
 | :--- | :--- | :--- |
