@@ -61,18 +61,21 @@ Giao diện của Sweetie Cake Web được chuẩn hóa toàn diện theo phong
 | 03. Chi Tiết Bánh & Tùy Biến (/products/[slug]) | 04. Giỏ Hàng & Thanh Toán (/checkout) |
 | :---: | :---: |
 | ![Chi tiết sản phẩm](docs/screenshots/03-product-detail.jpg) | ![Thanh toán đơn hàng](docs/screenshots/04-checkout.jpg) |
-| *Xem ảnh phóng to, chọn kích thước, độ ngọt, nến và ghi lời chúc* | *Form chuẩn WCAG 2.1 AA 14 nhãn, tóm tắt chi phí & pháo hoa chúc mừng* |
+| *Xem ảnh phóng to, chọn kích thước, độ ngọt, nến và ghi lời chúc* | *Form 14 nhãn đầy đủ (các hỗ trợ truy cập đã triển khai: aria, bàn phím, vùng chạm 44px), tóm tắt chi phí & pháo hoa* |
 
 | 05. Bảng Quản Trị Trung Tâm (/admin/orders) |
 | :---: |
 | ![Quản trị đơn hàng](docs/screenshots/05-admin.jpg) |
 | *Quản lý trạng thái đơn hàng thời gian thực, điều hướng cuộn ngang mượt mà trên mobile* |
 
+> *Chú thích: Ảnh dùng dữ liệu minh họa từ prisma/seed.ts.*
+
 ### 2.2. Các Tính Năng Nổi Bật Về UI/UX & Khả Năng Tiếp Cận (Accessibility)
 - **Bảng Màu Warm Luxury & Typography:**
   - Tông màu bánh nướng thủ công: `bakery-chocolate` (#3D2314), `bakery-cream` (#FAF6F0), `bakery-pink` (#D9777F), `bakery-gold` (#C99A45).
   - Kết hợp nghệ thuật giữa font tiêu đề Pháp `Playfair Display` và font đọc hiện đại `Plus Jakarta Sans`.
-- **Chuẩn Accessibility (WCAG 2.1 AA):**
+- **Hỗ Trợ Khả Năng Tiếp Cận (Accessibility - a11y):**
+  - *Các hỗ trợ truy cập đã triển khai: aria, bàn phím, vùng chạm 44px, bảng số liệu thay thế.*
   - **Vùng chạm công thái học:** Toàn bộ nút bấm, icon thao tác, ô chọn và liên kết điều hướng đều đạt kích thước tối thiểu $\ge$ 44px trên thiết bị di động (`min-h-[44px]` / `min-w-[44px]`).
   - **Nhãn biểu mẫu hoàn chỉnh:** 100% các ô nhập liệu, textarea và select box được gắn định danh `id` và nhãn `htmlFor` tương ứng; các nút icon có nhãn ẩn `aria-label`.
   - **Điều hướng bàn phím:** Các Drawer giỏ hàng, Drawer bộ lọc và `ConfirmModal` đều hỗ trợ đóng bằng phím `Escape`, khóa cuộn trang chống nhảy màn hình và dọn dẹp (`cleanup`) khôi phục cuộn trang khi đóng hoặc chuyển trang.
@@ -90,7 +93,7 @@ Giao diện của Sweetie Cake Web được chuẩn hóa toàn diện theo phong
 1. **Dashboard Phân Tích Doanh Thu Thực Tế (Revenue & Order Analytics):**
    - **Định nghĩa doanh thu chuẩn:** Doanh thu thực tế chỉ tính từ các đơn hàng có trạng thái thanh toán `PAID` và loại trừ hoàn toàn các đơn bị hủy (`CANCELLED`) hoặc hoàn tiền (`REFUNDED`). Đơn hàng chưa thanh toán (`UNPAID`) tuyệt đối không tính vào doanh thu.
    - **Xử lý thời gian đa vùng:** Ranh giới ngày được tính toán nghiêm ngặt theo múi giờ `Asia/Ho_Chi_Minh` (UTC+7), không phụ thuộc vào múi giờ của máy chủ chạy code.
-   - **Biểu đồ Pure SVG tối ưu:** Biểu đồ xu hướng doanh thu 7 ngày / 30 ngày và phân bổ đơn hàng được vẽ bằng SVG thuần túy (không dùng thư viện ngoài nặng nề), hỗ trợ `prefers-reduced-motion` và có bảng số liệu truy cập (`showTableFallback`) đạt chuẩn WCAG.
+   - **Biểu đồ Pure SVG tối ưu:** Biểu đồ xu hướng doanh thu 7 ngày / 30 ngày và phân bổ đơn hàng được vẽ bằng SVG thuần túy (không dùng thư viện ngoài nặng nề), hỗ trợ `prefers-reduced-motion` và có bảng số liệu truy cập (`showTableFallback`) với các hỗ trợ truy cập đã triển khai: aria, bàn phím, vùng chạm 44px, bảng số liệu thay thế.
    - **Top 5 Bánh Bán Chạy:** Tổng hợp từ các dòng sản phẩm (`OrderItem`) của các đơn hàng thành công, loại bỏ đơn hủy.
 2. **Xuất Báo Cáo CSV Đơn Hàng Bảo Mật (Secure Orders CSV Export):**
    - **Tương thích Microsoft Excel:** File CSV bắt đầu bằng tiền tố UTF-8 BOM (`\uFEFF`) và xuống dòng chuẩn `\r\n` (CRLF), hiển thị tiếng Việt có dấu hoàn hảo không bị lỗi font.
@@ -135,6 +138,8 @@ Giao diện của Sweetie Cake Web được chuẩn hóa toàn diện theo phong
 | ![A1 Reorder 1280px](docs/screenshots/a1-reorder-1280px.png) | ![A1 Reorder 375px](docs/screenshots/a1-reorder-375px.png) |
 | *Nút Mua lại, Mini Timeline 5 chặng, mở giỏ kiểm tra giá thời gian thực* | *Giao diện responsive 375px, thông báo rõ ràng khi biến thể hết hàng* |
 
+> *Chú thích: Ảnh dùng dữ liệu minh họa từ prisma/seed.ts.*
+
 --- 
 
 ## 3. Lộ Trình 5 Tuần Nâng Cấp (5-Week Engineering Evolution)
@@ -177,7 +182,7 @@ graph TD
 - Google Rich Results: Dữ liệu có cấu trúc JSON-LD chuẩn `Bakery` và `Product`.
 - Tường lửa HTTP Security Headers: `Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`.
 - Che số điện thoại nhạy cảm (`maskPhoneNumber`) bảo vệ danh tính khách hàng.
-- Bộ 46 kiểm thử tự động (Unit & Integration) đạt tỷ lệ vượt qua 100%.
+- Bộ 114 kiểm thử tự động (Unit & Integration) đạt tỷ lệ vượt qua 100%.
 
 ---
 

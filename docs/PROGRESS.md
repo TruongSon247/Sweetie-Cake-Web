@@ -138,7 +138,7 @@
 ### 2.10. Phân Tích Doanh Thu Chuẩn Kế Toán (Revenue Metrics Engine)
 - **Định nghĩa chuẩn hóa:** Doanh thu thực tế chỉ tính từ các đơn hàng có `paymentStatus === "PAID"`, loại bỏ triệt để các đơn bị hủy (`CANCELLED`) hoặc hoàn tiền (`REFUNDED`). Đơn chưa thanh toán (`UNPAID`) không ghi nhận vào doanh thu.
 - **Múi giờ Asia/Ho_Chi_Minh:** Tính toán ranh giới ngày chính xác theo múi giờ Việt Nam (UTC+7), không bị lệch do múi giờ server.
-- **Biểu đồ Pure SVG & Bảng phụ trợ trợ năng:** Vẽ trực tiếp bằng SVG thuần túy, không nạp thư viện ngoài nặng nề, hỗ trợ `prefers-reduced-motion` và có tùy chọn xem bảng dữ liệu (`showTableFallback`) đạt chuẩn tiếp cận WCAG.
+- **Biểu đồ Pure SVG & Bảng phụ trợ trợ năng:** Vẽ trực tiếp bằng SVG thuần túy, không nạp thư viện ngoài nặng nề, hỗ trợ `prefers-reduced-motion` và có tùy chọn xem bảng dữ liệu (`showTableFallback`) với các hỗ trợ truy cập đã triển khai: aria, bàn phím, vùng chạm 44px, bảng số liệu thay thế.
 - **Top 5 Bánh Bán Chạy:** Tổng hợp từ các dòng `OrderItem` snapshot của các đơn hàng thành công, loại bỏ đơn hủy.
 
 ### 2.11. Xuất Báo Cáo CSV Đơn Hàng Bảo Mật & Phòng Thủ Formula Injection Mở Rộng

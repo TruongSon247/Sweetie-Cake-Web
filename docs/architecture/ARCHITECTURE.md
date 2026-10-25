@@ -869,7 +869,7 @@ Hệ thống shadow tùy chỉnh tạo chiều sâu tự nhiên với sắc thá
 - **Vị trí mã nguồn:** `src/lib/admin-metrics.ts`, `src/app/admin/page.tsx`
 - **Định nghĩa doanh thu:** Doanh thu thực tế chỉ ghi nhận từ các đơn hàng có trạng thái thanh toán `paymentStatus === "PAID"`. Loại trừ hoàn toàn các đơn bị hủy (`status === "CANCELLED"`) hoặc hoàn tiền (`paymentStatus === "REFUNDED"`). Đơn chưa thanh toán (`UNPAID`) tuyệt đối không tính vào doanh thu.
 - **Xử lý thời gian đa vùng:** Ranh giới ngày được tính toán nghiêm ngặt theo múi giờ `Asia/Ho_Chi_Minh` (UTC+7) thông qua `Intl.DateTimeFormat`, ngăn chặn sai lệch số liệu thống kê khi máy chủ chạy ở múi giờ UTC hoặc các múi giờ khác.
-- **Biểu đồ Pure SVG & Tiếp cận (a11y):** Trực quan hóa xu hướng doanh thu và phân bổ đơn hàng bằng SVG thuần túy (không nạp thư viện ngoài nặng nề), hỗ trợ `prefers-reduced-motion` và tích hợp bảng số liệu truy cập (`showTableFallback`) với `caption` và `scope="col"` đạt chuẩn WCAG.
+- **Biểu đồ Pure SVG & Tiếp cận (a11y):** Trực quan hóa xu hướng doanh thu và phân bổ đơn hàng bằng SVG thuần túy (không nạp thư viện ngoài nặng nề), hỗ trợ `prefers-reduced-motion` và tích hợp bảng số liệu truy cập (`showTableFallback`) với `caption` và `scope="col"` (các hỗ trợ truy cập đã triển khai: aria, bàn phím, vùng chạm 44px, bảng số liệu thay thế).
 - **Top 5 Bánh Bán Chạy:** Tổng hợp từ các bản ghi `OrderItem` snapshot của các đơn hàng thành công, loại trừ đơn hủy.
 
 ### 13.2. Xuất Báo Cáo CSV Đơn Hàng Bảo Mật (Secure Orders CSV Export)
@@ -879,7 +879,7 @@ Hệ thống shadow tùy chỉnh tạo chiều sâu tự nhiên với sắc thá
 - **Bảo mật quyền riêng tư (Privacy-First):** Mặc định không chứa SĐT, email, địa chỉ, ghi chú; có cột tên khách, chỉ xuất đúng tập đơn hàng đang được lọc trên màn hình quản trị.
 
 ### 13.3. Cảnh Báo Tồn Kho Thấp Read-Only (Read-Only Low Stock Alerts)
-- **Vị trí mã nguồn:** `src/lib/stock-alert.ts`, `src/app/admin/page.tsx`, `src/app/admin/products/page.tsx`
+- **Vị trí mã nguồn:** `src/lib/stock-alerts.ts`, `src/app/admin/page.tsx`, `src/app/admin/products/page.tsx`
 - **Cơ chế chỉ đọc an toàn:** Hoạt động hoàn toàn ở chế độ read-only, không làm thay đổi tồn kho hay can thiệp vào transaction đặt hàng.
 - **Ngưỡng cảnh báo:** Lọc các bánh đang mở bán (`isActive === true`) có `stock <= 5` (`LOW_STOCK_THRESHOLD = 5`), sắp xếp tăng dần theo tồn kho (`stock = 0`: "Hết hàng", `stock = 1..5`: "Sắp hết").
 - **Tương tác trực quan:** Xuất hiện đồng bộ trên Dashboard và Quản lý Bánh; bấm tên bánh sẽ cuộn mượt mà đến đúng hàng sản phẩm trong bảng quản lý (`#product-[id]`). Ghi chú rõ tồn kho tính theo sản phẩm, không theo size.
