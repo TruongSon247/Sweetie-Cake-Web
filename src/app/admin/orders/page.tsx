@@ -8,6 +8,8 @@ import {
   Printer,
   Send,
   Sparkles,
+  Download,
+  Filter,
   X,
 } from "lucide-react";
 import { mapDbOrderToClient } from "@/lib/order-mapper";
@@ -19,11 +21,14 @@ import {
   getPaymentStatusLabel,
 } from "@/lib/formatters";
 import { canTransitionOrder } from "@/lib/payment/state-machine";
+import { downloadOrdersCsv } from "@/lib/csv-export";
 import { useToast } from "@/context/ToastContext";
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterPaymentStatus, setFilterPaymentStatus] = useState<string>("all");
+  const [filterPaymentMethod, setFilterPaymentMethod] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const toast = useToast();
 
@@ -181,6 +186,15 @@ export default function AdminOrdersPage() {
 
   const filteredOrders = orders.filter((o) => {
     if (filterStatus !== "all" && o.status !== filterStatus) return false;
+    if (filterPaymentStatus !== "all" && o.paymentStatus !== filterPaymentStatus) return false;
+    if (filterPaymentMethod !== "all") {
+      const m = (o.paymentMethod || "").toLowerCase();
+      if (filterPaymentMethod === "card") {
+        if (!m.includes("card")) return false;
+      } else if (m !== filterPaymentMethod) {
+        return false;
+      }
+    }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       const matchId = o.id.toLowerCase().includes(q);
@@ -204,6 +218,27 @@ export default function AdminOrdersPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          {/* Export CSV Button (Feature B2) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (filteredOrders.length === 0) {
+                toast.info("Không có dữ liệu", "Không có đơn hàng nào khớp với bộ lọc hiện tại để xuất CSV.");
+                return;
+              }
+              const ok = downloadOrdersCsv(filteredOrders);
+              if (ok) {
+                toast.success("Xuất CSV thành công!", `Đã xuất ${filteredOrders.length} đơn hàng sang file CSV.`);
+              }
+            }}
+            disabled={filteredOrders.length === 0}
+            aria-label={`Xuất ${filteredOrders.length} đơn hàng sang CSV`}
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-stone-900 text-white text-xs font-bold hover:bg-stone-800 disabled:opacity-40 disabled:cursor-not-allowed transition shrink-0 shadow-xs"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+            <span>Xuất CSV ({filteredOrders.length})</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -258,6 +293,68 @@ export default function AdminOrdersPage() {
             {tab.label}
           </button>
         ))}
+      </div>
+
+      {/* Extended Filter Bar: Payment Status & Method */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-stone-200/80 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5 text-xs text-stone-500 font-medium">
+            <Filter className="w-3.5 h-3.5 text-stone-400" />
+            <span>Bộ lọc nâng cao:</span>
+          </div>
+
+          {/* Payment Status Filter */}
+          <div className="relative">
+            <select
+              id="filter-payment-status"
+              aria-label="Lọc theo trạng thái thanh toán"
+              value={filterPaymentStatus}
+              onChange={(e) => setFilterPaymentStatus(e.target.value)}
+              className="min-h-[40px] text-xs font-semibold px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-white focus:bg-white text-stone-800 outline-none focus:border-bakery-chocolate transition cursor-pointer"
+            >
+              <option value="all">Tất cả thanh toán</option>
+              <option value="paid">Đã thanh toán (PAID)</option>
+              <option value="unpaid">Chưa thanh toán (UNPAID)</option>
+              <option value="refunded">Đã hoàn tiền (REFUNDED)</option>
+            </select>
+          </div>
+
+          {/* Payment Method Filter */}
+          <div className="relative">
+            <select
+              id="filter-payment-method"
+              aria-label="Lọc theo phương thức thanh toán"
+              value={filterPaymentMethod}
+              onChange={(e) => setFilterPaymentMethod(e.target.value)}
+              className="min-h-[40px] text-xs font-semibold px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-white focus:bg-white text-stone-800 outline-none focus:border-bakery-chocolate transition cursor-pointer"
+            >
+              <option value="all">Tất cả phương thức</option>
+              <option value="vietqr">Chuyển khoản VietQR</option>
+              <option value="cod">Tiền mặt (COD)</option>
+              <option value="card">Thẻ ngân hàng</option>
+            </select>
+          </div>
+
+          {/* Clear Filters Button */}
+          {(filterStatus !== "all" || filterPaymentStatus !== "all" || filterPaymentMethod !== "all" || searchQuery.trim() !== "") && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilterStatus("all");
+                setFilterPaymentStatus("all");
+                setFilterPaymentMethod("all");
+                setSearchQuery("");
+              }}
+              className="min-h-[40px] px-3 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition"
+            >
+              Xóa tất cả lọc
+            </button>
+          )}
+        </div>
+
+        <div className="text-xs text-stone-500 font-medium">
+          Hiển thị <span className="font-bold text-stone-800">{filteredOrders.length}</span> / {orders.length} đơn hàng
+        </div>
       </div>
 
       {/* Orders Table */}

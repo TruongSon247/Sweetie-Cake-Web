@@ -53,6 +53,7 @@ async function main() {
     "tests/gemini-provider.test.mjs",
     "tests/admin-features.test.mjs",
     "tests/admin-metrics.test.mjs",
+    "tests/csv-export.test.mjs",
     "tests/api-security.test.mjs",
     "tests/soft-delete.test.mjs",
   ];

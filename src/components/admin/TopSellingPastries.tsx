@@ -28,7 +28,7 @@ export default function TopSellingPastries({ topProducts }: TopSellingPastriesPr
               Top 5 Bánh Bán Chạy Nhất Tiệm
             </h2>
             <p className="text-xs text-stone-500">
-              Trích xuất trực tiếp từ lịch sử các đơn hàng hợp lệ
+              Xếp theo số lượng đã bán (tự động loại trừ đơn hủy)
             </p>
           </div>
         </div>
@@ -93,3 +93,4 @@ export default function TopSellingPastries({ topProducts }: TopSellingPastriesPr
     </div>
   );
 }
+

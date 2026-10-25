@@ -137,6 +137,22 @@ export function getPaymentStatusLabel(status: PaymentStatus): string {
   }
 }
 
+export function getPaymentMethodLabel(method?: string | null): string {
+  if (!method) return "Khác";
+  const m = method.toLowerCase();
+  switch (m) {
+    case "vietqr":
+      return "Chuyển khoản VietQR";
+    case "cod":
+      return "Tiền mặt (COD)";
+    case "card":
+    case "card_e_wallet":
+      return "Thẻ ngân hàng";
+    default:
+      return method;
+  }
+}
+
 /**
  * Mask phone number for customer privacy (e.g., "0909123456" -> "0909***456")
  */

@@ -230,7 +230,7 @@ export default function AdminDashboardPage() {
         {/* Total Revenue Card */}
         <div className="bg-white p-6 rounded-3xl border border-stone-200/80 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-stone-500 text-xs">
-            <span className="font-semibold text-stone-600">Tổng Doanh Thu (PAID)</span>
+            <span className="font-semibold text-stone-600">Doanh Thu Đã Thanh Toán</span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <TrendingUp className="w-4 h-4" />
             </div>
