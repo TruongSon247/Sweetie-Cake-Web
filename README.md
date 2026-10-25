@@ -108,6 +108,33 @@ Giao diện của Sweetie Cake Web được chuẩn hóa toàn diện theo phong
    - **Không tự động checkout:** Các món hợp lệ được đưa vào giỏ hàng (`CartContext`) và mở ngăn kéo giỏ hàng để khách hàng chủ động kiểm tra lời nhắn bánh, độ ngọt và voucher trước khi tiến hành đặt hàng.
    - **Tiến độ trực quan:** Mini Timeline 5 chặng (`Đặt đơn` $\to$ `Xác nhận` $\to$ `Làm bánh` $\to$ `Đang giao` $\to$ `Hoàn tất`) hiển thị mốc thời gian thực từ `statusHistory`.
 
+### 2.4. Bộ Ảnh Chụp Thực Tế Các Tính Năng Nâng Cấp (Upgraded Features Gallery)
+
+| B1. Dashboard Phân Tích Doanh Thu Thực Tế (1280px) | B1. Dashboard Doanh Thu Trên Mobile (375px) |
+| :---: | :---: |
+| ![B1 Dashboard 1280px](docs/screenshots/b1-dashboard-1280px.png) | ![B1 Dashboard 375px](docs/screenshots/b1-dashboard-375px.png) |
+| *Biểu đồ Pure SVG 7/30 ngày, KPI doanh thu PAID, bảng số liệu a11y* | *Bộ chọn chu kỳ và nút chuyển bảng chuẩn touch target $\ge$ 44px* |
+
+| B2. Xuất Báo Cáo CSV & Lọc Nâng Cao (1280px) | B2. Danh Sách Đơn & Nút Xuất CSV Mobile (375px) |
+| :---: | :---: |
+| ![B2 Orders 1280px](docs/screenshots/b2-orders-1280px.png) | ![B2 Orders 375px](docs/screenshots/b2-orders-375px.png) |
+| *Lọc theo trạng thái thanh toán & phương thức, xuất CSV chuẩn UTF-8 BOM* | *Bố cục responsive, nút xuất CSV tiện dụng và bảo mật dữ liệu PII* |
+
+| B3. Cảnh Báo Tồn Kho Thấp Tại Dashboard (1280px) | B3. Cảnh Báo Tồn Kho Tại Quản Lý Bánh (1280px) |
+| :---: | :---: |
+| ![B3 Dashboard 1280px](docs/screenshots/b3-dashboard-1280px.png) | ![B3 Products 1280px](docs/screenshots/b3-products-1280px.png) |
+| *Banner cảnh báo bánh $\le 5$ cái, bấm tên bánh cuộn tới hàng sản phẩm* | *Tích hợp neo `#product-[id]`, sắp xếp tăng dần theo tồn kho* |
+
+| B3. Cảnh Báo Tồn Kho Mobile Dashboard (375px) | B3. Cảnh Báo Tồn Kho Mobile Quản Lý Bánh (375px) |
+| :---: | :---: |
+| ![B3 Dashboard 375px](docs/screenshots/b3-dashboard-375px.png) | ![B3 Products 375px](docs/screenshots/b3-products-375px.png) |
+| *Cảnh báo trực quan trên màn hình hẹp 375px không tràn ngang* | *Nút cuộn nhanh trực tiếp đến hàng sản phẩm cần bổ sung tồn kho* |
+
+| A1. Mua Lại Đơn Hàng 1-Chạm & Timeline (1280px) | A1. Mua Lại Đơn Hàng Trên Mobile (375px) |
+| :---: | :---: |
+| ![A1 Reorder 1280px](docs/screenshots/a1-reorder-1280px.png) | ![A1 Reorder 375px](docs/screenshots/a1-reorder-375px.png) |
+| *Nút Mua lại, Mini Timeline 5 chặng, mở giỏ kiểm tra giá thời gian thực* | *Giao diện responsive 375px, thông báo rõ ràng khi biến thể hết hàng* |
+
 --- 
 
 ## 3. Lộ Trình 5 Tuần Nâng Cấp (5-Week Engineering Evolution)
