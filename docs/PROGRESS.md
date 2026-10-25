@@ -1,15 +1,27 @@
 # TIẾN ĐỘ DỰ ÁN (PROJECT PROGRESS)
 ## HỆ THỐNG THƯƠNG MẠI ĐIỆN TỬ SWEETIE CAKE
 
-> **Thời điểm cập nhật:** 24/10/2026<br>
-> **Trạng thái tổng thể:** **Hoàn thành 100% Giai đoạn Chuẩn hóa & Nâng cấp Giao diện Toàn diện (UI/UX & Design System Polish)** qua 7 bước trên nhánh `feat/ui-polish`: Hệ thống design tokens Warm Luxury (bảng màu bánh Pháp, bóng đổ mềm mại, fonts chữ Playfair Display & Plus Jakarta Sans), bộ UI primitives tái sử dụng (`ConfirmModal`, `EmptyState`, `Skeleton`, `Reveal`), chuẩn hóa accessibility WCAG 2.1 AA (nhãn `aria-label`, liên kết `id`/`htmlFor`, vùng bấm tối thiểu $\ge$ 44px trên mobile), hiệu ứng cuộn mượt (tôn trọng `prefers-reduced-motion`), thanh điều hướng cuộn ngang tiện dụng cho mobile admin, loại bỏ 100% `window.confirm` sang modal chuẩn thương hiệu, bảo toàn tuyệt đối logic nghiệp vụ, bảo mật RBAC, cơ sở dữ liệu `prisma/dev.db` và vượt qua toàn bộ 5 cổng kiểm định.<br>
-> **Chất lượng kiểm thử:** **114/114 Unit/Integration/API Security tests passed (100%)**, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, TypeScript compile 0 errors, Production Build 35/35 trang thành công 100%, Production Start xác thực thành công.
+> **Thời điểm cập nhật:** 25/10/2026<br>
+> **Trạng thái tổng thể:** **Hoàn thành 100% Giai đoạn Nâng cấp Tính năng Toàn diện (Feature Upgrade)** trên nhánh `feat/feature-upgrade` gồm 4 tính năng cốt lõi: (1) Dashboard phân tích doanh thu chuẩn kế toán (chỉ tính đơn PAID, loại bỏ CANCELLED/REFUNDED, múi giờ Asia/Ho_Chi_Minh, Pure SVG tối ưu, table fallback hỗ trợ trợ năng); (2) Xuất báo cáo CSV bảo mật (UTF-8 BOM, CRLF, phòng thủ Formula Injection loại trừ cả whitespace/tab/CR đầu ô, loại bỏ 100% PII SĐT/email/địa chỉ/ghi chú); (3) Cảnh báo tồn kho thấp chế độ chỉ đọc (ngưỡng $\le 5$, bấm tên bánh cuộn tới hàng sản phẩm); (4) Mua lại đơn hàng 1-chạm (tính lại giá theo catalog hiện tại, khớp chính xác variant, không vượt tồn kho, mini timeline 5 chặng). Toàn bộ 4 tính năng **không thay đổi schema Prisma** và **không thêm API route mới**, bảo toàn trọn vẹn kiến trúc backend.<br>
+> **Chất lượng kiểm thử:** **114/114 Unit/Integration/API Security tests passed (100%)**, bổ sung bộ test độc lập `SEC-CUSTOMER-ISOLATION` cách ly tuyệt đối tài khoản khách hàng A/B, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, TypeScript compile 0 errors, Production Build 35/35 trang thành công 100%, Production Start xác thực thành công.
 
 ---
 
 ## 1. GIAI ĐOẠN / CÔNG VIỆC VỪA HOÀN THÀNH & COMMITS TƯƠNG ỨNG
 
-### Phân Hệ Hoàn Thiện Giao Diện (UI/UX Polish - Nhánh `feat/ui-polish`)
+### Phân Hệ Nâng Cấp Tính Năng (Feature Upgrade - Nhánh `feat/feature-upgrade`)
+
+| Commit Hash | Tên Commit | Nội dung thực hiện chi tiết |
+| :--- | :--- | :--- |
+| `9c408ee` | `docs: synchronize test counts across documentation to 114 passing tests` | **Đồng bộ hóa tài liệu:** Chuẩn hóa toàn bộ số lượng test hiển thị trên README, PROGRESS, ARCHITECTURE và kế hoạch sang 114 test thật chạy thành công 100%. |
+| `7400bf4` | `fix(security-admin): verify customer isolation and enable direct scroll from low stock banner` | **Bảo mật & Trải nghiệm:** Bổ sung test độc lập kiểm tra cách ly khách hàng A/B (`SEC-CUSTOMER-ISOLATION`), và gắn thẻ neo `#product-[id]` để cuộn mượt trực tiếp từ banner cảnh báo tồn kho đến hàng bánh tương ứng. |
+| `033723f` | `fix(admin-ui): elevate period selector and table toggle touch targets to 44px` | **Trợ năng Touch Target:** Chuẩn hóa vùng bấm tối thiểu $\ge$ 44px cho bộ chọn chu kỳ 7/30 ngày và nút đóng mở bảng phụ trợ doanh thu trên mobile. |
+| `0015453` | `fix(csv): sanitize leading whitespace and control chars before formula check` | **Phòng thủ CSV Injection:** Mở rộng cơ chế kiểm tra ký tự nguy hiểm (`=`, `+`, `-`, `@`) bằng cách loại bỏ triệt để whitespace, tab, CR, LF, NBSP ở đầu ô trước khi thẩm định, thêm nháy đơn cho giá trị gốc và kiểm thử đọc ghi file CSV mẫu với BOM/CRLF. |
+| `c1fcd8e` | `fix(reorder): remove single-variant fallback and require exact variant matching` | **Logic Mua Lại:** Loại bỏ hoàn toàn cơ chế tự đổi size âm thầm; yêu cầu khớp chính xác variant ID hoặc tên variant; kiểm tra tồn kho nghiêm ngặt không vượt quá số lượng còn lại trong kho. |
+| `abfd261` | `feat(customer): implement A1 1-click reorder and order mini timeline` | **Chặng A1:** Triển khai nút "Mua lại" ở `/account/orders`, tính lại giá thời gian thực từ catalog, lọc món hết hàng / ngừng bán, mở giỏ hàng kiểm tra, và Mini Timeline 5 chặng từ `statusHistory`. |
+| `f2d815f` | `feat(admin): implement B3 read-only low stock alerts` | **Chặng B3:** Banner cảnh báo tồn kho thấp (ngưỡng $\le 5$) chế độ chỉ đọc ở Dashboard và Quản lý Bánh, sắp xếp tăng dần theo tồn kho, ghi chú rõ tồn kho tính theo sản phẩm. |
+| `43930b3` | `feat(admin): implement B2 secure CSV export and advanced payment filters` | **Chặng B2:** Nút xuất CSV cho Admin, UTF-8 BOM, CRLF, bộ lọc theo trạng thái thanh toán và phương thức, lọc PII (ẩn SĐT/email/địa chỉ/ghi chú). |
+| `7d4a21a` | `feat(admin): implement B1 revenue metrics engine and pure SVG analytics charts` | **Chặng B1:** Động cơ tính doanh thu `admin-metrics.ts` (chỉ đơn PAID, loại hủy/hoàn, múi giờ Asia/Ho_Chi_Minh), biểu đồ SVG thuần túy 7/30 ngày và Top 5 bánh bán chạy từ `OrderItem`. |
 
 | Commit Hash | Tên Commit | Nội dung thực hiện chi tiết |
 | :--- | :--- | :--- |
@@ -122,6 +134,35 @@
   - Hỗ trợ giải mã `decodeURIComponent` và tìm kiếm sản phẩm theo cả ID, Slug và Slug chuẩn hóa.
   - Áp dụng cập nhật giao diện lập tức (Optimistic UI update qua `setProducts`), làm sạch cache `StorageService` và đồng bộ lại danh sách từ database.
   - Báo lỗi rõ ràng bằng `toast.error` nếu máy chủ từ chối thay vì nuốt lỗi âm thầm.
+
+### 2.10. Phân Tích Doanh Thu Chuẩn Kế Toán (Revenue Metrics Engine)
+- **Định nghĩa chuẩn hóa:** Doanh thu thực tế chỉ tính từ các đơn hàng có `paymentStatus === "PAID"`, loại bỏ triệt để các đơn bị hủy (`CANCELLED`) hoặc hoàn tiền (`REFUNDED`). Đơn chưa thanh toán (`UNPAID`) không ghi nhận vào doanh thu.
+- **Múi giờ Asia/Ho_Chi_Minh:** Tính toán ranh giới ngày chính xác theo múi giờ Việt Nam (UTC+7), không bị lệch do múi giờ server.
+- **Biểu đồ Pure SVG & Bảng phụ trợ trợ năng:** Vẽ trực tiếp bằng SVG thuần túy, không nạp thư viện ngoài nặng nề, hỗ trợ `prefers-reduced-motion` và có tùy chọn xem bảng dữ liệu (`showTableFallback`) đạt chuẩn tiếp cận WCAG.
+- **Top 5 Bánh Bán Chạy:** Tổng hợp từ các dòng `OrderItem` snapshot của các đơn hàng thành công, loại bỏ đơn hủy.
+
+### 2.11. Xuất Báo Cáo CSV Đơn Hàng Bảo Mật & Phòng Thủ Formula Injection Mở Rộng
+- **Định dạng:** UTF-8 BOM (`\uFEFF`) và ngắt dòng CRLF (`\r\n`), hiển thị tiếng Việt có dấu hoàn hảo trên Microsoft Excel.
+- **Phòng vệ Formula Injection:** Trước khi kiểm tra ký tự nguy hiểm (`=`, `+`, `-`, `@`), thuật toán lọc bỏ toàn bộ khoảng trắng, ký tự điều khiển ASCII và ký tự trắng Unicode (`tab`, `CR`, `LF`, `NBSP \u00A0`...). Nếu là công thức, thêm dấu nháy đơn (`'`) vào giá trị gốc để vô hiệu hóa thực thi lệnh.
+- **Bảo mật quyền riêng tư (Privacy-First):** Mặc định loại bỏ hoàn toàn các cột PII (SĐT, email, địa chỉ, ghi chú), chỉ xuất đúng tập đơn hàng đang lọc trên màn hình quản trị.
+
+### 2.12. Cảnh Báo Tồn Kho Thấp Read-Only
+- **An toàn giao dịch:** Cơ chế chỉ đọc (read-only), không chỉnh sửa kho hay can thiệp transaction thanh toán.
+- **Ngưỡng tồn kho:** Lọc các bánh đang mở bán (`isActive === true`) có `stock <= 5` (`LOW_STOCK_THRESHOLD = 5`), sắp xếp tăng dần theo số lượng tồn kho.
+- **Tương tác trực quan:** Xuất hiện đồng bộ trên Dashboard và Quản lý Bánh; bấm tên bánh cuộn mượt đến hàng sản phẩm tương ứng (`#product-[id]`). Ghi chú rõ tồn kho tính theo sản phẩm, không theo size.
+
+### 2.13. Đặt Lại Đơn Hàng 1-Chạm Khớp Biến Thể Chính Xác & Mini Timeline
+- **Tái tính giá theo thời gian thực:** Giá từng món được tính lại từ danh mục hiện tại (`basePrice + priceDelta`), không dùng giá cũ trong đơn quá khứ.
+- **So khớp biến thể nghiêm ngặt:** Chỉ khớp theo ID hoặc tên biến thể trùng khớp; loại bỏ hoàn toàn việc tự đổi size âm thầm. Bỏ qua món và báo rõ (`VARIANT_NOT_FOUND`) nếu size cũ không còn.
+- **Kiểm soát tồn kho:** Nếu số lượng cũ vượt quá tồn kho thực tế, món bánh bị bỏ qua kèm thông báo rõ ràng (`OUT_OF_STOCK`), không thêm vào giỏ số lượng vượt tồn kho.
+- **Quy trình thân thiện:** Đưa các món hợp lệ vào giỏ hàng (`CartContext`) và mở ngăn kéo giỏ hàng để khách chủ động rà soát, không tự động checkout.
+- **Mini Timeline:** Hiển thị 5 mốc tiến độ trực quan từ dữ liệu `statusHistory`.
+
+### 2.14. Xác Thực Cách Ly Khách Hàng A/B & Bảo Mật Tuyệt Đối PII
+- **Bộ test độc lập `SEC-CUSTOMER-ISOLATION`:** Xác thực khách A không xem được đơn của khách B qua API `/api/orders` hoặc `/account/orders`.
+- **Mặt nạ PII:** Khách A truy cập đơn của khách B qua `/api/orders/[id]` nhận `isVerified: false` và PII bị che hoàn toàn (SĐT `0987***321`, địa chỉ `Đã ẩn để bảo mật`).
+- **Chống brute-force SĐT:** Nhập sai SĐT quá 5 lần sẽ khóa tra cứu tạm thời 15 phút (mã 429).
+- **Không thay đổi Schema & API:** Toàn bộ quá trình nâng cấp không sửa `prisma/schema.prisma` và không tạo thêm API route mới.
 
 ---
 

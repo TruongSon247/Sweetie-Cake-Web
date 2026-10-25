@@ -856,3 +856,44 @@ Hệ thống shadow tùy chỉnh tạo chiều sâu tự nhiên với sắc thá
 ### 12.6. Quy Ước Animation & Hỗ Trợ `prefers-reduced-motion`
 - **Thời lượng:** Chuẩn hóa thời lượng hoạt ảnh ngắn và tinh tế (`duration-200` đến `duration-300`).
 - **Khả năng tiếp cận:** Tích hợp quy tắc CSS `@media (prefers-reduced-motion: reduce)` trong `src/app/globals.css`. Khi người dùng bật tùy chọn giảm chuyển động trong hệ điều hành, toàn bộ animation và transition phức tạp được đưa về trạng thái tức thì (`duration: 0.01ms`, `transform: none`), đảm bảo trải nghiệm an toàn cho người dùng nhạy cảm với chuyển động.
+
+---
+
+## 13. Phân Hệ Tính Năng Nâng Cấp (Upgraded Feature Modules — Nhánh `feat/feature-upgrade`)
+
+> [!NOTE]
+> **Cam Kết Bất Biến Kiến Trúc (Architectural Invariant):**  
+> Toàn bộ các phân hệ nâng cấp bên dưới **không thay đổi cấu trúc cơ sở dữ liệu** (`prisma/schema.prisma`) và **không bổ sung bất kỳ API route mới nào**. Tất cả tính năng đều tận dụng 100% các API hiện có và các tiện ích tính toán an toàn cô lập phía client / helper library.
+
+### 13.1. Phân Tích Doanh Thu Chuẩn Kế Toán (Revenue Metrics Engine)
+- **Vị trí mã nguồn:** `src/lib/admin-metrics.ts`, `src/app/admin/page.tsx`
+- **Định nghĩa doanh thu:** Doanh thu thực tế chỉ ghi nhận từ các đơn hàng có trạng thái thanh toán `paymentStatus === "PAID"`. Loại trừ hoàn toàn các đơn bị hủy (`status === "CANCELLED"`) hoặc hoàn tiền (`paymentStatus === "REFUNDED"`). Đơn chưa thanh toán (`UNPAID`) tuyệt đối không tính vào doanh thu.
+- **Xử lý thời gian đa vùng:** Ranh giới ngày được tính toán nghiêm ngặt theo múi giờ `Asia/Ho_Chi_Minh` (UTC+7) thông qua `Intl.DateTimeFormat`, ngăn chặn sai lệch số liệu thống kê khi máy chủ chạy ở múi giờ UTC hoặc các múi giờ khác.
+- **Biểu đồ Pure SVG & Tiếp cận (a11y):** Trực quan hóa xu hướng doanh thu và phân bổ đơn hàng bằng SVG thuần túy (không nạp thư viện ngoài nặng nề), hỗ trợ `prefers-reduced-motion` và tích hợp bảng số liệu truy cập (`showTableFallback`) với `caption` và `scope="col"` đạt chuẩn WCAG.
+- **Top 5 Bánh Bán Chạy:** Tổng hợp từ các bản ghi `OrderItem` snapshot của các đơn hàng thành công, loại trừ đơn hủy.
+
+### 13.2. Xuất Báo Cáo CSV Đơn Hàng Bảo Mật (Secure Orders CSV Export)
+- **Vị trí mã nguồn:** `src/lib/csv-export.ts`, `src/app/admin/orders/page.tsx`
+- **Tương thích Microsoft Excel:** Bắt đầu bằng UTF-8 BOM (`\uFEFF`) và ngắt dòng CRLF (`\r\n`), hiển thị tiếng Việt có dấu chuẩn xác mà không bị lỗi encoding.
+- **Phòng thủ Formula Injection mở rộng:** Trước khi thẩm định ký tự công thức (`=`, `+`, `-`, `@`), hệ thống loại bỏ toàn bộ khoảng trắng, ký tự điều khiển ASCII và ký tự trắng Unicode (`\t`, `\r`, `\n`, `\u00A0`...). Nếu là chuỗi công thức, thêm dấu nháy đơn (`'`) vào giá trị gốc để vô hiệu hóa thực thi mã lệnh trên bảng tính.
+- **Bảo mật quyền riêng tư (Privacy-First):** Mặc định loại bỏ hoàn toàn các cột PII (số điện thoại, email, địa chỉ chi tiết, ghi chú khách hàng), chỉ xuất đúng tập đơn hàng đang được lọc trên màn hình quản trị.
+
+### 13.3. Cảnh Báo Tồn Kho Thấp Read-Only (Read-Only Low Stock Alerts)
+- **Vị trí mã nguồn:** `src/lib/stock-alert.ts`, `src/app/admin/page.tsx`, `src/app/admin/products/page.tsx`
+- **Cơ chế chỉ đọc an toàn:** Hoạt động hoàn toàn ở chế độ read-only, không làm thay đổi tồn kho hay can thiệp vào transaction đặt hàng.
+- **Ngưỡng cảnh báo:** Lọc các bánh đang mở bán (`isActive === true`) có `stock <= 5` (`LOW_STOCK_THRESHOLD = 5`), sắp xếp tăng dần theo tồn kho (`stock = 0`: "Hết hàng", `stock = 1..5`: "Sắp hết").
+- **Tương tác trực quan:** Xuất hiện đồng bộ trên Dashboard và Quản lý Bánh; bấm tên bánh sẽ cuộn mượt mà đến đúng hàng sản phẩm trong bảng quản lý (`#product-[id]`). Ghi chú rõ tồn kho tính theo sản phẩm, không theo size.
+
+### 13.4. Mua Lại Đơn Hàng 1-Chạm (1-Click Reorder & Order Mini Timeline)
+- **Vị trí mã nguồn:** `src/lib/reorder-helper.ts`, `src/app/account/orders/page.tsx`
+- **Tái tính giá theo thời gian thực:** Giá từng món được tính lại trực tiếp từ catalog hiện tại (`basePrice + priceDelta`), tuyệt đối không dùng giá snapshot cũ trong đơn quá khứ.
+- **So khớp biến thể nghiêm ngặt:** Khớp chính xác theo ID hoặc tên biến thể; loại bỏ cơ chế tự đổi size âm thầm. Nếu biến thể cũ không còn, bỏ qua món đó và thông báo rõ (`VARIANT_NOT_FOUND`).
+- **Kiểm soát tồn kho:** Nếu số lượng cũ vượt quá tồn kho thực tế, món bánh bị bỏ qua kèm thông báo rõ ràng (`OUT_OF_STOCK`), không thêm vào giỏ số lượng vượt tồn kho.
+- **Không tự checkout:** Các món hợp lệ được nạp vào `CartContext` và mở ngăn kéo giỏ hàng để khách chủ động kiểm tra lời nhắn bánh, độ ngọt và voucher trước khi gửi đơn.
+- **Mini Timeline:** Hiển thị 5 chặng tiến độ (`Đặt đơn` $\to$ `Xác nhận` $\to$ `Làm bánh` $\to$ `Đang giao` $\to$ `Hoàn tất`) trích xuất từ dữ liệu `statusHistory`.
+
+### 13.5. Kiểm Thử Cách Ly Khách Hàng A/B & Phòng Tuyến PII (Customer A/B Isolation)
+- **Vị trí mã nguồn:** `tests/api-security.test.mjs` (`SEC-CUSTOMER-ISOLATION`)
+- **Cách ly danh sách đơn (`GET /api/orders`):** Khách hàng A chỉ nhận được danh sách đơn hàng thuộc sở hữu của mình (`userId` hoặc `customerEmail` khớp phiên đăng nhập). Đơn hàng của Khách hàng B hoàn toàn vô hình đối với Khách hàng A.
+- **Mặt nạ hóa PII khi truy cập chéo (`GET /api/orders/[id]`):** Nếu Khách A cố tình nhập ID đơn của Khách B qua URL trực tiếp, server trả về `isVerified: false` và che mờ toàn bộ thông tin nhạy cảm (SĐT `0987***321`, địa chỉ `Đã ẩn để bảo mật`).
+- **Khóa tạm chống dò quét (Rate-Limit Lockout):** Nếu người lạ đoán sai số điện thoại quá 5 lần trên một mã đơn, hệ thống từ chối với mã `429 Too Many Requests` và khóa tra cứu đơn hàng đó trong 15 phút.

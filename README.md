@@ -82,6 +82,32 @@ Giao diện của Sweetie Cake Web được chuẩn hóa toàn diện theo phong
   - Loại bỏ hoàn toàn 100% các popup hệ thống `window.confirm()` sang component `ConfirmModal` chuẩn thương hiệu tiệm bánh.
   - Khóa nút gửi đơn ngay lần bấm đầu tiên và suốt quá trình gửi để chống tạo đơn trùng lặp.
 
+### 2.3. Các Tính Năng Nâng Cấp Vừa Hoàn Thành (Upgraded Feature Set)
+
+> [!NOTE]
+> **Đặc tả kiến trúc:** Toàn bộ 4 tính năng nâng cấp bên dưới **không thay đổi cấu trúc Prisma schema** (`prisma/schema.prisma`) và **không thêm API route mới**, bảo toàn nguyên vẹn 100% tính ổn định của hệ thống backend cốt lõi.
+
+1. **Dashboard Phân Tích Doanh Thu Thực Tế (Revenue & Order Analytics):**
+   - **Định nghĩa doanh thu chuẩn:** Doanh thu thực tế chỉ tính từ các đơn hàng có trạng thái thanh toán `PAID` và loại trừ hoàn toàn các đơn bị hủy (`CANCELLED`) hoặc hoàn tiền (`REFUNDED`). Đơn hàng chưa thanh toán (`UNPAID`) tuyệt đối không tính vào doanh thu.
+   - **Xử lý thời gian đa vùng:** Ranh giới ngày được tính toán nghiêm ngặt theo múi giờ `Asia/Ho_Chi_Minh` (UTC+7), không phụ thuộc vào múi giờ của máy chủ chạy code.
+   - **Biểu đồ Pure SVG tối ưu:** Biểu đồ xu hướng doanh thu 7 ngày / 30 ngày và phân bổ đơn hàng được vẽ bằng SVG thuần túy (không dùng thư viện ngoài nặng nề), hỗ trợ `prefers-reduced-motion` và có bảng số liệu truy cập (`showTableFallback`) đạt chuẩn WCAG.
+   - **Top 5 Bánh Bán Chạy:** Tổng hợp từ các dòng sản phẩm (`OrderItem`) của các đơn hàng thành công, loại bỏ đơn hủy.
+2. **Xuất Báo Cáo CSV Đơn Hàng Bảo Mật (Secure Orders CSV Export):**
+   - **Tương thích Microsoft Excel:** File CSV bắt đầu bằng tiền tố UTF-8 BOM (`\uFEFF`) và xuống dòng chuẩn `\r\n` (CRLF), hiển thị tiếng Việt có dấu hoàn hảo không bị lỗi font.
+   - **Phòng thủ Formula Injection mở rộng:** Trước khi kiểm tra ký tự nguy hiểm (`=`, `+`, `-`, `@`), hệ thống bỏ qua toàn bộ khoảng trắng, ký tự điều khiển ASCII và ký tự trắng Unicode (`tab`, `CR`, `LF`, `NBSP \u00A0`, v.v.). Nếu phát hiện chuỗi công thức, tự động thêm dấu nháy đơn (`'`) vào giá trị gốc để vô hiệu hóa thực thi mã lệnh trên Excel / LibreOffice.
+   - **Bảo vệ quyền riêng tư (Privacy-First):** Mặc định loại trừ 100% các trường thông tin nhạy cảm (số điện thoại, email, địa chỉ chi tiết, ghi chú cá nhân), chỉ xuất đúng tập đơn hàng đang được lọc trên màn hình quản trị.
+3. **Cảnh Báo Hàng Tồn Kho Thấp (Read-Only Low Stock Alerts):**
+   - **Cơ chế chỉ đọc an toàn:** Hoạt động hoàn toàn ở chế độ chỉ đọc (read-only), không làm thay đổi tồn kho hay can thiệp vào transaction đặt hàng.
+   - **Quy tắc lọc & sắp xếp:** Lọc các mẫu bánh đang mở bán (`isActive === true`) có tồn kho $\le 5$ cái (`LOW_STOCK_THRESHOLD = 5`), sắp xếp theo thứ tự tăng dần của tồn kho (`stock = 0` gắn nhãn "Hết hàng", `stock = 1..5` gắn nhãn "Sắp hết").
+   - **Tương tác trực quan:** Xuất hiện đồng bộ trên Dashboard và đầu trang Quản lý Bánh; bấm trực tiếp vào tên bánh sẽ cuộn trang mượt mà đến đúng hàng sản phẩm trong bảng quản lý (`#product-[id]`).
+   - **Minh bạch thông tin:** Ghi chú rõ trên giao diện: tồn kho tính theo từng mẫu bánh, không theo từng kích cỡ size.
+4. **Mua Lại Đơn Hàng 1-Chạm (1-Click Reorder & Order Mini Timeline):**
+   - **Tái tính giá theo thời gian thực:** Giá từng món được tính lại trực tiếp từ danh mục hiện tại (`basePrice + priceDelta`), tuyệt đối không dùng giá snapshot cũ trong đơn quá khứ.
+   - **So khớp biến thể nghiêm ngặt:** Khớp chính xác theo ID hoặc tên biến thể; loại bỏ hoàn toàn cơ chế tự đổi size âm thầm. Nếu biến thể hoặc kích cỡ cũ không còn phục vụ, bỏ qua món đó và thông báo rõ cho khách (`VARIANT_NOT_FOUND`).
+   - **Kiểm soát tồn kho chặt chẽ:** Nếu số lượng yêu cầu trong đơn cũ lớn hơn số lượng tồn kho thực tế, món bánh sẽ bị bỏ qua kèm thông báo rõ ràng (`OUT_OF_STOCK`), không thêm vào giỏ hàng số lượng vượt tồn kho.
+   - **Không tự động checkout:** Các món hợp lệ được đưa vào giỏ hàng (`CartContext`) và mở ngăn kéo giỏ hàng để khách hàng chủ động kiểm tra lời nhắn bánh, độ ngọt và voucher trước khi tiến hành đặt hàng.
+   - **Tiến độ trực quan:** Mini Timeline 5 chặng (`Đặt đơn` $\to$ `Xác nhận` $\to$ `Làm bánh` $\to$ `Đang giao` $\to$ `Hoàn tất`) hiển thị mốc thời gian thực từ `statusHistory`.
+
 --- 
 
 ## 3. Lộ Trình 5 Tuần Nâng Cấp (5-Week Engineering Evolution)
@@ -259,6 +285,13 @@ npm test
 - `tests/business-logic.test.mjs`: Kiểm thử quy tắc kinh doanh, tính phí giao hàng xe lạnh, format tiền tệ VND, xác thực mật khẩu quản trị viên an toàn.
 
 *Kết quả:* **114/114 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
+
+### Kiểm Thử Cách Ly Khách Hàng A/B & Bảo Mật PII (Customer A/B Isolation Testing):
+Hệ thống tích hợp kịch bản kiểm thử độc lập (`SEC-CUSTOMER-ISOLATION` trong `tests/api-security.test.mjs`) xác thực sự cách ly tuyệt đối giữa các tài khoản khách hàng:
+- **Truy vấn danh sách đơn (`GET /api/orders`):** Khách hàng A chỉ nhận được danh sách đơn hàng thuộc sở hữu của tài khoản A (`userId` hoặc `customerEmail` khớp với phiên). Đơn hàng của Khách hàng B hoàn toàn vô hình đối với Khách A.
+- **Xem chi tiết đơn hàng (`GET /api/orders/[id]`):** Nếu Khách A cố tình nhập ID đơn của Khách B qua URL trực tiếp, server trả về `isVerified: false` và mặt nạ hóa toàn bộ PII (số điện thoại hiển thị `0987***321`, địa chỉ hiển thị `Đã ẩn để bảo mật`).
+- **Phòng thủ chống dò quét số điện thoại:** Nếu người lạ cố tình đoán số điện thoại để mở khóa thông tin đơn, hệ thống từ chối ngay với mã `403 Forbidden` và khóa đơn hàng (`429 Too Many Requests`) sau 5 lần đoán sai liên tiếp.
+- **Mua lại đơn hàng:** Khách A không thể thấy đơn của Khách B trên `/account/orders`, đảm bảo không thể kích hoạt hành vi mua lại đơn của người khác.
 
 ### Chạy toàn bộ bộ kiểm thử trình duyệt End-to-End (Playwright E2E):
 ```bash
