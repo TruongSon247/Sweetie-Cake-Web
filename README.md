@@ -321,7 +321,7 @@ npm test
 ### Kiểm Thử Cách Ly Khách Hàng A/B & Bảo Mật PII (Customer A/B Isolation Testing):
 Hệ thống tích hợp kịch bản kiểm thử độc lập (`SEC-CUSTOMER-ISOLATION` trong `tests/api-security.test.mjs`) xác thực sự cách ly tuyệt đối giữa các tài khoản khách hàng:
 - **Truy vấn danh sách đơn (`GET /api/orders`):** Khách hàng A chỉ nhận được danh sách đơn hàng thuộc sở hữu của tài khoản A (`userId` hoặc `customerEmail` khớp với phiên). Đơn hàng của Khách hàng B hoàn toàn vô hình đối với Khách A.
-- **Xem chi tiết đơn hàng (`GET /api/orders/[id]`):** Nếu Khách A cố tình nhập ID đơn của Khách B qua URL trực tiếp, server trả về `isVerified: false` và mặt nạ hóa toàn bộ PII (số điện thoại hiển thị `0987***321`, địa chỉ hiển thị `Đã ẩn để bảo mật`).
+- **Xem chi tiết đơn hàng (`GET /api/orders/[id]`):** Nếu Khách A cố tình nhập ID đơn của Khách B qua URL trực tiếp, server trả về `isVerified: false` và mặt nạ hóa toàn bộ PII (số điện thoại hiển thị `0987***321`, địa chỉ hiển thị `Đã ẩn để bảo mật`). Khi chưa xác minh SĐT, API trả nội dung đơn nhưng che PII; mã đơn dạng SW-xxxxxx có không gian khoảng 10^6 giá trị nên nội dung đơn có thể bị dò nếu không có giới hạn tần suất; đã biết và ghi nhận (hệ thống hiện bảo vệ bằng IP rate limiter 60 req/phút/IP và khóa tạm 15 phút sau 5 lần nhập sai SĐT).
 - **Phòng thủ chống dò quét số điện thoại:** Nếu người lạ cố tình đoán số điện thoại để mở khóa thông tin đơn, hệ thống từ chối ngay với mã `403 Forbidden` và khóa đơn hàng (`429 Too Many Requests`) sau 5 lần đoán sai liên tiếp.
 - **Mua lại đơn hàng:** Khách A không thể thấy đơn của Khách B trên `/account/orders`, đảm bảo không thể kích hoạt hành vi mua lại đơn của người khác.
 
