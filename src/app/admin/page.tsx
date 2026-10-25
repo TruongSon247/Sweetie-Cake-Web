@@ -27,11 +27,13 @@ import {
 import RevenueChart from "@/components/admin/RevenueChart";
 import OrderStatusBreakdown from "@/components/admin/OrderStatusBreakdown";
 import TopSellingPastries from "@/components/admin/TopSellingPastries";
+import LowStockAlertBanner from "@/components/admin/LowStockAlertBanner";
+import { getLowStockProducts, LOW_STOCK_THRESHOLD } from "@/lib/stock-alerts";
 
 export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [customRequests, setCustomRequests] = useState<CustomCakeRequest[]>([]);
-  const [, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [revenuePeriodDays, setRevenuePeriodDays] = useState<7 | 30>(7);
 
   const [aiSummary, setAiSummary] = useState<{
@@ -124,6 +126,11 @@ export default function AdminDashboardPage() {
   const topSellingPastries = useMemo(
     () => calculateTopSellingProducts(orders, 5),
     [orders]
+  );
+
+  const lowStockProducts = useMemo(
+    () => getLowStockProducts(products, LOW_STOCK_THRESHOLD),
+    [products]
   );
 
   const pendingOrders = statusCounts.pending || 0;
@@ -315,6 +322,11 @@ export default function AdminDashboardPage() {
           <TopSellingPastries topProducts={topSellingPastries} />
         </div>
       </div>
+
+      {/* Low Stock Warning Banner on Dashboard (Feature B3) */}
+      {lowStockProducts.length > 0 && (
+        <LowStockAlertBanner lowStockItems={lowStockProducts} />
+      )}
 
       {/* Recent Orders Section */}
       <div className="bg-white rounded-3xl p-5 sm:p-8 border border-stone-200/80 shadow-sm space-y-4">

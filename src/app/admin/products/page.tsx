@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -20,6 +20,8 @@ import { formatVND } from "@/lib/formatters";
 import { CATEGORIES } from "@/data/categories";
 import { useToast } from "@/context/ToastContext";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { getLowStockProducts, LOW_STOCK_THRESHOLD } from "@/lib/stock-alerts";
+import LowStockAlertBanner from "@/components/admin/LowStockAlertBanner";
 
 const PRESET_IMAGES = [
   { label: "Dâu tây Shortcake", url: "/images/cakes/cake-strawberry-shortcake.jpg" },
@@ -40,6 +42,11 @@ export default function AdminProductsPage() {
   } | null>(null);
   const [isArchiving, setIsArchiving] = useState(false);
   const toast = useToast();
+
+  const lowStockProducts = useMemo(
+    () => getLowStockProducts(products, LOW_STOCK_THRESHOLD),
+    [products]
+  );
 
   // Form states
   const [newName, setNewName] = useState("");
@@ -337,6 +344,12 @@ export default function AdminProductsPage() {
         </button>
       </div>
 
+      {/* Low Stock Warning Banner (Feature B3) */}
+      <LowStockAlertBanner
+        lowStockItems={lowStockProducts}
+        showSafeState={true}
+      />
+
       {/* Status Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -404,7 +417,8 @@ export default function AdminProductsPage() {
                   return (
                     <tr
                       key={p.id}
-                      className={`hover:bg-stone-50/60 transition ${
+                      id={`product-${p.id}`}
+                      className={`hover:bg-stone-50/60 transition scroll-mt-24 ${
                         !isActive ? "bg-stone-50/40 opacity-75" : ""
                       }`}
                     >
@@ -476,18 +490,29 @@ export default function AdminProductsPage() {
                       </td>
 
                       <td className="p-4 whitespace-nowrap">
-                        <span
-                          className={`font-semibold ${
-                            p.stock < 10 ? "text-rose-600 font-bold" : "text-stone-700"
-                          }`}
-                        >
-                          {p.stock} cái
-                        </span>
-                        {p.stock < 10 && (
-                          <span className="text-xs text-rose-500 block">
-                            Sắp hết bánh
+                        <div className="space-y-0.5">
+                          <span
+                            className={`font-semibold ${
+                              p.stock === 0
+                                ? "text-rose-700 font-bold"
+                                : p.stock <= LOW_STOCK_THRESHOLD
+                                ? "text-amber-700 font-bold"
+                                : "text-stone-700"
+                            }`}
+                          >
+                            {p.stock} cái
                           </span>
-                        )}
+                          {isActive && p.stock === 0 && (
+                            <span className="inline-block px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                              Hết hàng
+                            </span>
+                          )}
+                          {isActive && p.stock > 0 && p.stock <= LOW_STOCK_THRESHOLD && (
+                            <span className="inline-block px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              Sắp hết
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td className="p-4 text-stone-600 whitespace-nowrap">
