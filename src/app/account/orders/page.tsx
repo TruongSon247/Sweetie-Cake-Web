@@ -11,23 +11,73 @@ import {
   Clock,
   ExternalLink,
   ShoppingBag,
+  RotateCcw,
 } from "lucide-react";
 import { StorageService } from "@/lib/storage";
-import { Order, OrderStatus } from "@/lib/types";
+import { Order, OrderStatus, Product } from "@/lib/types";
 import { formatVND, formatDate, getOrderStatusBadge, getOrderStatusLabel } from "@/lib/formatters";
 import { mapDbOrderToClient } from "@/lib/order-mapper";
 import { OrderCardSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useAuth } from "@/context/AuthContext";
+import { useCart } from "@/context/CartContext";
+import { useToast } from "@/context/ToastContext";
+import { buildReorderPlan } from "@/lib/reorder-helper";
+import OrderMiniTimeline from "@/components/orders/OrderMiniTimeline";
 
 export default function AccountOrdersPage() {
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { addItem, setIsCartOpen } = useCart();
+  const toast = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [lookupId, setLookupId] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isGuest, setIsGuest] = useState(false);
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+  const [isReorderingId, setIsReorderingId] = useState<string | null>(null);
+
+  const handleReorder = async (order: Order) => {
+    try {
+      setIsReorderingId(order.id);
+      let currentProducts = catalogProducts;
+      if (currentProducts.length === 0) {
+        const res = await fetch("/api/products");
+        const json = await res.json();
+        if (res.ok && json.success && Array.isArray(json.data)) {
+          currentProducts = json.data;
+          setCatalogProducts(json.data);
+        }
+      }
+
+      const plan = buildReorderPlan(order.items, currentProducts);
+
+      if (!plan.success || plan.itemsToReorder.length === 0) {
+        toast.error("Không thể mua lại đơn", plan.summaryMessage);
+        return;
+      }
+
+      // Add each valid item to CartContext with recalculated current unit price
+      for (const it of plan.itemsToReorder) {
+        addItem(it.product, it.customization, it.quantity);
+      }
+
+      // Open cart drawer so customer can inspect items
+      setIsCartOpen(true);
+
+      if (plan.skippedItems.length > 0) {
+        toast.info("Mua lại một phần", plan.summaryMessage);
+      } else {
+        toast.success("Mua lại đơn thành công!", plan.summaryMessage);
+      }
+    } catch (err) {
+      console.error("Reorder error:", err);
+      toast.error("Lỗi hệ thống", "Không thể hoàn tất thêm món vào giỏ hàng.");
+    } finally {
+      setIsReorderingId(null);
+    }
+  };
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -293,6 +343,50 @@ export default function AccountOrdersPage() {
                           {formatVND(order.totalAmount)}
                         </span>
                       </p>
+                    </div>
+                  </div>
+
+                  {/* Mini Timeline (Feature A1) */}
+                  <OrderMiniTimeline
+                    status={order.status}
+                    statusHistory={order.statusHistory}
+                  />
+
+                  {/* Action Footer */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-100">
+                    <div className="text-xs text-stone-500">
+                      Tổng cộng:{" "}
+                      <span className="font-bold text-stone-800">
+                        {order.items.reduce((s, it) => s + (it.quantity || 1), 0)} món bánh
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/orders/${order.id}`}
+                        aria-label={`Xem lộ trình chi tiết đơn #${order.id}`}
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                      >
+                        <span>Chi tiết</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => handleReorder(order)}
+                        disabled={isReorderingId === order.id}
+                        aria-label={`Mua lại đơn hàng #${order.id}`}
+                        className="min-h-[44px] px-5 py-2.5 rounded-xl bg-bakery-chocolate hover:bg-bakery-chocolate-light text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow-warm active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                      >
+                        <RotateCcw
+                          className={`w-3.5 h-3.5 ${
+                            isReorderingId === order.id ? "animate-spin" : ""
+                          }`}
+                        />
+                        <span>
+                          {isReorderingId === order.id ? "Đang thêm..." : "Mua lại đơn này"}
+                        </span>
+                      </button>
                     </div>
                   </div>
                 </div>

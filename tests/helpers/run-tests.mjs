@@ -55,6 +55,7 @@ async function main() {
     "tests/admin-metrics.test.mjs",
     "tests/csv-export.test.mjs",
     "tests/stock-alerts.test.mjs",
+    "tests/reorder.test.mjs",
     "tests/api-security.test.mjs",
     "tests/soft-delete.test.mjs",
   ];
