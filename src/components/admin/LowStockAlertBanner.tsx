@@ -92,9 +92,12 @@ export default function LowStockAlertBanner({
                 />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-stone-900 truncate">
+                <Link
+                  href={`/admin/products#product-${item.id}`}
+                  className="text-xs font-bold text-stone-900 hover:text-bakery-chocolate hover:underline truncate block"
+                >
                   {item.name}
-                </p>
+                </Link>
                 <div className="flex items-center gap-1.5 mt-1">
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide ${

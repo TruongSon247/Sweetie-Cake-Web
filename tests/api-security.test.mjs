@@ -13,7 +13,7 @@ import { POST as validateCoupon } from "../src/app/api/coupons/validate/route.ts
 import { POST as postCustomCake, GET as getCustomCakes } from "../src/app/api/custom-cakes/route.ts";
 import { PATCH as patchCustomCake } from "../src/app/api/custom-cakes/[id]/route.ts";
 import { GET as getOrder } from "../src/app/api/orders/[id]/route.ts";
-import { POST as postOrder } from "../src/app/api/orders/route.ts";
+import { POST as postOrder, GET as getOrders } from "../src/app/api/orders/route.ts";
 import { POST as postCoupon } from "../src/app/api/coupons/route.ts";
 import { POST as simulateWebhook } from "../src/app/api/admin/simulate-webhook/route.ts";
 import { POST as adminAssistant } from "../src/app/api/ai/admin-assistant/route.ts";
@@ -1338,4 +1338,120 @@ test("AUTH-NEW-04: Public & Special Route Handlers - Parameter validation & beha
   // 6. NextAuth handler exports check
   assert.equal(typeof nextAuthGet, "function", "GET /api/auth/[...nextauth] must be exported function");
   assert.equal(typeof nextAuthPost, "function", "POST /api/auth/[...nextauth] must be exported function");
+});
+
+test("SEC-CUSTOMER-ISOLATION: Customer A cannot view or access Customer B's orders, and cannot access B's order details without phone verification", async () => {
+  const userBId = `user-b-${Date.now()}`;
+  const userAId = `user-a-${Date.now()}`;
+  const orderBId = `SW-ISO-B-${Date.now()}`;
+  const phoneB = "0987111222";
+
+  // 1. Create Customer B and their order in DB
+  await testPrisma.user.create({
+    data: {
+      id: userBId,
+      email: `customer-b-${Date.now()}@sweetie.vn`,
+      name: "Khách Hàng B",
+      phone: phoneB,
+      role: "CUSTOMER",
+      passwordHash: "test_password_hash_123456",
+    },
+  });
+
+  await testPrisma.order.create({
+    data: {
+      id: orderBId,
+      userId: userBId,
+      customerName: "Khách Hàng B",
+      customerPhone: phoneB,
+      customerEmail: `customer-b-${Date.now()}@sweetie.vn`,
+      address: "456 Đường Lê Duẩn",
+      ward: "Bến Nghé",
+      district: "Quận 1",
+      city: "Hồ Chí Minh",
+      deliveryDate: "2026-11-01",
+      deliveryTimeSlot: "14:00 - 17:00",
+      subtotal: 390000,
+      totalAmount: 390000,
+      paymentMethod: "VIETQR",
+      paymentStatus: "PAID",
+      status: "DELIVERED",
+      statusHistory: "[]",
+      items: {
+        create: [
+          {
+            productId: "cake-strawberry-shortcake",
+            productName: "Strawberry Chantilly Crown",
+            productImage: "/cake.png",
+            variantName: "Size 16cm",
+            quantity: 1,
+            unitPrice: 390000,
+            totalPrice: 390000,
+            customization: "{}",
+          },
+        ],
+      },
+    },
+  });
+
+  const nextAuth = await import("next-auth/next");
+  const originalGetSession = nextAuth.getServerSession;
+
+  try {
+    // 2. Set active session to Customer A
+    nextAuth.getServerSession = async () => ({
+      user: { id: userAId, email: `customer-a-${Date.now()}@sweetie.vn`, role: "CUSTOMER", name: "Khách Hàng A" },
+    });
+
+    // 2a. Customer A calls GET /api/orders
+    const reqOrdersA = new NextRequest("http://localhost:3000/api/orders");
+    const resOrdersA = await getOrders(reqOrdersA);
+    assert.equal(resOrdersA.status, 200);
+    const dataOrdersA = await resOrdersA.json();
+    assert.equal(dataOrdersA.success, true);
+    // Crucial check: Order of Customer B must NOT appear in Customer A's orders list!
+    const hasOrderB = (dataOrdersA.data || []).some((o) => o.id === orderBId);
+    assert.equal(hasOrderB, false, "Customer A must NEVER see Customer B's orders in GET /api/orders");
+
+    // 2b. Customer A attempts to view Customer B's order details without phone verification
+    const reqDetailA = new NextRequest(`http://localhost:3000/api/orders/${orderBId}`);
+    const resDetailA = await getOrder(reqDetailA, { params: { id: orderBId } });
+    assert.equal(resDetailA.status, 200);
+    const dataDetailA = await resDetailA.json();
+    assert.equal(dataDetailA.isVerified, false, "Order details must NOT be verified for Customer A without phone match");
+    assert.ok(dataDetailA.data.customerPhone.includes("***"), "Customer B's phone must be masked");
+    assert.ok(dataDetailA.data.address.includes("Đã ẩn"), "Customer B's address must be masked");
+
+    // 2c. Customer A attempts to guess wrong phone number -> 403 Forbidden
+    const reqWrongPhone = new NextRequest(`http://localhost:3000/api/orders/${orderBId}?phone=0909999999`);
+    const resWrongPhone = await getOrder(reqWrongPhone, { params: { id: orderBId } });
+    assert.equal(resWrongPhone.status, 403, "Wrong phone guess must be rejected with 403 Forbidden");
+
+    // 3. Set active session to Customer B (legitimate owner)
+    nextAuth.getServerSession = async () => ({
+      user: { id: userBId, email: `customer-b-${Date.now()}@sweetie.vn`, role: "CUSTOMER", name: "Khách Hàng B" },
+    });
+
+    // 3a. Customer B calls GET /api/orders -> Sees their order
+    const reqOrdersB = new NextRequest("http://localhost:3000/api/orders");
+    const resOrdersB = await getOrders(reqOrdersB);
+    assert.equal(resOrdersB.status, 200);
+    const dataOrdersB = await resOrdersB.json();
+    const hasOwnOrder = (dataOrdersB.data || []).some((o) => o.id === orderBId);
+    assert.equal(hasOwnOrder, true, "Customer B must see their own order");
+
+    // 3b. Customer B calls GET /api/orders/[id] -> Full verified access without needing phone query
+    const reqDetailB = new NextRequest(`http://localhost:3000/api/orders/${orderBId}`);
+    const resDetailB = await getOrder(reqDetailB, { params: { id: orderBId } });
+    assert.equal(resDetailB.status, 200);
+    const dataDetailB = await resDetailB.json();
+    assert.equal(dataDetailB.isVerified, true, "Legitimate owner must receive verified order data");
+    assert.equal(dataDetailB.data.customerPhone, phoneB, "Owner receives unmasked phone");
+  } finally {
+    nextAuth.getServerSession = originalGetSession;
+    // Clean up test order
+    await testPrisma.orderItem.deleteMany({ where: { orderId: orderBId } }).catch(() => {});
+    await testPrisma.order.delete({ where: { id: orderBId } }).catch(() => {});
+    await testPrisma.user.delete({ where: { id: userBId } }).catch(() => {});
+  }
 });
