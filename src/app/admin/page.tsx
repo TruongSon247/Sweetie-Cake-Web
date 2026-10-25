@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
   TrendingUp,
@@ -17,11 +17,23 @@ import {
 import { Order, CustomCakeRequest, Product } from "@/lib/types";
 import { formatVND, formatDate, getOrderStatusBadge, getOrderStatusLabel } from "@/lib/formatters";
 import { mapDbOrderToClient } from "@/lib/order-mapper";
+import {
+  calculateTotalRevenue,
+  calculateDailyRevenueSeries,
+  calculateRevenueComparison,
+  calculateOrderStatusCounts,
+  calculateTopSellingProducts,
+} from "@/lib/admin-metrics";
+import RevenueChart from "@/components/admin/RevenueChart";
+import OrderStatusBreakdown from "@/components/admin/OrderStatusBreakdown";
+import TopSellingPastries from "@/components/admin/TopSellingPastries";
 
 export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [customRequests, setCustomRequests] = useState<CustomCakeRequest[]>([]);
   const [, setProducts] = useState<Product[]>([]);
+  const [revenuePeriodDays, setRevenuePeriodDays] = useState<7 | 30>(7);
+
   const [aiSummary, setAiSummary] = useState<{
     summary: string;
     insights: string[];
@@ -89,13 +101,33 @@ export default function AdminDashboardPage() {
     return () => clearInterval(interval);
   }, [loadDashboardData]);
 
-  // Compute KPIs
-  const totalRevenue = orders
-    .filter((o) => o.status !== "cancelled")
-    .reduce((sum, o) => sum + o.totalAmount, 0);
+  // Compute genuine metrics using admin-metrics engine
+  const totalPaidRevenue = useMemo(() => calculateTotalRevenue(orders), [orders]);
 
-  const pendingOrders = orders.filter((o) => o.status === "pending").length;
-  const preparingOrders = orders.filter((o) => o.status === "preparing").length;
+  const revenueComparison = useMemo(
+    () => calculateRevenueComparison(orders, revenuePeriodDays),
+    [orders, revenuePeriodDays]
+  );
+
+  const dailyRevenueSeries = useMemo(
+    () => calculateDailyRevenueSeries(orders, revenuePeriodDays),
+    [orders, revenuePeriodDays]
+  );
+
+  const totalRevenueInPeriod = useMemo(
+    () => dailyRevenueSeries.reduce((sum, p) => sum + p.revenue, 0),
+    [dailyRevenueSeries]
+  );
+
+  const statusCounts = useMemo(() => calculateOrderStatusCounts(orders), [orders]);
+
+  const topSellingPastries = useMemo(
+    () => calculateTopSellingProducts(orders, 5),
+    [orders]
+  );
+
+  const pendingOrders = statusCounts.pending || 0;
+  const preparingOrders = statusCounts.preparing || 0;
   const pendingCustomQuotes = customRequests.filter(
     (r) => r.status === "pending_quote"
   ).length;
@@ -195,24 +227,30 @@ export default function AdminDashboardPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        {/* Total Revenue Card */}
         <div className="bg-white p-6 rounded-3xl border border-stone-200/80 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-stone-500 text-xs">
-            <span>Tổng Doanh Thu</span>
+            <span className="font-semibold text-stone-600">Tổng Doanh Thu (PAID)</span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
           <span className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 block tabular-nums">
-            {formatVND(totalRevenue)}
+            {formatVND(totalPaidRevenue)}
           </span>
-          <span className="text-xs text-emerald-600 font-semibold block">
-            +18.4% so với tuần trước
+          <span
+            className={`text-xs font-semibold block ${
+              revenueComparison.isPositive ? "text-emerald-600" : "text-stone-500"
+            }`}
+          >
+            {revenueComparison.label}
           </span>
         </div>
 
+        {/* Total Orders Card */}
         <div className="bg-white p-6 rounded-3xl border border-stone-200/80 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-stone-500 text-xs">
-            <span>Tổng Số Đơn Hàng</span>
+            <span className="font-semibold text-stone-600">Tổng Số Đơn Hàng</span>
             <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
               <ShoppingBag className="w-4 h-4" />
             </div>
@@ -225,9 +263,10 @@ export default function AdminDashboardPage() {
           </span>
         </div>
 
+        {/* Preparing in Kitchen Card */}
         <div className="bg-white p-6 rounded-3xl border border-stone-200/80 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-stone-500 text-xs">
-            <span>Bánh Đang Làm Tại Bếp</span>
+            <span className="font-semibold text-stone-600">Bánh Đang Làm Tại Bếp</span>
             <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
               <Clock className="w-4 h-4" />
             </div>
@@ -240,9 +279,10 @@ export default function AdminDashboardPage() {
           </span>
         </div>
 
+        {/* Custom Cake Requests Card */}
         <div className="bg-white p-6 rounded-3xl border border-stone-200/80 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-stone-500 text-xs">
-            <span>Yêu Cầu Bánh Theo Mẫu</span>
+            <span className="font-semibold text-stone-600">Yêu Cầu Bánh Theo Mẫu</span>
             <div className="w-8 h-8 rounded-xl bg-pink-50 text-bakery-pink flex items-center justify-center">
               <Palette className="w-4 h-4" />
             </div>
@@ -253,6 +293,26 @@ export default function AdminDashboardPage() {
           <span className="text-xs text-rose-600 font-semibold block">
             {pendingCustomQuotes} yêu cầu cần báo giá
           </span>
+        </div>
+      </div>
+
+      {/* SVG Pure Analytics Charts (Feature B1) */}
+      <div className="space-y-6">
+        {/* Line Chart: Daily Revenue Trend */}
+        <RevenueChart
+          data={dailyRevenueSeries}
+          periodDays={revenuePeriodDays}
+          onPeriodChange={setRevenuePeriodDays}
+          totalRevenueInPeriod={totalRevenueInPeriod}
+        />
+
+        {/* 2-Column Grid: Order Status Breakdown & Top 5 Selling Pastries */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <OrderStatusBreakdown
+            statusCounts={statusCounts}
+            totalOrders={orders.length}
+          />
+          <TopSellingPastries topProducts={topSellingPastries} />
         </div>
       </div>
 

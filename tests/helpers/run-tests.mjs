@@ -52,6 +52,7 @@ async function main() {
     "tests/payment-webhook.test.mjs",
     "tests/gemini-provider.test.mjs",
     "tests/admin-features.test.mjs",
+    "tests/admin-metrics.test.mjs",
     "tests/api-security.test.mjs",
     "tests/soft-delete.test.mjs",
   ];
