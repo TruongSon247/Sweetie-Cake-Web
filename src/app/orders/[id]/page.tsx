@@ -795,7 +795,7 @@ export default function OrderTrackingPage() {
                     <p className="mt-0.5">{order.delivery.address}</p>
                     {order.delivery.city && (
                       <p className="text-stone-500">
-                        {order.delivery.ward}, {order.delivery.district}, {order.delivery.city}
+                        {[order.delivery.ward, order.delivery.district, order.delivery.city].filter(Boolean).join(", ")}
                       </p>
                     )}
                   </div>

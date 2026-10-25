@@ -144,7 +144,7 @@ export default function OrderInvoicePage() {
               <strong>Số điện thoại:</strong> {order.customerPhone}
             </p>
             <p className="text-stone-600 leading-relaxed">
-              <strong>Địa chỉ:</strong> {order.address}, {order.ward}, {order.district}, {order.city}
+              <strong>Địa chỉ:</strong> {[order.address, order.ward, order.district, order.city].filter(Boolean).join(", ")}
             </p>
           </div>
 
