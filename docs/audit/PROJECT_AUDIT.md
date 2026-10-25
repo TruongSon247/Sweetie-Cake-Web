@@ -507,6 +507,7 @@ Khi chạy `.agents/skills/verify-and-ship/scripts/run_checks.py`:
 2. **Siết chặt xác thực hủy đơn, Rate Limiting & Khóa tạm chống brute-force:**
    - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED)**.
    - *Giải pháp đã thực hiện:* Tạo [`src/lib/rate-limiter.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/rate-limiter.ts) quản lý Rate Limiter theo IP và bộ theo dõi thất bại SĐT. Khách nhập sai SĐT khi tra cứu hoặc hủy đơn bị từ chối 403 (kèm số lần thử còn lại). Nhập sai quá 5 lần sẽ kích hoạt khóa tạm 15 phút (HTTP 429 Too Many Requests).
+   - *Lưu ý mô tả an ninh:* Giới hạn tần suất theo IP đọc IP từ header `X-Forwarded-For` (phần tử đầu) nên có thể bị giả mạo khi hệ thống mở ra Internet; lớp chặn thật sự cho SĐT là khóa theo mã đơn (5 lần sai thì khóa 15 phút) không phụ thuộc IP; đã biết và sẽ cứng hóa ở bước riêng.
 3. **Bảo mật Payment Webhook Simulator (Ký HMAC server-side):**
    - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED)**.
    - *Giải pháp đã thực hiện:* Tạo endpoint nội bộ [`/api/admin/simulate-webhook`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/app/api/admin/simulate-webhook/route.ts) có xác thực quyền ADMIN, thực hiện ký số HMAC-SHA256 bí mật tại server mà không để lộ secret ra browser. Gỡ bỏ hoàn toàn `x-bypass-signature` khỏi webhook handler.

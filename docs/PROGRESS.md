@@ -95,7 +95,7 @@
 
 ### 2.3. Cơ Chế Xác Minh Đơn Hàng & Khóa Tạm (Rate Limit Lockout)
 - **Quy tắc bảo mật:** Tra cứu chi tiết đơn hàng (`/api/orders/[id]`) chỉ trả về thông tin đầy đủ và danh sách món khi số điện thoại gửi kèm khớp hoàn toàn với số điện thoại đặt hàng. Nếu không khớp hoặc không có SĐT, các trường PII (tên, SĐT, địa chỉ nhà) sẽ bị ẩn đi.
-- **Khóa tạm sau 5 lần đoán sai:** Hệ thống đếm số lần nhập sai SĐT theo từng mã đơn. Nếu đoán sai quá 5 lần, mã đơn đó bị khóa tra cứu tạm thời trong 15 phút (trả về mã HTTP 429), chống tấn công dò quét tự động (brute-force).
+- **Khóa tạm sau 5 lần đoán sai (Lớp chặn thật sự cho SĐT):** Hệ thống đếm số lần nhập sai SĐT theo từng mã đơn (`orderId`). Nếu đoán sai quá 5 lần, mã đơn đó bị khóa tra cứu tạm thời trong 15 phút (trả về mã HTTP 429), hoàn toàn không phụ thuộc IP. Giới hạn tần suất theo IP đọc IP từ header `X-Forwarded-For` (phần tử đầu) nên có thể bị giả mạo khi hệ thống mở ra Internet; lớp chặn thật sự cho SĐT là khóa theo mã đơn; hạn chế của rate limit IP đã biết và sẽ cứng hóa ở bước riêng.
 
 ### 2.4. Hệ Thống Live Chat Kép (Dual-Engine AI + Quản Lý Tiếp Quản)
 - **Vòng đời phiên hội thoại:**
