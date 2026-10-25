@@ -1376,6 +1376,7 @@ test("SEC-CUSTOMER-ISOLATION: Customer A cannot view or access Customer B's orde
       paymentMethod: "VIETQR",
       paymentStatus: "PAID",
       status: "DELIVERED",
+      notes: "Ghi chú riêng của Khách B: Giao trước 17h",
       statusHistory: "[]",
       items: {
         create: [
@@ -1419,8 +1420,17 @@ test("SEC-CUSTOMER-ISOLATION: Customer A cannot view or access Customer B's orde
     assert.equal(resDetailA.status, 200);
     const dataDetailA = await resDetailA.json();
     assert.equal(dataDetailA.isVerified, false, "Order details must NOT be verified for Customer A without phone match");
+    // customerPhone dạng che (không chứa số đầy đủ)
     assert.ok(dataDetailA.data.customerPhone.includes("***"), "Customer B's phone must be masked");
-    assert.ok(dataDetailA.data.address.includes("Đã ẩn"), "Customer B's address must be masked");
+    assert.equal(dataDetailA.data.customerPhone.includes(phoneB), false, "Customer B's full phone must not be exposed");
+    assert.equal(dataDetailA.data.customerPhone, "0987***222", "Customer phone must follow 0987***222 pattern");
+    // address là chuỗi che cố định
+    assert.equal(dataDetailA.data.address, "Đã ẩn để bảo mật (Vui lòng nhập SĐT để mở khoá)");
+    // notes là null
+    assert.strictEqual(dataDetailA.data.notes, null, "Customer notes must be null when unverified");
+    // tên bị che
+    assert.notEqual(dataDetailA.data.customerName, "Khách Hàng B", "Customer name must not be full");
+    assert.ok(dataDetailA.data.customerName.includes("***"), "Customer name must be masked");
 
     // 2c. Customer A attempts to guess wrong phone number -> 403 Forbidden
     const reqWrongPhone = new NextRequest(`http://localhost:3000/api/orders/${orderBId}?phone=0909999999`);
@@ -1447,6 +1457,23 @@ test("SEC-CUSTOMER-ISOLATION: Customer A cannot view or access Customer B's orde
     const dataDetailB = await resDetailB.json();
     assert.equal(dataDetailB.isVerified, true, "Legitimate owner must receive verified order data");
     assert.equal(dataDetailB.data.customerPhone, phoneB, "Owner receives unmasked phone");
+    assert.equal(dataDetailB.data.customerName, "Khách Hàng B", "Owner receives unmasked name");
+    assert.equal(dataDetailB.data.address, "456 Đường Lê Duẩn", "Owner receives unmasked address");
+    assert.equal(dataDetailB.data.notes, "Ghi chú riêng của Khách B: Giao trước 17h", "Owner receives unmasked notes");
+
+    // 3c. Admin calls GET /api/orders/[id] -> Full verified access with all unmasked PII
+    nextAuth.getServerSession = async () => ({
+      user: { id: "admin-id", email: "admin@sweetiecake.vn", role: "ADMIN", name: "Quản Trị Viên" },
+    });
+    const reqDetailAdmin = new NextRequest(`http://localhost:3000/api/orders/${orderBId}`);
+    const resDetailAdmin = await getOrder(reqDetailAdmin, { params: { id: orderBId } });
+    assert.equal(resDetailAdmin.status, 200);
+    const dataDetailAdmin = await resDetailAdmin.json();
+    assert.equal(dataDetailAdmin.isVerified, true, "Admin must receive verified order data");
+    assert.equal(dataDetailAdmin.data.customerPhone, phoneB, "Admin receives unmasked phone");
+    assert.equal(dataDetailAdmin.data.customerName, "Khách Hàng B", "Admin receives unmasked name");
+    assert.equal(dataDetailAdmin.data.address, "456 Đường Lê Duẩn", "Admin receives unmasked address");
+    assert.equal(dataDetailAdmin.data.notes, "Ghi chú riêng của Khách B: Giao trước 17h", "Admin receives unmasked notes");
   } finally {
     nextAuth.getServerSession = originalGetSession;
     // Clean up test order
