@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 /**
  * In-memory Rate Limiter & Phone Verification Lockout Tracker
  * Protects against brute-force phone enumeration, lookup abuse, and cancellation spam.
@@ -39,24 +41,25 @@ const DEFAULT_MAX_REQUESTS = 40; // 40 requests per minute per IP
  */
 export function getClientIp(req: { headers: { get: (name: string) => string | null } }): string {
   // 1. Cloudflare connecting IP (trusted behind Cloudflare tunnel)
-  const cfIp = req.headers.get("cf-connecting-ip");
-  if (cfIp && cfIp.trim()) {
-    return cfIp.trim();
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp && isIP(cfIp)) {
+    return cfIp;
   }
 
   // 2. Rightmost element of X-Forwarded-For (appended by closest upstream proxy)
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
-    if (parts.length > 0) {
-      return parts[parts.length - 1];
+    const rightmost = parts.length > 0 ? parts[parts.length - 1] : "";
+    if (rightmost && isIP(rightmost)) {
+      return rightmost;
     }
   }
 
   // 3. X-Real-IP fallback
-  const realIp = req.headers.get("x-real-ip");
-  if (realIp && realIp.trim()) {
-    return realIp.trim();
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp && isIP(realIp)) {
+    return realIp;
   }
 
   // 4. Default for direct/local access

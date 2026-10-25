@@ -54,3 +54,67 @@ test("Rate Limiter - getClientIp falls back to 127.0.0.1 when no proxy headers a
   const ip = getClientIp(req);
   assert.equal(ip, "127.0.0.1", "Must fallback to 127.0.0.1 for direct/local access");
 });
+
+
+test("Rate Limiter - getClientIp falls back to 127.0.0.1 on empty header", () => {
+  const req = createMockReq({
+    "cf-connecting-ip": "",
+    "x-forwarded-for": "",
+    "x-real-ip": "",
+  });
+  const ip = getClientIp(req);
+  assert.equal(ip, "127.0.0.1");
+});
+
+test("Rate Limiter - getClientIp falls back to 127.0.0.1 on whitespace-only header", () => {
+  const req = createMockReq({
+    "cf-connecting-ip": "   ",
+    "x-forwarded-for": "     ",
+    "x-real-ip": " \t ",
+  });
+  const ip = getClientIp(req);
+  assert.equal(ip, "127.0.0.1");
+});
+
+test("Rate Limiter - getClientIp falls back to 127.0.0.1 on comma-only XFF", () => {
+  const req = createMockReq({
+    "x-forwarded-for": ",,,",
+  });
+  const ip = getClientIp(req);
+  assert.equal(ip, "127.0.0.1");
+});
+
+test("Rate Limiter - getClientIp falls back to 127.0.0.1 on garbage string", () => {
+  const req = createMockReq({
+    "cf-connecting-ip": "abc",
+    "x-forwarded-for": "invalid-ip, not-an-ip",
+    "x-real-ip": "xyz123",
+  });
+  const ip = getClientIp(req);
+  assert.equal(ip, "127.0.0.1");
+});
+
+test("Rate Limiter - getClientIp accepts valid IPv6 address", () => {
+  const req = createMockReq({
+    "x-forwarded-for": "2001:db8::1",
+  });
+  const ip = getClientIp(req);
+  assert.equal(ip, "2001:db8::1");
+});
+
+test("Rate Limiter - getClientIp accepts IPv4-mapped IPv6 address", () => {
+  const req = createMockReq({
+    "cf-connecting-ip": "::ffff:203.0.113.5",
+  });
+  const ip = getClientIp(req);
+  assert.equal(ip, "::ffff:203.0.113.5");
+});
+
+test("Rate Limiter - getClientIp falls back to x-real-ip when rightmost X-Forwarded-For is invalid", () => {
+  const req = createMockReq({
+    "x-forwarded-for": "103.21.244.2, invalid-rightmost",
+    "x-real-ip": "198.51.100.88",
+  });
+  const ip = getClientIp(req);
+  assert.equal(ip, "198.51.100.88");
+});
