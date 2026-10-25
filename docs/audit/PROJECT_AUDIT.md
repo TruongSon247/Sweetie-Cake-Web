@@ -2,7 +2,8 @@
 ## HỆ THỐNG THƯƠNG MẠI ĐIỆN TỬ SWEETIE CAKE
 
 > **Thời điểm quét & kiểm toán:** 21/10/2026  
-> **Nguyên tắc kiểm toán:** Bám sát mã nguồn thực tế, thực thi lệnh thật, không suy đoán. Mọi nhận định đều có trích dẫn tệp mã nguồn làm bằng chứng.
+> **Nguyên tắc kiểm toán:** Bám sát mã nguồn thực tế, thực thi lệnh thật, không suy đoán. Mọi nhận định đều có trích dẫn tệp mã nguồn làm bằng chứng.  
+> **Lưu ý về số lượng bài test:** Các số liệu kiểm thử 46/46, 47/47 trong tài liệu này là nhật ký lịch sử tại thời điểm thực hiện kiểm toán ban đầu, không phải số lượng bài test hiện tại (toàn bộ dự án hiện tại đạt 114 tests).
 
 ---
 
@@ -392,7 +393,7 @@ Summary: 0 suspected secrets, 0 env-file notes.
 ✔ TC06: Webhook Idempotency & Duplicate Request Protection Contract (0.136ms)
 ℹ tests 46 | pass 46 | fail 0 | cancelled 0 | duration_ms 269.14
 ```
-*Trạng thái: Toàn bộ 46/46 bài test đều PASS.*
+*Trạng thái: Toàn bộ 46/46 bài test đều PASS (Ghi chú: đây là nhật ký lịch sử tại thời điểm kiểm toán ban đầu; số bài kiểm thử hiện tại của hệ thống là 114 tests).*
 
 ### 2. `npm run lint`
 ```bash
@@ -516,7 +517,7 @@ Khi chạy `.agents/skills/verify-and-ship/scripts/run_checks.py`:
    - *Giải pháp đã thực hiện:* Loại bỏ hoàn toàn fallback `StorageService` đối với đơn hàng. Tạo mapper dùng chung [`src/lib/order-mapper.ts`](file:///s:/VSCode/Sweetie%20Cake%20Web/src/lib/order-mapper.ts). Khách đặt đơn ở trình duyệt A, admin thấy ngay tức thì ở trình duyệt B.
 5. **Nâng cấp bài test tự động từ Contract giả lập sang Test tích hợp thật:**
    - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED)**.
-   - *Giải pháp đã thực hiện:* Cập nhật [`tests/payment-webhook.test.mjs`](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/payment-webhook.test.mjs) kiểm thử trực tiếp Route Handler thật (`PATCH /api/orders/[id]/status` và `POST /api/webhooks/payment`) với cơ sở dữ liệu Prisma SQLite. Đầy đủ các ca: sai chữ ký/thiếu chữ ký (401), thiếu tiền (400), thanh toán thành công (200), trùng lặp idempotent (200), sai SĐT (403), sai quá 5 lần bị khóa (429), đúng SĐT hủy thành công (200). Đạt 47/47 tests pass.
+   - *Giải pháp đã thực hiện:* Cập nhật [`tests/payment-webhook.test.mjs`](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/payment-webhook.test.mjs) kiểm thử trực tiếp Route Handler thật (`PATCH /api/orders/[id]/status` và `POST /api/webhooks/payment`) với cơ sở dữ liệu Prisma SQLite. Đầy đủ các ca: sai chữ ký/thiếu chữ ký (401), thiếu tiền (400), thanh toán thành công (200), trùng lặp idempotent (200), sai SĐT (403), sai quá 5 lần bị khóa (429), đúng SĐT hủy thành công (200). Đạt 47/47 tests pass (nhật ký lịch sử kiểm toán Round 1.5; hiện tại toàn dự án đạt 114 tests).
 6. **Tích hợp Google Gemini API Free Tier & Fallback Chống Sập:**
    - *Trạng thái:* **ĐÃ XỬ LÝ XONG (RESOLVED - Giai đoạn AI)**.
    - *Giải pháp đã thực hiện:* Kết nối `gemini-3.5-flash-lite` qua SDK chính thức `@google/genai`, lọc PII (số điện thoại, email) trước khi gửi ra ngoài, hỗ trợ Tool Calling trực tiếp vào SQLite DB và tự động chuyển về `FallbackAIProvider` khi gặp lỗi 429 quota hoặc timeout. Đạt 8/8 test suite Gemini pass.
