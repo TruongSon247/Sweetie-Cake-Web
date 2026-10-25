@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   sanitizeCsvCell,
   generateOrdersCsv,
@@ -19,6 +22,26 @@ test("CSV Export - sanitizeCsvCell escapes formula injection characters", () => 
   assert.strictEqual(sanitizeCsvCell(0), "0");
   assert.strictEqual(sanitizeCsvCell(null), "");
   assert.strictEqual(sanitizeCsvCell(undefined), "");
+});
+
+test("CSV Export - sanitizeCsvCell neutralizes formula injection with leading whitespace, control characters and Unicode spaces", () => {
+  // Tab before '='
+  assert.strictEqual(sanitizeCsvCell("\t=1+1"), "'\t=1+1");
+
+  // Spaces before '+'
+  assert.strictEqual(sanitizeCsvCell("   +cmd|' /C calc'!A0"), "'   +cmd|' /C calc'!A0");
+
+  // CR LF before '-'
+  assert.strictEqual(sanitizeCsvCell("\r\n-5*5"), "\"'\r\n-5*5\"");
+
+  // Non-breaking space (NBSP) before '@'
+  assert.strictEqual(sanitizeCsvCell("\u00A0@SUM(A1:B10)"), "'\u00A0@SUM(A1:B10)");
+
+  // Combination of space, tab, CR, LF before '='
+  assert.strictEqual(sanitizeCsvCell(" \t\r\n =2+2"), "\"' \\t\\r\\n =2+2\"".replace("\\t", "\t").replace("\\r\\n", "\r\n"));
+
+  // Combination with quotes and dangerous prefix
+  assert.strictEqual(sanitizeCsvCell("  =cmd,\"calc\""), "\"'  =cmd,\"\"calc\"\"\"");
 });
 
 test("CSV Export - sanitizeCsvCell complies with RFC 4180 quote wrapping and escaping", () => {
@@ -152,4 +175,100 @@ test("CSV Export - exports exactly the filtered set of orders provided", () => {
   assert.strictEqual(lines.length, 3);
   assert.ok(lines[1].includes("ORD-01"));
   assert.ok(lines[2].includes("ORD-02"));
+});
+
+test("CSV Export - writes sample CSV to temp file and reads back to verify BOM, CRLF, escaping, and no PII", () => {
+  const secretPhone = "0934567890";
+  const secretEmail = "secret_customer@sweetie.vn";
+  const secretAddress = "123 Đường Số 1, Phường Tân Phú";
+  const secretNotes = "Giao lúc 2 giờ, để trước cửa nhà";
+
+  const ordersToExport = [
+    {
+      id: "TEST-EXPORT-01",
+      createdAt: "2026-10-25T08:30:00.000Z",
+      customer: {
+        fullName: 'Nguyễn "Hoa" Mai',
+        phone: secretPhone,
+        email: secretEmail,
+      },
+      delivery: {
+        address: secretAddress,
+        ward: "Phường 5",
+        district: "Quận 3",
+        city: "Hồ Chí Minh",
+        notes: secretNotes,
+      },
+      items: [
+        { productName: 'Bánh Mousse Dâu, "Size L"', quantity: 2 },
+      ],
+      totalAmount: 520000,
+      paymentMethod: "vietqr",
+      paymentStatus: "paid",
+      status: "delivered",
+    },
+    {
+      id: "TEST-EXPORT-02",
+      createdAt: "2026-10-25T09:15:00.000Z",
+      customer: {
+        fullName: "Trần Văn Bình",
+      },
+      items: [
+        { productName: "Bánh Tiramisu Ý", quantity: 1 },
+      ],
+      totalAmount: 280000,
+      paymentMethod: "cod",
+      paymentStatus: "unpaid",
+      status: "pending",
+    },
+  ];
+
+  const csvContent = generateOrdersCsv(ordersToExport);
+
+  // Write to a temporary file
+  const tempFilePath = path.join(os.tmpdir(), `sweetie-test-export-${Date.now()}.csv`);
+  fs.writeFileSync(tempFilePath, csvContent, "utf8");
+
+  try {
+    // Read raw buffer to check UTF-8 BOM bytes (0xEF, 0xBB, 0xBF)
+    const rawBuffer = fs.readFileSync(tempFilePath);
+    assert.strictEqual(rawBuffer[0], 0xEF, "First byte must be 0xEF");
+    assert.strictEqual(rawBuffer[1], 0xBB, "Second byte must be 0xBB");
+    assert.strictEqual(rawBuffer[2], 0xBF, "Third byte must be 0xBF");
+
+    // Read file text
+    const fileText = fs.readFileSync(tempFilePath, "utf8");
+
+    // 1. Check BOM character at index 0
+    assert.strictEqual(fileText.charCodeAt(0), 0xFEFF, "Must have BOM character");
+
+    // 2. Check line endings are strict CRLF (\r\n)
+    const textWithoutBOM = fileText.slice(1);
+    const crlfLines = textWithoutBOM.split("\r\n");
+    assert.strictEqual(crlfLines.length, 3, "Must have exactly 3 lines: header + 2 orders");
+    // Ensure no lone LF exists
+    assert.ok(!textWithoutBOM.includes("(?<!\r)\n"), "Must strictly use CRLF for line breaks");
+
+    // 3. Check escaping: quotes in name 'Nguyễn "Hoa" Mai' -> 'Nguyễn ""Hoa"" Mai'
+    assert.ok(fileText.includes('"Nguyễn ""Hoa"" Mai"'), "Double quotes inside fields must be escaped with double quotes");
+
+    // 4. Check exact orders present
+    assert.ok(fileText.includes("TEST-EXPORT-01"));
+    assert.ok(fileText.includes("TEST-EXPORT-02"));
+
+    // 5. Strictly confirm NO PII columns or values exist
+    assert.ok(!fileText.includes(secretPhone), "Must NOT contain customer phone");
+    assert.ok(!fileText.includes(secretEmail), "Must NOT contain customer email");
+    assert.ok(!fileText.includes(secretAddress), "Must NOT contain street address");
+    assert.ok(!fileText.includes(secretNotes), "Must NOT contain customer notes");
+    assert.ok(!fileText.includes("Số Điện Thoại"), "Header must not have phone column");
+    assert.ok(!fileText.includes("Email"), "Header must not have email column");
+    assert.ok(!fileText.includes("Địa Chỉ"), "Header must not have address column");
+    assert.ok(!fileText.includes("Ghi Chú"), "Header must not have notes column");
+  } finally {
+    // Clean up temporary file
+    if (fs.existsSync(tempFilePath)) {
+      fs.unlinkSync(tempFilePath);
+    }
+  }
 });

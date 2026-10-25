@@ -33,8 +33,12 @@ export function sanitizeCsvCell(raw: unknown): string {
 
   let str = String(raw);
 
-  // Formula injection defense: prepend single quote if starts with dangerous chars
-  if (/^[=+\-@]/.test(str)) {
+  // Formula injection defense:
+  // Skip leading whitespace, control characters, and Unicode spaces (tab, CR, LF, space, NBSP, etc.)
+  // then check if the first meaningful character is '=', '+', '-', or '@'.
+  // If dangerous, prepend a single quote (') to the ORIGINAL value.
+  const hasDangerousFormulaPrefix = /^[\s\x00-\x1f\x7f-\x9f\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]*[=+\-@]/.test(str);
+  if (hasDangerousFormulaPrefix) {
     str = `'${str}`;
   }
 
