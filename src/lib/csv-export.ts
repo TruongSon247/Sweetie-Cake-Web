@@ -5,8 +5,8 @@
  * 1. UTF-8 with BOM (\uFEFF) for native Excel support with Vietnamese diacritics.
  * 2. Formula Injection Defense: If any cell value starts with '=', '+', '-', or '@',
  *    prepend a single quote (') so spreadsheet engines treat it strictly as literal text.
- * 3. Privacy / PII Defense: By default, EXCLUDE sensitive PII (customer phone,
- *    customer email, full street address/ward, and personal order notes).
+ * 3. Privacy / PII Defense: không chứa SĐT, email, địa chỉ, ghi chú; có cột tên khách
+ *    (order.customer?.fullName || "Khách vãng lai").
  * 4. RFC 4180 Compliance: Double quotes are escaped with double quotes (""), and
  *    fields containing commas, newlines, or quotes are wrapped in double quotes.
  * 5. Strictly exports the currently active filtered set of orders.

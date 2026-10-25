@@ -95,7 +95,7 @@ Giao diện của Sweetie Cake Web được chuẩn hóa toàn diện theo phong
 2. **Xuất Báo Cáo CSV Đơn Hàng Bảo Mật (Secure Orders CSV Export):**
    - **Tương thích Microsoft Excel:** File CSV bắt đầu bằng tiền tố UTF-8 BOM (`\uFEFF`) và xuống dòng chuẩn `\r\n` (CRLF), hiển thị tiếng Việt có dấu hoàn hảo không bị lỗi font.
    - **Phòng thủ Formula Injection mở rộng:** Trước khi kiểm tra ký tự nguy hiểm (`=`, `+`, `-`, `@`), hệ thống bỏ qua toàn bộ khoảng trắng, ký tự điều khiển ASCII và ký tự trắng Unicode (`tab`, `CR`, `LF`, `NBSP \u00A0`, v.v.). Nếu phát hiện chuỗi công thức, tự động thêm dấu nháy đơn (`'`) vào giá trị gốc để vô hiệu hóa thực thi mã lệnh trên Excel / LibreOffice.
-   - **Bảo vệ quyền riêng tư (Privacy-First):** Mặc định loại trừ 100% các trường thông tin nhạy cảm (số điện thoại, email, địa chỉ chi tiết, ghi chú cá nhân), chỉ xuất đúng tập đơn hàng đang được lọc trên màn hình quản trị.
+   - **Bảo vệ quyền riêng tư (Privacy-First):** Mặc định không chứa SĐT, email, địa chỉ, ghi chú; có cột tên khách, chỉ xuất đúng tập đơn hàng đang được lọc trên màn hình quản trị.
 3. **Cảnh Báo Hàng Tồn Kho Thấp (Read-Only Low Stock Alerts):**
    - **Cơ chế chỉ đọc an toàn:** Hoạt động hoàn toàn ở chế độ chỉ đọc (read-only), không làm thay đổi tồn kho hay can thiệp vào transaction đặt hàng.
    - **Quy tắc lọc & sắp xếp:** Lọc các mẫu bánh đang mở bán (`isActive === true`) có tồn kho $\le 5$ cái (`LOW_STOCK_THRESHOLD = 5`), sắp xếp theo thứ tự tăng dần của tồn kho (`stock = 0` gắn nhãn "Hết hàng", `stock = 1..5` gắn nhãn "Sắp hết").

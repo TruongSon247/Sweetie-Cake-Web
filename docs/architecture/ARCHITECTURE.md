@@ -876,7 +876,7 @@ Hệ thống shadow tùy chỉnh tạo chiều sâu tự nhiên với sắc thá
 - **Vị trí mã nguồn:** `src/lib/csv-export.ts`, `src/app/admin/orders/page.tsx`
 - **Tương thích Microsoft Excel:** Bắt đầu bằng UTF-8 BOM (`\uFEFF`) và ngắt dòng CRLF (`\r\n`), hiển thị tiếng Việt có dấu chuẩn xác mà không bị lỗi encoding.
 - **Phòng thủ Formula Injection mở rộng:** Trước khi thẩm định ký tự công thức (`=`, `+`, `-`, `@`), hệ thống loại bỏ toàn bộ khoảng trắng, ký tự điều khiển ASCII và ký tự trắng Unicode (`\t`, `\r`, `\n`, `\u00A0`...). Nếu là chuỗi công thức, thêm dấu nháy đơn (`'`) vào giá trị gốc để vô hiệu hóa thực thi mã lệnh trên bảng tính.
-- **Bảo mật quyền riêng tư (Privacy-First):** Mặc định loại bỏ hoàn toàn các cột PII (số điện thoại, email, địa chỉ chi tiết, ghi chú khách hàng), chỉ xuất đúng tập đơn hàng đang được lọc trên màn hình quản trị.
+- **Bảo mật quyền riêng tư (Privacy-First):** Mặc định không chứa SĐT, email, địa chỉ, ghi chú; có cột tên khách, chỉ xuất đúng tập đơn hàng đang được lọc trên màn hình quản trị.
 
 ### 13.3. Cảnh Báo Tồn Kho Thấp Read-Only (Read-Only Low Stock Alerts)
 - **Vị trí mã nguồn:** `src/lib/stock-alert.ts`, `src/app/admin/page.tsx`, `src/app/admin/products/page.tsx`

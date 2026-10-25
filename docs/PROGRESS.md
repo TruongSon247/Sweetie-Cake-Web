@@ -144,7 +144,7 @@
 ### 2.11. Xuất Báo Cáo CSV Đơn Hàng Bảo Mật & Phòng Thủ Formula Injection Mở Rộng
 - **Định dạng:** UTF-8 BOM (`\uFEFF`) và ngắt dòng CRLF (`\r\n`), hiển thị tiếng Việt có dấu hoàn hảo trên Microsoft Excel.
 - **Phòng vệ Formula Injection:** Trước khi kiểm tra ký tự nguy hiểm (`=`, `+`, `-`, `@`), thuật toán lọc bỏ toàn bộ khoảng trắng, ký tự điều khiển ASCII và ký tự trắng Unicode (`tab`, `CR`, `LF`, `NBSP \u00A0`...). Nếu là công thức, thêm dấu nháy đơn (`'`) vào giá trị gốc để vô hiệu hóa thực thi lệnh.
-- **Bảo mật quyền riêng tư (Privacy-First):** Mặc định loại bỏ hoàn toàn các cột PII (SĐT, email, địa chỉ, ghi chú), chỉ xuất đúng tập đơn hàng đang lọc trên màn hình quản trị.
+- **Bảo mật quyền riêng tư (Privacy-First):** Mặc định không chứa SĐT, email, địa chỉ, ghi chú; có cột tên khách, chỉ xuất đúng tập đơn hàng đang lọc trên màn hình quản trị.
 
 ### 2.12. Cảnh Báo Tồn Kho Thấp Read-Only
 - **An toàn giao dịch:** Cơ chế chỉ đọc (read-only), không chỉnh sửa kho hay can thiệp transaction thanh toán.

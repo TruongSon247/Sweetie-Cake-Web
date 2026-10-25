@@ -34,6 +34,19 @@ test("CSV Export - sanitizeCsvCell neutralizes formula injection with leading wh
   // CR LF before '-'
   assert.strictEqual(sanitizeCsvCell("\r\n-5*5"), "\"'\r\n-5*5\"");
 
+  // Lone LF before formula characters (=, +, -, @)
+  assert.strictEqual(sanitizeCsvCell("\n=1+1"), "\"'\n=1+1\"");
+  assert.strictEqual(sanitizeCsvCell("\n+cmd|' /C calc'!A0"), "\"'\n+cmd|' /C calc'!A0\"");
+  assert.strictEqual(sanitizeCsvCell("\n-5*5"), "\"'\n-5*5\"");
+  assert.strictEqual(sanitizeCsvCell("\n@SUM(A1:B10)"), "\"'\n@SUM(A1:B10)\"");
+
+  // Zero-width characters (U+200B ZERO WIDTH SPACE, U+FEFF ZERO WIDTH NO-BREAK SPACE / BOM)
+  assert.strictEqual(sanitizeCsvCell("\u200B=1+1"), "'\u200B=1+1");
+  assert.strictEqual(sanitizeCsvCell("\uFEFF=1+1"), "'\uFEFF=1+1");
+  assert.strictEqual(sanitizeCsvCell("\u200B-5*5"), "'\u200B-5*5");
+  assert.strictEqual(sanitizeCsvCell("\uFEFF@SUM(A1:B10)"), "'\uFEFF@SUM(A1:B10)");
+  assert.strictEqual(sanitizeCsvCell("\u200B\uFEFF+calc"), "'\u200B\uFEFF+calc");
+
   // Non-breaking space (NBSP) before '@'
   assert.strictEqual(sanitizeCsvCell("\u00A0@SUM(A1:B10)"), "'\u00A0@SUM(A1:B10)");
 
@@ -246,8 +259,8 @@ test("CSV Export - writes sample CSV to temp file and reads back to verify BOM, 
     const textWithoutBOM = fileText.slice(1);
     const crlfLines = textWithoutBOM.split("\r\n");
     assert.strictEqual(crlfLines.length, 3, "Must have exactly 3 lines: header + 2 orders");
-    // Ensure no lone LF exists
-    assert.ok(!textWithoutBOM.includes("(?<!\r)\n"), "Must strictly use CRLF for line breaks");
+    // Ensure no lone LF exists (strict CRLF validation via lookbehind regex)
+    assert.strictEqual(/(?<!\r)\n/.test(textWithoutBOM), false, "Must strictly use CRLF for line breaks without any lone LF");
 
     // 3. Check escaping: quotes in name 'Nguyễn "Hoa" Mai' -> 'Nguyễn ""Hoa"" Mai'
     assert.ok(fileText.includes('"Nguyễn ""Hoa"" Mai"'), "Double quotes inside fields must be escaped with double quotes");
