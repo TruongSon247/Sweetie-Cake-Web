@@ -42,7 +42,7 @@ Toàn bộ phiên bản được trích xuất trực tiếp từ [package.json]
 | **Gộp & Xử lý class CSS** | `clsx`, `tailwind-merge` | `2.1.1`, `2.5.4` | Xử lý điều kiện class name linh hoạt |
 | **Bộ Icon đồ họa** | `lucide-react` | **0.475.0** | Hệ thống icon hiện đại, nhất quán |
 | **Hiệu ứng chúc mừng** | `canvas-confetti` | **1.9.4** | Hiệu ứng pháo hoa khi đặt hàng thành công |
-| **Runtime Test Runner** | `tsx` / Node.js test | **4.23.15** | Chạy 84 bài kiểm thử tích hợp và bảo mật qua `node:test` |
+| **Runtime Test Runner** | `tsx` / Node.js test | **4.23.15** | Chạy 114 bài kiểm thử tích hợp và bảo mật qua `node:test` |
 | **Kiểm thử E2E Trình duyệt**| `@playwright/test` | **1.64.1** | Tự động hóa kiểm thử trình duyệt Chrome đa luồng |
 | **Linter mã nguồn** | `eslint`, `eslint-config-next` | `8.57.0`, `14.2.20` | Rà soát tiêu chuẩn code và Next.js best practices |
 
@@ -692,10 +692,14 @@ Dự án sở hữu hệ sinh thái kiểm thử khép kín, phân tách hoàn t
 - **Không sao chép database phát triển:** File [tests/helpers/setup-test-db.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/helpers/setup-test-db.mjs) khởi tạo CSDL `prisma/test.db` mới toanh từ `prisma/schema.prisma` và nạp fixture giả lập. Tuyệt đối không sao chép từ `dev.db` hay `dev.backup.db` nhằm loại trừ nguy cơ rò rỉ dữ liệu cá nhân (PII).
 - **Safety Guard Checksum:** Script điều phối [tests/helpers/run-tests.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/helpers/run-tests.mjs) tính mã băm SHA-256 của `prisma/dev.db` trước khi chạy. Nếu phát hiện `dev.db` bị thay đổi dù chỉ 1 byte, tiến trình kiểm thử sẽ lập tức báo lỗi nghiêm trọng và dừng lại.
 
-### 9.2. Phân Bổ Các Bộ Kiểm Thử (84 Unit/Integration + 6 E2E Tests)
-1. **Kiểm thử Đơn vị & Tích hợp API (84 Tests):**
+### 9.2. Phân Bổ Các Bộ Kiểm Thử (114 Unit/Integration + 6 E2E Tests)
+1. **Kiểm thử Đơn vị & Tích hợp API (114 Tests):**
    - Chạy lệnh: `npm test` (sử dụng Node.js test runner `--test-concurrency=1` để tránh tranh chấp SQLite lock).
-   - [tests/api-security.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/api-security.test.mjs): Bao phủ ma trận RBAC trên 25 route, kiểm tra fail-closed và zero side-effects.
+   - [tests/api-security.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/api-security.test.mjs): Bao phủ ma trận RBAC trên 25 route, kiểm tra fail-closed, zero side-effects và cách ly khách hàng A/B.
+   - [tests/admin-metrics.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/admin-metrics.test.mjs): Kiểm tra doanh thu thực tế (chỉ tính PAID, loại bỏ CANCELLED/REFUNDED, ranh giới ngày Asia/Ho_Chi_Minh).
+   - [tests/csv-export.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/csv-export.test.mjs): Kiểm tra xuất CSV an toàn với BOM UTF-8, CRLF, phòng thủ formula injection và loại trừ PII.
+   - [tests/stock-alerts.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/stock-alerts.test.mjs): Kiểm tra cảnh báo tồn kho thấp $\le 5$, sắp xếp tăng dần và loại trừ sản phẩm ngừng bán.
+   - [tests/reorder.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/reorder.test.mjs): Kiểm tra tính năng mua lại đơn hàng (tái tính giá niêm yết hiện tại, khớp variant chuẩn xác, xử lý tồn kho).
    - [tests/soft-delete.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/soft-delete.test.mjs): Kiểm tra soft delete `isActive`, ẩn khỏi catalog và rollback khi giỏ hàng chứa sản phẩm đã ngừng bán.
    - [tests/payment-webhook.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/payment-webhook.test.mjs): Kiểm tra sinh VietQR NAPAS, chữ ký HMAC, chống thanh toán đúp và khóa dò SĐT.
    - [tests/ai-eval.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/ai-eval.test.mjs): 30 kịch bản đánh giá chất lượng phản hồi AI, chống jailbreak prompt injection, và RAG tools.

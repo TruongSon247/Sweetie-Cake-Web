@@ -7,7 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.19.3-teal?logo=prisma)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-sky?logo=tailwind-css)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Automated_Tests-89_Passing-success)]()
+[![Tests](https://img.shields.io/badge/Automated_Tests-114_Passing-success)]()
 [![E2E Tests](https://img.shields.io/badge/Playwright_E2E-6_Passing-success)]()
 [![Code Quality](https://img.shields.io/badge/ESLint-0_Warnings-brightgreen)]()
 
@@ -241,19 +241,24 @@ Truy cập ứng dụng tại: `http://localhost:3000`
 
 ## 7. Kiểm Thử Tự Động & Đảm Bảo Chất Lượng (QA)
 
-### Chạy toàn bộ 89 Unit, Integration & API Security Tests:
+### Chạy toàn bộ 114 Unit, Integration & API Security Tests:
 ```bash
 npm test
 ```
-*Bao gồm 6 test suites độc lập:*
-- `tests/api-security.test.mjs`: Kiểm thử phân quyền RBAC Admin, fail-closed 25 API routes, Guest chat possession token & header priority (`x-chat-token`, `Authorization: Bearer`), Soft delete bảo toàn OrderItem, đồng bộ Coupon SQLite, chống Race Condition tồn kho.
+*Bao gồm các test suites độc lập:*
+- `tests/api-security.test.mjs`: Kiểm thử phân quyền RBAC Admin, fail-closed 25 API routes, Guest chat possession token & header priority (`x-chat-token`, `Authorization: Bearer`), Soft delete bảo toàn OrderItem, đồng bộ Coupon SQLite, chống Race Condition tồn kho, cách ly dữ liệu và phân quyền giữa các tài khoản khách hàng (Customer A/B isolation).
+- `tests/admin-metrics.test.mjs`: Kiểm thử công cụ tính toán doanh thu thực tế (chỉ tính đơn PAID, loại bỏ CANCELLED/REFUNDED, ranh giới ngày theo múi giờ Asia/Ho_Chi_Minh, top 5 bánh bán chạy).
+- `tests/csv-export.test.mjs`: Kiểm thử xuất file CSV bảo mật (UTF-8 BOM, CRLF, phòng thủ Formula Injection kể cả khoảng trắng/tab/CR đầu ô, loại trừ hoàn toàn PII nhạy cảm).
+- `tests/stock-alerts.test.mjs`: Kiểm thử bộ lọc cảnh báo tồn kho thấp (ngưỡng 5, sắp xếp tăng dần, loại trừ sản phẩm ngừng bán).
+- `tests/reorder.test.mjs`: Kiểm thử logic mua lại đơn hàng 1-chạm (tái tính giá niêm yết hiện tại, khớp chính xác variant, loại bỏ món ngừng bán / hết hàng).
+- `tests/soft-delete.test.mjs`: Kiểm thử xóa mềm sản phẩm, loại trừ khỏi bề mặt công khai và bảo toàn đơn hàng cũ.
 - `tests/admin-features.test.mjs`: Kiểm thử vòng đời sản phẩm, CMS trang chủ, Chat session & takeover, hiển thị lỗi thật (loại bỏ fake product creation).
 - `tests/payment-webhook.test.mjs`: Kiểm thử chuẩn VietQR EMVCo, xác thực chữ ký HMAC-SHA256, chuyển dịch State Machine và hủy đơn.
 - `tests/gemini-provider.test.mjs`: Kiểm thử Tool calling SQLite, PII sanitizer, Fallback chống sập khi gặp 429 quota.
 - `tests/ai-eval.test.mjs`: Bộ đánh giá chất lượng phản hồi AI, chống Jailbreak, tư vấn kích thước & hương vị.
 - `tests/business-logic.test.mjs`: Kiểm thử quy tắc kinh doanh, tính phí giao hàng xe lạnh, format tiền tệ VND, xác thực mật khẩu quản trị viên an toàn.
 
-*Kết quả:* **89/89 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
+*Kết quả:* **114/114 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
 
 ### Chạy toàn bộ bộ kiểm thử trình duyệt End-to-End (Playwright E2E):
 ```bash

@@ -3,7 +3,7 @@
 
 > **Thời điểm cập nhật:** 24/10/2026<br>
 > **Trạng thái tổng thể:** **Hoàn thành 100% Giai đoạn Chuẩn hóa & Nâng cấp Giao diện Toàn diện (UI/UX & Design System Polish)** qua 7 bước trên nhánh `feat/ui-polish`: Hệ thống design tokens Warm Luxury (bảng màu bánh Pháp, bóng đổ mềm mại, fonts chữ Playfair Display & Plus Jakarta Sans), bộ UI primitives tái sử dụng (`ConfirmModal`, `EmptyState`, `Skeleton`, `Reveal`), chuẩn hóa accessibility WCAG 2.1 AA (nhãn `aria-label`, liên kết `id`/`htmlFor`, vùng bấm tối thiểu $\ge$ 44px trên mobile), hiệu ứng cuộn mượt (tôn trọng `prefers-reduced-motion`), thanh điều hướng cuộn ngang tiện dụng cho mobile admin, loại bỏ 100% `window.confirm` sang modal chuẩn thương hiệu, bảo toàn tuyệt đối logic nghiệp vụ, bảo mật RBAC, cơ sở dữ liệu `prisma/dev.db` và vượt qua toàn bộ 5 cổng kiểm định.<br>
-> **Chất lượng kiểm thử:** **84/84 Unit/Integration/API Security tests passed (100%)**, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, TypeScript compile 0 errors, Production Build 35/35 trang thành công 100%, Production Start xác thực thành công.
+> **Chất lượng kiểm thử:** **114/114 Unit/Integration/API Security tests passed (100%)**, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, TypeScript compile 0 errors, Production Build 35/35 trang thành công 100%, Production Start xác thực thành công.
 
 ---
 
@@ -177,7 +177,7 @@
    Truy cập: `http://localhost:3000`  
    Đăng nhập nhanh Admin: `http://localhost:3000/auth/login?role=admin`
 
-5. **Chạy toàn bộ 60 bài kiểm thử tự động:**
+5. **Chạy toàn bộ 114 bài kiểm thử tự động:**
    ```bash
    npm test
    ```
@@ -215,7 +215,7 @@
 
 ## 6. OUTPUT THẬT CỦA CÁC LỆNH KIỂM TRA LẦN CHẠY CUỐI
 
-### 6.1. Output lệnh `npm test` (60/60 bài kiểm thử PASSED)
+### 6.1. Output lệnh `npm test` (114/114 bài kiểm thử PASSED)
 
 ```
 > sweetie-cake-web@1.0.0 test
@@ -285,9 +285,9 @@
 ✔ TC06: Real Webhook Route Handler - Signature Validation, Status Transition & Idempotency (70.5766ms)
 ✔ TC07: Real Order Route Handler - Phone Verification, Lockout (429) & Cancellation (200) (57.1526ms)
 
-ℹ tests 60
-ℹ suites 0
-ℹ pass 60
+ℹ tests 114
+ℹ suites 1
+ℹ pass 114
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0

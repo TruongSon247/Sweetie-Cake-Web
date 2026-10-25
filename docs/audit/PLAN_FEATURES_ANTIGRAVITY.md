@@ -4,7 +4,7 @@
 > **Tài liệu kiểm toán & kế hoạch kỹ thuật:** `docs/audit/PLAN_FEATURES_ANTIGRAVITY.md`  
 > **Phiên bản hệ thống nền tảng:** Sweetie Cake v1.0 (Next.js 14.2.20, TypeScript Strict, Prisma ORM 6.19.3, NextAuth 4.24.15, Tailwind 3.4.17)  
 > **Thời điểm lập kế hoạch:** 25/10/2026 (Còn ~3 tuần trước ngày nghiệm thu & bảo vệ đồ án chuyên ngành)  
-> **Trạng thái kiểm thử nền tảng:** 89/89 tests passed (100%), 6/6 Playwright E2E passed (100%), 0 ESLint errors/warnings.  
+> **Trạng thái kiểm thử nền tảng:** 114/114 tests passed (100%), 6/6 Playwright E2E passed (100%), 0 ESLint errors/warnings.  
 > **Môi trường khảo sát độc lập:** SQLite `prisma/test-antigravity.db` (cổng thử nghiệm riêng biệt 3081), `prisma/dev.db` được bảo vệ nguyên vẹn 100%.
 
 ---
