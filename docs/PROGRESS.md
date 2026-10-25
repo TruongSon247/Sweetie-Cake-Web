@@ -2,8 +2,8 @@
 ## HỆ THỐNG THƯƠNG MẠI ĐIỆN TỬ SWEETIE CAKE
 
 > **Thời điểm cập nhật:** 25/10/2026<br>
-> **Trạng thái tổng thể:** **Hoàn thành 100% Giai đoạn Nâng cấp Tính năng Toàn diện (Feature Upgrade)** trên nhánh `feat/feature-upgrade` gồm 4 tính năng cốt lõi: (1) Dashboard phân tích doanh thu chuẩn kế toán (chỉ tính đơn PAID, loại bỏ CANCELLED/REFUNDED, múi giờ Asia/Ho_Chi_Minh, Pure SVG tối ưu, table fallback hỗ trợ trợ năng); (2) Xuất báo cáo CSV bảo mật (UTF-8 BOM, CRLF, phòng thủ Formula Injection loại trừ cả whitespace/tab/CR đầu ô, loại bỏ 100% PII SĐT/email/địa chỉ/ghi chú); (3) Cảnh báo tồn kho thấp chế độ chỉ đọc (ngưỡng $\le 5$, bấm tên bánh cuộn tới hàng sản phẩm); (4) Mua lại đơn hàng 1-chạm (tính lại giá theo catalog hiện tại, khớp chính xác variant, không vượt tồn kho, mini timeline 5 chặng). Toàn bộ 4 tính năng **không thay đổi schema Prisma** và **không thêm API route mới**, bảo toàn trọn vẹn kiến trúc backend.<br>
-> **Chất lượng kiểm thử:** **114/114 Unit/Integration/API Security tests passed (100%)**, bổ sung bộ test độc lập `SEC-CUSTOMER-ISOLATION` cách ly tuyệt đối tài khoản khách hàng A/B, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, TypeScript compile 0 errors, Production Build 35/35 trang thành công 100%, Production Start xác thực thành công.
+> **Trạng thái tổng thể:** **Hoàn thành 100% Giai đoạn Nâng cấp Tính năng Toàn diện (Feature Upgrade)** trên nhánh `feat/feature-upgrade` gồm 4 tính năng cốt lõi: (1) Dashboard phân tích doanh thu chuẩn kế toán (chỉ tính đơn PAID, loại bỏ CANCELLED/REFUNDED, múi giờ Asia/Ho_Chi_Minh, Pure SVG tối ưu, table fallback hỗ trợ trợ năng); (2) Xuất báo cáo CSV bảo mật (UTF-8 BOM, CRLF, phòng thủ Formula Injection loại trừ cả whitespace/tab/CR đầu ô, loại bỏ 100% PII SĐT/email/địa chỉ/ghi chú); (3) Cảnh báo tồn kho thấp chế độ chỉ đọc (ngưỡng $\le 5$, bấm tên bánh cuộn tới hàng sản phẩm); (4) Mua lại đơn hàng 1-chạm (tính lại giá theo catalog hiện tại, khớp chính xác variant, không vượt tồn kho, mini timeline 5 chặng). Toàn bộ 4 tính năng **không thay đổi schema Prisma** và **không thêm API route mới**; đồng thời tuyến API `GET /api/orders/[id]` được cứng hóa bằng bộ lọc Allowlist (`toUnverifiedOrderPreview`) triệt tiêu hoàn toàn rò rỉ email/userId, bảo toàn trọn vẹn kiến trúc backend.<br>
+> **Chất lượng kiểm thử:** **122/122 Unit/Integration/API Security tests passed (100%)**, bổ sung bộ test độc lập `SEC-CUSTOMER-ISOLATION` cách ly tuyệt đối tài khoản khách hàng A/B, kiểm thử bộ lọc Allowlist `toUnverifiedOrderPreview` và cơ chế giải quyết IP `getClientIp`, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, TypeScript compile 0 errors, Production Build 35/35 trang thành công 100%, Production Start xác thực thành công.
 
 ---
 
@@ -218,7 +218,7 @@
    Truy cập: `http://localhost:3000`  
    Đăng nhập nhanh Admin: `http://localhost:3000/auth/login?role=admin`
 
-5. **Chạy toàn bộ 114 bài kiểm thử tự động:**
+5. **Chạy toàn bộ 122 bài kiểm thử tự động:**
    ```bash
    npm test
    ```
@@ -256,7 +256,7 @@
 
 ## 6. OUTPUT THẬT CỦA CÁC LỆNH KIỂM TRA LẦN CHẠY CUỐI
 
-### 6.1. Output lệnh `npm test` (114/114 bài kiểm thử PASSED)
+### 6.1. Output lệnh `npm test` (122/122 bài kiểm thử PASSED)
 
 ```
 > sweetie-cake-web@1.0.0 test

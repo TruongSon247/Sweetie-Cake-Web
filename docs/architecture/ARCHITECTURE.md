@@ -42,7 +42,7 @@ Toàn bộ phiên bản được trích xuất trực tiếp từ [package.json]
 | **Gộp & Xử lý class CSS** | `clsx`, `tailwind-merge` | `2.1.1`, `2.5.4` | Xử lý điều kiện class name linh hoạt |
 | **Bộ Icon đồ họa** | `lucide-react` | **0.475.0** | Hệ thống icon hiện đại, nhất quán |
 | **Hiệu ứng chúc mừng** | `canvas-confetti` | **1.9.4** | Hiệu ứng pháo hoa khi đặt hàng thành công |
-| **Runtime Test Runner** | `tsx` / Node.js test | **4.23.15** | Chạy 114 bài kiểm thử tích hợp và bảo mật qua `node:test` |
+| **Runtime Test Runner** | `tsx` / Node.js test | **4.23.15** | Chạy 122 bài kiểm thử tích hợp và bảo mật qua `node:test` |
 | **Kiểm thử E2E Trình duyệt**| `@playwright/test` | **1.64.1** | Tự động hóa kiểm thử trình duyệt Chrome đa luồng |
 | **Linter mã nguồn** | `eslint`, `eslint-config-next` | `8.57.0`, `14.2.20` | Rà soát tiêu chuẩn code và Next.js best practices |
 
@@ -695,10 +695,12 @@ Dự án sở hữu hệ sinh thái kiểm thử khép kín, phân tách hoàn t
 - **Không sao chép database phát triển:** File [tests/helpers/setup-test-db.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/helpers/setup-test-db.mjs) khởi tạo CSDL `prisma/test.db` mới toanh từ `prisma/schema.prisma` và nạp fixture giả lập. Tuyệt đối không sao chép từ `dev.db` hay `dev.backup.db` nhằm loại trừ nguy cơ rò rỉ dữ liệu cá nhân (PII).
 - **Safety Guard Checksum:** Script điều phối [tests/helpers/run-tests.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/helpers/run-tests.mjs) tính mã băm SHA-256 của `prisma/dev.db` trước khi chạy. Nếu phát hiện `dev.db` bị thay đổi dù chỉ 1 byte, tiến trình kiểm thử sẽ lập tức báo lỗi nghiêm trọng và dừng lại.
 
-### 9.2. Phân Bổ Các Bộ Kiểm Thử (114 Unit/Integration + 6 E2E Tests)
-1. **Kiểm thử Đơn vị & Tích hợp API (114 Tests):**
+### 9.2. Phân Bổ Các Bộ Kiểm Thử (122 Unit/Integration + 6 E2E Tests)
+1. **Kiểm thử Đơn vị & Tích hợp API (122 Tests):**
    - Chạy lệnh: `npm test` (sử dụng Node.js test runner `--test-concurrency=1` để tránh tranh chấp SQLite lock).
    - [tests/api-security.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/api-security.test.mjs): Bao phủ ma trận RBAC trên 25 route, kiểm tra fail-closed, zero side-effects và cách ly khách hàng A/B.
+   - [tests/order-sanitizer.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/order-sanitizer.test.mjs): Kiểm thử bộ lọc Allowlist xem trước đơn hàng (`toUnverifiedOrderPreview`), che họ tên và SĐT, gán rỗng `customerEmail`, ẩn hoàn toàn `userId` và dữ liệu nhạy cảm.
+   - [tests/rate-limiter.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/rate-limiter.test.mjs): Kiểm thử cơ chế giải quyết IP an toàn (`getClientIp`), ưu tiên `CF-Connecting-IP`, phần tử cuối `X-Forwarded-For` chống IP spoofing, `X-Real-IP`, và fallback `127.0.0.1`.
    - [tests/admin-metrics.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/admin-metrics.test.mjs): Kiểm tra doanh thu thực tế (chỉ tính PAID, loại bỏ CANCELLED/REFUNDED, ranh giới ngày Asia/Ho_Chi_Minh).
    - [tests/csv-export.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/csv-export.test.mjs): Kiểm tra xuất CSV an toàn với BOM UTF-8, CRLF, phòng thủ formula injection và loại trừ PII.
    - [tests/stock-alerts.test.mjs](file:///s:/VSCode/Sweetie%20Cake%20Web/tests/stock-alerts.test.mjs): Kiểm tra cảnh báo tồn kho thấp $\le 5$, sắp xếp tăng dần và loại trừ sản phẩm ngừng bán.
@@ -898,5 +900,5 @@ Hệ thống shadow tùy chỉnh tạo chiều sâu tự nhiên với sắc thá
 ### 13.5. Kiểm Thử Cách Ly Khách Hàng A/B & Phòng Tuyến PII (Customer A/B Isolation)
 - **Vị trí mã nguồn:** `tests/api-security.test.mjs` (`SEC-CUSTOMER-ISOLATION`)
 - **Cách ly danh sách đơn (`GET /api/orders`):** Khách hàng A chỉ nhận được danh sách đơn hàng thuộc sở hữu của mình (`userId` hoặc `customerEmail` khớp phiên đăng nhập). Đơn hàng của Khách hàng B hoàn toàn vô hình đối với Khách hàng A.
-- **Mặt nạ hóa PII khi truy cập chéo (`GET /api/orders/[id]`):** Nếu Khách A cố tình nhập ID đơn của Khách B qua URL trực tiếp, server trả về `isVerified: false` và che mờ toàn bộ thông tin nhạy cảm (SĐT `0987***321`, địa chỉ `Đã ẩn để bảo mật`). Khi chưa xác minh SĐT, API trả nội dung đơn nhưng che PII; mã đơn dạng SW-xxxxxx có không gian khoảng 10^6 giá trị nên nội dung đơn có thể bị dò nếu không có giới hạn tần suất; đã biết và ghi nhận: giới hạn tần suất theo IP đọc IP từ header `X-Forwarded-For` (phần tử đầu) nên có thể bị giả mạo khi hệ thống mở ra Internet; lớp chặn thật sự cho SĐT là khóa theo mã đơn (5 lần sai thì khóa 15 phút) không phụ thuộc IP; đã biết và sẽ cứng hóa ở bước riêng.
-- **Khóa tạm chống dò quét (Rate-Limit Lockout):** Lớp chặn thật sự bảo vệ số điện thoại là cơ chế khóa theo mã đơn (nhập sai SĐT quá 5 lần trên một đơn sẽ bị từ chối với mã `429 Too Many Requests` và khóa tra cứu đơn hàng đó trong 15 phút) hoàn toàn không phụ thuộc IP. Tuyến tra cứu có thêm IP rate limiter (60 req/phút/IP) trong bộ nhớ, nhưng do trích xuất IP từ phần tử đầu `X-Forwarded-For` nên có thể bị giả mạo nếu client tự gửi header này khi chưa qua proxy tin cậy.
+- **Mặt nạ hóa PII khi truy cập chéo bằng Allowlist (`GET /api/orders/[id]`):** Tuyến API tra cứu chi tiết đơn hàng áp dụng cơ chế Allowlist nghiêm ngặt (`toUnverifiedOrderPreview`) ở nhánh chưa xác minh SĐT: `customerEmail` gán rỗng `""`, `userId` hoàn toàn bị loại bỏ (`undefined`), `ward/district/city` gán rỗng `""`, `address` hiển thị chuỗi che `Đã ẩn để bảo mật`, `notes` gán `null`. Điều này đảm bảo dù model `Order` có mở rộng thêm bất kỳ trường nào trong tương lai cũng không thể bị rò rỉ tự động (Fail-Closed).
+- **Cơ chế phân giải IP an toàn (`getClientIp`) & Khóa tạm chống brute-force:** Hàm `getClientIp` trong `src/lib/rate-limiter.ts` ưu tiên `CF-Connecting-IP` (tin cậy sau Cloudflare Tunnel), kế đến là phần tử cuối cùng (bên phải nhất) của `X-Forwarded-For` do proxy gần nhất gắn vào, kế đến `X-Real-IP`, và fallback `127.0.0.1`. Lớp chặn thật sự bảo vệ số điện thoại là cơ chế khóa theo mã đơn (`checkOrderPhoneLockout`, 5 lần sai khóa 15 phút) độc lập với IP.

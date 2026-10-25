@@ -7,7 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.19.3-teal?logo=prisma)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-sky?logo=tailwind-css)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Automated_Tests-114_Passing-success)]()
+[![Tests](https://img.shields.io/badge/Automated_Tests-122_Passing-success)]()
 [![E2E Tests](https://img.shields.io/badge/Playwright_E2E-6_Passing-success)]()
 [![Code Quality](https://img.shields.io/badge/ESLint-0_Warnings-brightgreen)]()
 
@@ -88,7 +88,7 @@ Giao diện của Sweetie Cake Web được chuẩn hóa toàn diện theo phong
 ### 2.3. Các Tính Năng Nâng Cấp Vừa Hoàn Thành (Upgraded Feature Set)
 
 > [!NOTE]
-> **Đặc tả kiến trúc:** Toàn bộ 4 tính năng nâng cấp bên dưới **không thay đổi cấu trúc Prisma schema** (`prisma/schema.prisma`) và **không thêm API route mới**, bảo toàn nguyên vẹn 100% tính ổn định của hệ thống backend cốt lõi.
+> **Đặc tả kiến trúc:** Toàn bộ 4 tính năng nâng cấp bên dưới **không thay đổi cấu trúc Prisma schema** (`prisma/schema.prisma`) và **không thêm API route mới**; đồng thời tuyến API hiện hữu `GET /api/orders/[id]` được cứng hóa bằng cơ chế Allowlist (`toUnverifiedOrderPreview`) loại bỏ 100% nguy cơ lộ email và userId, bảo toàn tính ổn định và an ninh của hệ thống backend.
 
 1. **Dashboard Phân Tích Doanh Thu Thực Tế (Revenue & Order Analytics):**
    - **Định nghĩa doanh thu chuẩn:** Doanh thu thực tế chỉ tính từ các đơn hàng có trạng thái thanh toán `PAID` và loại trừ hoàn toàn các đơn bị hủy (`CANCELLED`) hoặc hoàn tiền (`REFUNDED`). Đơn hàng chưa thanh toán (`UNPAID`) tuyệt đối không tính vào doanh thu.
@@ -182,7 +182,7 @@ graph TD
 - Google Rich Results: Dữ liệu có cấu trúc JSON-LD chuẩn `Bakery` và `Product`.
 - Tường lửa HTTP Security Headers: `Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`.
 - Che số điện thoại nhạy cảm (`maskPhoneNumber`) bảo vệ danh tính khách hàng.
-- Bộ 114 kiểm thử tự động (Unit & Integration) đạt tỷ lệ vượt qua 100%.
+- Bộ 122 kiểm thử tự động (Unit & Integration) đạt tỷ lệ vượt qua 100%.
 
 ---
 
@@ -299,12 +299,14 @@ Truy cập ứng dụng tại: `http://localhost:3000`
 
 ## 7. Kiểm Thử Tự Động & Đảm Bảo Chất Lượng (QA)
 
-### Chạy toàn bộ 114 Unit, Integration & API Security Tests:
+### Chạy toàn bộ 122 Unit, Integration & API Security Tests:
 ```bash
 npm test
 ```
 *Bao gồm các test suites độc lập:*
 - `tests/api-security.test.mjs`: Kiểm thử phân quyền RBAC Admin, fail-closed 25 API routes, Guest chat possession token & header priority (`x-chat-token`, `Authorization: Bearer`), Soft delete bảo toàn OrderItem, đồng bộ Coupon SQLite, chống Race Condition tồn kho, cách ly dữ liệu và phân quyền giữa các tài khoản khách hàng (Customer A/B isolation).
+- `tests/order-sanitizer.test.mjs`: Kiểm thử bộ lọc Allowlist xem trước đơn hàng (`toUnverifiedOrderPreview`), che họ tên và SĐT, gán rỗng `customerEmail`, ẩn hoàn toàn `userId` và dữ liệu nhạy cảm.
+- `tests/rate-limiter.test.mjs`: Kiểm thử cơ chế giải quyết IP an toàn (`getClientIp`), ưu tiên `CF-Connecting-IP`, phần tử cuối `X-Forwarded-For` chống IP spoofing, `X-Real-IP`, và fallback `127.0.0.1`.
 - `tests/admin-metrics.test.mjs`: Kiểm thử công cụ tính toán doanh thu thực tế (chỉ tính đơn PAID, loại bỏ CANCELLED/REFUNDED, ranh giới ngày theo múi giờ Asia/Ho_Chi_Minh, top 5 bánh bán chạy).
 - `tests/csv-export.test.mjs`: Kiểm thử xuất file CSV bảo mật (UTF-8 BOM, CRLF, phòng thủ Formula Injection kể cả khoảng trắng/tab/CR đầu ô, loại trừ hoàn toàn PII nhạy cảm).
 - `tests/stock-alerts.test.mjs`: Kiểm thử bộ lọc cảnh báo tồn kho thấp (ngưỡng 5, sắp xếp tăng dần, loại trừ sản phẩm ngừng bán).
@@ -316,12 +318,12 @@ npm test
 - `tests/ai-eval.test.mjs`: Bộ đánh giá chất lượng phản hồi AI, chống Jailbreak, tư vấn kích thước & hương vị.
 - `tests/business-logic.test.mjs`: Kiểm thử quy tắc kinh doanh, tính phí giao hàng xe lạnh, format tiền tệ VND, xác thực mật khẩu quản trị viên an toàn.
 
-*Kết quả:* **114/114 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
+*Kết quả:* **122/122 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
 
 ### Kiểm Thử Cách Ly Khách Hàng A/B & Bảo Mật PII (Customer A/B Isolation Testing):
 Hệ thống tích hợp kịch bản kiểm thử độc lập (`SEC-CUSTOMER-ISOLATION` trong `tests/api-security.test.mjs`) xác thực sự cách ly tuyệt đối giữa các tài khoản khách hàng:
 - **Truy vấn danh sách đơn (`GET /api/orders`):** Khách hàng A chỉ nhận được danh sách đơn hàng thuộc sở hữu của tài khoản A (`userId` hoặc `customerEmail` khớp với phiên). Đơn hàng của Khách hàng B hoàn toàn vô hình đối với Khách A.
-- **Xem chi tiết đơn hàng (`GET /api/orders/[id]`):** Nếu Khách A cố tình nhập ID đơn của Khách B qua URL trực tiếp, server trả về `isVerified: false` và mặt nạ hóa toàn bộ PII (số điện thoại hiển thị `0987***321`, địa chỉ hiển thị `Đã ẩn để bảo mật`). Khi chưa xác minh SĐT, API trả nội dung đơn nhưng che PII; mã đơn dạng SW-xxxxxx có không gian khoảng 10^6 giá trị nên nội dung đơn có thể bị dò nếu không có giới hạn tần suất; đã biết và ghi nhận: giới hạn tần suất theo IP hiện đọc IP từ header `X-Forwarded-For` (lấy phần tử đầu) nên có thể bị giả mạo khi hệ thống mở ra Internet; lớp chặn thật sự cho SĐT là khóa theo mã đơn (5 lần sai thì khóa 15 phút) không phụ thuộc IP; hạn chế của rate limit IP đã được ghi nhận và sẽ cứng hóa ở bước riêng.
+- **Xem chi tiết đơn hàng (`GET /api/orders/[id]`):** Nếu Khách A cố tình nhập ID đơn của Khách B qua URL trực tiếp, server trả về `isVerified: false` và lọc qua cơ chế Allowlist nghiêm ngặt (`toUnverifiedOrderPreview`): `customerEmail` được gán chuỗi rỗng `""` (không lộ email), `userId` hoàn toàn bị loại bỏ (`undefined`), `customerPhone` che `0987***222`, `address` là chuỗi che cố định `Đã ẩn để bảo mật (Vui lòng nhập SĐT để mở khoá)`, `ward/district/city` là chuỗi rỗng `""`, `notes` là `null`. Khi chưa xác minh SĐT, preview chỉ trả các thông tin cho phép hiển thị đơn; giới hạn tần suất theo IP (`getClientIp`) được tăng cường ưu tiên `CF-Connecting-IP` và phần tử cuối của `X-Forwarded-For`; lớp chặn thật sự cho SĐT là khóa theo mã đơn (5 lần sai khóa 15 phút) không phụ thuộc IP.
 - **Phòng thủ chống dò quét số điện thoại (Lớp chặn thật sự):** Nếu người lạ cố tình đoán số điện thoại để mở khóa thông tin đơn, hệ thống từ chối ngay với mã `403 Forbidden` và khóa đơn hàng (`429 Too Many Requests`) sau 5 lần đoán sai liên tiếp theo mã đơn, hoàn toàn không phụ thuộc IP.
 - **Mua lại đơn hàng:** Khách A không thể thấy đơn của Khách B trên `/account/orders`, đảm bảo không thể kích hoạt hành vi mua lại đơn của người khác.
 
