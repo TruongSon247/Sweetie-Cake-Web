@@ -3,8 +3,10 @@
  * 
  * Security & Data Invariants:
  * 1. UTF-8 with BOM (\uFEFF) for native Excel support with Vietnamese diacritics.
- * 2. Formula Injection Defense: If any cell value starts with '=', '+', '-', or '@',
- *    prepend a single quote (') so spreadsheet engines treat it strictly as literal text.
+ * 2. Formula Injection Defense: Kiểm tra ký tự bắt đầu bằng '=', '+', '-', hoặc '@'
+ *    SAU KHI đã bỏ qua khoảng trắng, ký tự điều khiển (tab, CR, LF) và khoảng trắng Unicode
+ *    ở đầu ô. Khi phát hiện ký tự nguy hiểm, tiền tố dấu nháy đơn (') được gắn trực tiếp vào
+ *    giá trị gốc để ứng dụng bảng tính (Excel/Calc) xử lý chuỗi dưới dạng văn bản thuần.
  * 3. Privacy / PII Defense: không chứa SĐT, email, địa chỉ, ghi chú; có cột tên khách
  *    (order.customer?.fullName || "Khách vãng lai").
  * 4. RFC 4180 Compliance: Double quotes are escaped with double quotes (""), and
