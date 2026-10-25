@@ -117,12 +117,12 @@ export function evaluateReorderItem(
         productName: product.name,
         variantName: vName,
         reason: "OUT_OF_STOCK",
-        reasonMessage: `Bánh "${product.name}" chỉ còn ${currentStock} cái (không đủ số lượng ${qty} cái bạn đặt).`,
+        reasonMessage: `Bánh "${product.name}" chỉ còn ${currentStock} cái trong kho (không đủ số lượng ${qty} cái của đơn cũ).`,
       },
     };
   }
 
-  // 4. Locate variant
+  // 4. Locate variant (STRICT: match by variant ID or variant name; NO automatic single-variant fallback)
   const variants = Array.isArray(product.variants) ? product.variants : [];
   const selectedVariantId = item.customization?.selectedVariantId;
 
@@ -131,11 +131,6 @@ export function evaluateReorderItem(
     matchedVariant = variants.find(
       (v) => v.name.toLowerCase() === vName.toLowerCase()
     );
-  }
-
-  // Fallback to default/first variant if only 1 variant exists
-  if (!matchedVariant && variants.length === 1) {
-    matchedVariant = variants[0];
   }
 
   if (!matchedVariant) {

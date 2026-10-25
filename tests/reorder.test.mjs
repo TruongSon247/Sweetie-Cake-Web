@@ -109,6 +109,63 @@ test("Reorder - Missing or discontinued variant is skipped with VARIANT_NOT_FOUN
   assert.ok(res.skipped?.reasonMessage.includes("không còn phục vụ"));
 });
 
+test("Reorder - Single remaining variant with different name/ID is strictly skipped (no silent fallback)", () => {
+  // Product has exactly 1 variant named "Size 24cm (Gia đình)"
+  const catalogWithSingleVariant = [
+    {
+      id: "prod-single-size",
+      name: "Chiffon Hoàng Gia",
+      slug: "chiffon-hoang-gia",
+      basePrice: 300000,
+      stock: 5,
+      isActive: true,
+      variants: [
+        { id: "var-24cm-only", name: "Size 24cm (Gia đình)", priceDelta: 50000 },
+      ],
+    },
+  ];
+
+  // Old order requested "Size 16cm (Cá nhân)" -> Must NOT silently select the 24cm variant!
+  const itemOldDiffVariant = {
+    productId: "prod-single-size",
+    productName: "Chiffon Hoàng Gia",
+    variantName: "Size 16cm (Cá nhân)",
+    quantity: 1,
+    customization: {
+      selectedVariantId: "var-old-16cm",
+    },
+  };
+
+  const resDiff = evaluateReorderItem(itemOldDiffVariant, catalogWithSingleVariant);
+  assert.strictEqual(resDiff.canReorder, false, "Must skip item when old variant does not match the single variant");
+  assert.strictEqual(resDiff.skipped?.reason, "VARIANT_NOT_FOUND");
+  assert.ok(resDiff.skipped?.reasonMessage.includes("không còn phục vụ"));
+
+  // Same product, but matching by variant name -> Should succeed
+  const itemMatchingByName = {
+    productId: "prod-single-size",
+    productName: "Chiffon Hoàng Gia",
+    variantName: "Size 24cm (Gia đình)",
+    quantity: 1,
+  };
+  const resMatchingByName = evaluateReorderItem(itemMatchingByName, catalogWithSingleVariant);
+  assert.strictEqual(resMatchingByName.canReorder, true);
+  assert.strictEqual(resMatchingByName.plan?.variant.id, "var-24cm-only");
+
+  // Same product, matching by variant ID -> Should succeed
+  const itemMatchingById = {
+    productId: "prod-single-size",
+    productName: "Chiffon Hoàng Gia",
+    quantity: 1,
+    customization: {
+      selectedVariantId: "var-24cm-only",
+    },
+  };
+  const resMatchingById = evaluateReorderItem(itemMatchingById, catalogWithSingleVariant);
+  assert.strictEqual(resMatchingById.canReorder, true);
+  assert.strictEqual(resMatchingById.plan?.variant.name, "Size 24cm (Gia đình)");
+});
+
 test("Reorder - Recalculates price fresh from current catalog (ignores old snapshot price)", () => {
   const oldSnapshotPrice = 250000; // Old discounted / past price
   const item = {
