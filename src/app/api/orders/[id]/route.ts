@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { toUnverifiedOrderPreview } from "@/lib/order-sanitizer";
 import {
   getClientIp,
   checkIpRateLimit,
@@ -126,28 +127,12 @@ export async function GET(
       );
     }
 
-    // Masked details for guest preview without phone verification
-    const maskedPhone =
-      order.customerPhone.slice(0, 4) +
-      "***" +
-      order.customerPhone.slice(-3);
-    const maskedAddress = "Đã ẩn để bảo mật (Vui lòng nhập SĐT để mở khoá)";
-    const maskedName =
-      order.customerName.split(" ")[0] +
-      " " +
-      "*".repeat(Math.max(3, order.customerName.length - 4));
-
+    // Strict allowlist preview for guest without phone verification
     return NextResponse.json({
       success: true,
       isVerified: false,
       requiresPhoneVerification: true,
-      data: {
-        ...order,
-        customerName: maskedName,
-        customerPhone: maskedPhone,
-        address: maskedAddress,
-        notes: null,
-      },
+      data: toUnverifiedOrderPreview(order),
     });
   } catch (error) {
     console.error("GET /api/orders/[id] error:", error);

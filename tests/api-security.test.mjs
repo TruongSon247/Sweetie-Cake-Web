@@ -1431,6 +1431,22 @@ test("SEC-CUSTOMER-ISOLATION: Customer A cannot view or access Customer B's orde
     // tên bị che
     assert.notEqual(dataDetailA.data.customerName, "Khách Hàng B", "Customer name must not be full");
     assert.ok(dataDetailA.data.customerName.includes("***"), "Customer name must be masked");
+    // Allowlist & PII omission checks (Customer Email must be empty string, userId strictly undefined)
+    assert.strictEqual(dataDetailA.data.customerEmail, "", "customerEmail must be empty string in unverified preview");
+    assert.strictEqual(dataDetailA.data.userId, undefined, "userId must be strictly undefined in unverified preview");
+    assert.strictEqual(dataDetailA.data.ward, "", "ward must be empty string in unverified preview");
+    assert.strictEqual(dataDetailA.data.district, "", "district must be empty string in unverified preview");
+    assert.strictEqual(dataDetailA.data.city, "", "city must be empty string in unverified preview");
+
+    // Keys must strictly match 22 allowlisted keys
+    const expectedAllowlistKeys = [
+      "address", "city", "couponCode", "createdAt", "customerEmail",
+      "customerName", "customerPhone", "deliveryDate", "deliveryFee",
+      "deliveryTimeSlot", "discountAmount", "district", "id", "items",
+      "notes", "paymentMethod", "paymentStatus", "status", "statusHistory",
+      "subtotal", "totalAmount", "ward"
+    ].sort();
+    assert.deepStrictEqual(Object.keys(dataDetailA.data).sort(), expectedAllowlistKeys, "Keys returned must strictly match allowlist");
 
     // 2c. Customer A attempts to guess wrong phone number -> 403 Forbidden
     const reqWrongPhone = new NextRequest(`http://localhost:3000/api/orders/${orderBId}?phone=0909999999`);
