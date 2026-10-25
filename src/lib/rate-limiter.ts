@@ -23,17 +23,43 @@ const DEFAULT_RATE_WINDOW_MS = 60 * 1000; // 1 minute
 const DEFAULT_MAX_REQUESTS = 40; // 40 requests per minute per IP
 
 /**
- * Extract client IP from NextRequest headers safely
+ * Extract client IP from NextRequest headers safely.
+ *
+ * IP Resolution Priority:
+ * 1. cf-connecting-ip: Đáng tin cậy nhất khi đứng sau Cloudflare Tunnel (Cloudflare xác thực và gán IP kết nối thực tế).
+ * 2. x-forwarded-for: Lấy phần tử CUỐI CÙNG (bên phải nhất). Reverse proxy hợp lệ sẽ nối IP của hop gần nhất vào cuối chuỗi,
+ *    giúp chống lại việc client tự ý giả mạo tiền tố X-Forwarded-For ban đầu.
+ * 3. x-real-ip: Header đơn do một số reverse proxy / load balancer thiết lập.
+ * 4. Fallback "127.0.0.1" khi không có header (môi trường phát triển cục bộ / direct access).
+ *
+ * Lưu ý an ninh:
+ * - cf-connecting-ip chỉ thực sự đáng tin cậy khi hệ thống đứng sau Cloudflare (Tunnel/WAF).
+ * - Khi chạy trực tiếp không có proxy/WAF phía trước, các header này có thể tự đặt từ client,
+ *   tuy nhiên ở chế độ đó chỉ người dùng trong mạng nội bộ/cục bộ mới truy cập được.
  */
 export function getClientIp(req: { headers: { get: (name: string) => string | null } }): string {
+  // 1. Cloudflare connecting IP (trusted behind Cloudflare tunnel)
+  const cfIp = req.headers.get("cf-connecting-ip");
+  if (cfIp && cfIp.trim()) {
+    return cfIp.trim();
+  }
+
+  // 2. Rightmost element of X-Forwarded-For (appended by closest upstream proxy)
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
-    return forwarded.split(",")[0].trim();
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
   }
+
+  // 3. X-Real-IP fallback
   const realIp = req.headers.get("x-real-ip");
-  if (realIp) {
+  if (realIp && realIp.trim()) {
     return realIp.trim();
   }
+
+  // 4. Default for direct/local access
   return "127.0.0.1";
 }
 
