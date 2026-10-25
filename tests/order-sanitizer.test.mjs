@@ -61,6 +61,7 @@ test("Order Sanitizer - toUnverifiedOrderPreview strictly limits keys to allowli
         totalPrice: 450000,
         customization: JSON.stringify({ sweetness: "70%" }),
         internalCost: 200000, // Should NOT be in unverified item
+        secretChefNote: "làm gấp", // Extra garbage key
       },
     ],
   };
@@ -112,10 +113,25 @@ test("Order Sanitizer - toUnverifiedOrderPreview strictly limits keys to allowli
   assert.equal(preview.customerName, "Nguyễn *******");
   assert.equal(preview.customerPhone, "0987***321");
 
-  // 4. Items sanitization
+  // 4. Items sanitization & exact allowlist keys
   assert.equal(preview.items.length, 1);
   const item = preview.items[0];
-  assert.strictEqual(item.internalCost, undefined);
+
+  const expectedItemKeys = [
+    "customization",
+    "id",
+    "productId",
+    "productImage",
+    "productName",
+    "quantity",
+    "totalPrice",
+    "unitPrice",
+    "variantName",
+  ].sort();
+  assert.deepStrictEqual(Object.keys(item).sort(), expectedItemKeys, "Item keys must strictly match allowlist");
+  assert.strictEqual(item.orderId, undefined, "orderId must be stripped from item");
+  assert.strictEqual(item.internalCost, undefined, "internalCost must be stripped from item");
+  assert.strictEqual(item.secretChefNote, undefined, "secretChefNote must be stripped from item");
   assert.strictEqual(item.productName, "Bánh Kem Dâu Chantilly");
   assert.strictEqual(item.quantity, 1);
   assert.strictEqual(item.totalPrice, 450000);
