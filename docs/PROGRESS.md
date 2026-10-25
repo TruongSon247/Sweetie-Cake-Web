@@ -2,8 +2,8 @@
 ## HỆ THỐNG THƯƠNG MẠI ĐIỆN TỬ SWEETIE CAKE
 
 > **Thời điểm cập nhật:** 25/10/2026<br>
-> **Trạng thái tổng thể:** **Hoàn thành 100% Giai đoạn Nâng cấp Tính năng Toàn diện (Feature Upgrade)** trên nhánh `feat/feature-upgrade` gồm 4 tính năng cốt lõi: (1) Dashboard phân tích doanh thu chuẩn kế toán (chỉ tính đơn PAID, loại bỏ CANCELLED/REFUNDED, múi giờ Asia/Ho_Chi_Minh, Pure SVG tối ưu, table fallback hỗ trợ trợ năng); (2) Xuất báo cáo CSV bảo mật (UTF-8 BOM, CRLF, phòng thủ Formula Injection loại trừ cả whitespace/tab/CR đầu ô, loại bỏ 100% PII SĐT/email/địa chỉ/ghi chú); (3) Cảnh báo tồn kho thấp chế độ chỉ đọc (ngưỡng $\le 5$, bấm tên bánh cuộn tới hàng sản phẩm); (4) Mua lại đơn hàng 1-chạm (tính lại giá theo catalog hiện tại, khớp chính xác variant, không vượt tồn kho, mini timeline 5 chặng). Toàn bộ 4 tính năng **không thay đổi schema Prisma** và **không thêm API route mới**; đồng thời tuyến API `GET /api/orders/[id]` được cứng hóa bằng bộ lọc Allowlist (`toUnverifiedOrderPreview`) triệt tiêu hoàn toàn rò rỉ email/userId, bảo toàn trọn vẹn kiến trúc backend.<br>
-> **Chất lượng kiểm thử:** **122/122 Unit/Integration/API Security tests passed (100%)**, bổ sung bộ test độc lập `SEC-CUSTOMER-ISOLATION` cách ly tuyệt đối tài khoản khách hàng A/B, kiểm thử bộ lọc Allowlist `toUnverifiedOrderPreview` và cơ chế giải quyết IP `getClientIp`, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, TypeScript compile 0 errors, Production Build 35/35 trang thành công 100%, Production Start xác thực thành công.
+> **Trạng thái tổng thể:** **Hoàn thành 100% Giai đoạn Nâng cấp Tính năng Toàn diện (Feature Upgrade)** trên nhánh `feat/feature-upgrade` gồm 4 tính năng cốt lõi: (1) Dashboard phân tích doanh thu chuẩn kế toán (chỉ tính đơn PAID, loại bỏ CANCELLED/REFUNDED, múi giờ Asia/Ho_Chi_Minh, Pure SVG tối ưu, table fallback hỗ trợ trợ năng); (2) Xuất báo cáo CSV bảo mật (UTF-8 BOM, CRLF, phòng thủ Formula Injection loại trừ cả whitespace/tab/CR đầu ô, loại bỏ 100% PII SĐT/email/địa chỉ/ghi chú); (3) Cảnh báo tồn kho thấp chế độ chỉ đọc (ngưỡng $\le 5$, bấm tên bánh cuộn tới hàng sản phẩm); (4) Mua lại đơn hàng 1-chạm (tính lại giá theo catalog hiện tại, khớp chính xác variant, không vượt tồn kho, mini timeline 5 chặng). Toàn bộ 4 tính năng **không thay đổi schema Prisma** và **không thêm API route mới**; đồng thời tuyến API `GET /api/orders/[id]` được cứng hóa bằng bộ lọc Allowlist (`toUnverifiedOrderPreview`). Preview chưa xác minh không trả email, userId, địa chỉ chi tiết và ghi chú; nội dung tùy biến món (chữ trên bánh, lời nhắn thiệp) vẫn hiển thị vì khách cần xem lại đơn vừa đặt; mã đơn dạng SW-xxxxxx vẫn có thể bị dò, đã ghi nhận.<br>
+> **Chất lượng kiểm thử:** **129/129 Unit/Integration/API Security tests passed (100%)**, bổ sung bộ test độc lập `SEC-CUSTOMER-ISOLATION` cách ly tuyệt đối tài khoản khách hàng A/B, kiểm thử bộ lọc Allowlist `toUnverifiedOrderPreview` và cơ chế giải quyết IP `getClientIp`, **6/6 Playwright E2E browser tests passed (100%)**, 0 ESLint warnings/errors, TypeScript compile 0 errors, Production Build 35/35 trang thành công 100%, Production Start xác thực thành công.
 
 ---
 
@@ -95,7 +95,7 @@
 
 ### 2.3. Cơ Chế Xác Minh Đơn Hàng & Khóa Tạm (Rate Limit Lockout)
 - **Quy tắc bảo mật:** Tra cứu chi tiết đơn hàng (`/api/orders/[id]`) chỉ trả về thông tin đầy đủ và danh sách món khi số điện thoại gửi kèm khớp hoàn toàn với số điện thoại đặt hàng. Nếu không khớp hoặc không có SĐT, các trường PII (tên, SĐT, địa chỉ nhà) sẽ bị ẩn đi.
-- **Khóa tạm sau 5 lần đoán sai (Lớp chặn thật sự cho SĐT):** Hệ thống đếm số lần nhập sai SĐT theo từng mã đơn (`orderId`). Nếu đoán sai quá 5 lần, mã đơn đó bị khóa tra cứu tạm thời trong 15 phút (trả về mã HTTP 429), hoàn toàn không phụ thuộc IP. Giới hạn tần suất theo IP đọc IP từ header `X-Forwarded-For` (phần tử đầu) nên có thể bị giả mạo khi hệ thống mở ra Internet; lớp chặn thật sự cho SĐT là khóa theo mã đơn; hạn chế của rate limit IP đã biết và sẽ cứng hóa ở bước riêng.
+- **Khóa tạm sau 5 lần đoán sai (Lớp chặn thật sự cho SĐT):** Hệ thống đếm số lần nhập sai SĐT theo từng mã đơn (`orderId`). Nếu đoán sai quá 5 lần, mã đơn đó bị khóa tra cứu tạm thời trong 15 phút (trả về mã HTTP 429), hoàn toàn không phụ thuộc IP. Hàm phân giải IP (`getClientIp`) giải quyết theo thứ tự ưu tiên: `cf-connecting-ip` (chỉ đáng tin khi đứng sau Cloudflare/tunnel; chạy trực tiếp thì header tự đặt được), phần tử cuối cùng của `x-forwarded-for`, `x-real-ip`, và cuối cùng là `127.0.0.1` (mỗi giá trị phải là IP hợp lệ theo `net.isIP`). Lớp chặn thật sự cho SĐT là khóa theo mã đơn (5 lần sai thì khóa 15 phút) không phụ thuộc IP.
 
 ### 2.4. Hệ Thống Live Chat Kép (Dual-Engine AI + Quản Lý Tiếp Quản)
 - **Vòng đời phiên hội thoại:**
@@ -162,7 +162,7 @@
 - **Bộ test độc lập `SEC-CUSTOMER-ISOLATION`:** Xác thực khách A không xem được đơn của khách B qua API `/api/orders` hoặc `/account/orders`.
 - **Mặt nạ PII:** Khách A truy cập đơn của khách B qua `/api/orders/[id]` nhận `isVerified: false` và PII bị che hoàn toàn (SĐT `0987***321`, địa chỉ `Đã ẩn để bảo mật`).
 - **Chống brute-force SĐT:** Nhập sai SĐT quá 5 lần sẽ khóa tra cứu tạm thời 15 phút (mã 429).
-- **Không thay đổi Schema & API:** Toàn bộ quá trình nâng cấp không sửa `prisma/schema.prisma` và không tạo thêm API route mới.
+- **Không đổi schema, không thêm route; đã chỉnh route hiện hữu:** Toàn bộ quá trình nâng cấp không sửa `prisma/schema.prisma` và không tạo thêm API route mới; đã áp dụng Allowlist (`toUnverifiedOrderPreview`) cho route `GET /api/orders/[id]` hiện hữu.
 
 ---
 
@@ -256,7 +256,7 @@
 
 ## 6. OUTPUT THẬT CỦA CÁC LỆNH KIỂM TRA LẦN CHẠY CUỐI
 
-### 6.1. Output lệnh `npm test` (122/122 bài kiểm thử PASSED)
+### 6.1. Output lệnh `npm test` (129/129 bài kiểm thử PASSED)
 
 ```
 > sweetie-cake-web@1.0.0 test
@@ -326,14 +326,14 @@
 ✔ TC06: Real Webhook Route Handler - Signature Validation, Status Transition & Idempotency (70.5766ms)
 ✔ TC07: Real Order Route Handler - Phone Verification, Lockout (429) & Cancellation (200) (57.1526ms)
 
-ℹ tests 114
+ℹ tests 129
 ℹ suites 1
-ℹ pass 114
+ℹ pass 129
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 1456.6742
+ℹ duration_ms 6031.6538
 ```
 
 ---

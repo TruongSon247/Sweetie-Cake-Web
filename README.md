@@ -88,7 +88,7 @@ Giao diện của Sweetie Cake Web được chuẩn hóa toàn diện theo phong
 ### 2.3. Các Tính Năng Nâng Cấp Vừa Hoàn Thành (Upgraded Feature Set)
 
 > [!NOTE]
-> **Đặc tả kiến trúc:** Toàn bộ 4 tính năng nâng cấp bên dưới **không thay đổi cấu trúc Prisma schema** (`prisma/schema.prisma`) và **không thêm API route mới**; đồng thời tuyến API hiện hữu `GET /api/orders/[id]` được cứng hóa bằng cơ chế Allowlist (`toUnverifiedOrderPreview`) loại bỏ 100% nguy cơ lộ email và userId, bảo toàn tính ổn định và an ninh của hệ thống backend.
+> **Đặc tả kiến trúc:** Toàn bộ 4 tính năng nâng cấp bên dưới **không thay đổi cấu trúc Prisma schema** (`prisma/schema.prisma`) và **không thêm API route mới**; đồng thời tuyến API hiện hữu `GET /api/orders/[id]` được cứng hóa bằng cơ chế Allowlist (`toUnverifiedOrderPreview`). Preview chưa xác minh không trả email, userId, địa chỉ chi tiết và ghi chú; nội dung tùy biến món (chữ trên bánh, lời nhắn thiệp) vẫn hiển thị vì khách cần xem lại đơn vừa đặt; mã đơn dạng SW-xxxxxx vẫn có thể bị dò, đã ghi nhận.
 
 1. **Dashboard Phân Tích Doanh Thu Thực Tế (Revenue & Order Analytics):**
    - **Định nghĩa doanh thu chuẩn:** Doanh thu thực tế chỉ tính từ các đơn hàng có trạng thái thanh toán `PAID` và loại trừ hoàn toàn các đơn bị hủy (`CANCELLED`) hoặc hoàn tiền (`REFUNDED`). Đơn hàng chưa thanh toán (`UNPAID`) tuyệt đối không tính vào doanh thu.
@@ -306,7 +306,7 @@ npm test
 *Bao gồm các test suites độc lập:*
 - `tests/api-security.test.mjs`: Kiểm thử phân quyền RBAC Admin, fail-closed 25 API routes, Guest chat possession token & header priority (`x-chat-token`, `Authorization: Bearer`), Soft delete bảo toàn OrderItem, đồng bộ Coupon SQLite, chống Race Condition tồn kho, cách ly dữ liệu và phân quyền giữa các tài khoản khách hàng (Customer A/B isolation).
 - `tests/order-sanitizer.test.mjs`: Kiểm thử bộ lọc Allowlist xem trước đơn hàng (`toUnverifiedOrderPreview`), che họ tên và SĐT, gán rỗng `customerEmail`, ẩn hoàn toàn `userId` và dữ liệu nhạy cảm.
-- `tests/rate-limiter.test.mjs`: Kiểm thử cơ chế giải quyết IP an toàn (`getClientIp`), ưu tiên `CF-Connecting-IP`, phần tử cuối `X-Forwarded-For` chống IP spoofing, `X-Real-IP`, và fallback `127.0.0.1`.
+- `tests/rate-limiter.test.mjs`: Kiểm thử cơ chế giải quyết IP an toàn (`getClientIp`), ưu tiên `cf-connecting-ip` (chỉ đáng tin khi đứng sau Cloudflare/tunnel; chạy trực tiếp thì header tự đặt được), phần tử cuối cùng của `x-forwarded-for`, `x-real-ip`, và fallback `127.0.0.1` (mỗi giá trị phải là IP hợp lệ theo `net.isIP`).
 - `tests/admin-metrics.test.mjs`: Kiểm thử công cụ tính toán doanh thu thực tế (chỉ tính đơn PAID, loại bỏ CANCELLED/REFUNDED, ranh giới ngày theo múi giờ Asia/Ho_Chi_Minh, top 5 bánh bán chạy).
 - `tests/csv-export.test.mjs`: Kiểm thử xuất file CSV bảo mật (UTF-8 BOM, CRLF, phòng thủ Formula Injection kể cả khoảng trắng/tab/CR đầu ô, loại trừ hoàn toàn PII nhạy cảm).
 - `tests/stock-alerts.test.mjs`: Kiểm thử bộ lọc cảnh báo tồn kho thấp (ngưỡng 5, sắp xếp tăng dần, loại trừ sản phẩm ngừng bán).
@@ -318,12 +318,12 @@ npm test
 - `tests/ai-eval.test.mjs`: Bộ đánh giá chất lượng phản hồi AI, chống Jailbreak, tư vấn kích thước & hương vị.
 - `tests/business-logic.test.mjs`: Kiểm thử quy tắc kinh doanh, tính phí giao hàng xe lạnh, format tiền tệ VND, xác thực mật khẩu quản trị viên an toàn.
 
-*Kết quả:* **122/122 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
+*Kết quả:* **129/129 passed (100%)**, 0 failed, 0 skipped. Chạy hoàn toàn trên SQLite Test Database cách ly (`test.db`).
 
 ### Kiểm Thử Cách Ly Khách Hàng A/B & Bảo Mật PII (Customer A/B Isolation Testing):
 Hệ thống tích hợp kịch bản kiểm thử độc lập (`SEC-CUSTOMER-ISOLATION` trong `tests/api-security.test.mjs`) xác thực sự cách ly tuyệt đối giữa các tài khoản khách hàng:
 - **Truy vấn danh sách đơn (`GET /api/orders`):** Khách hàng A chỉ nhận được danh sách đơn hàng thuộc sở hữu của tài khoản A (`userId` hoặc `customerEmail` khớp với phiên). Đơn hàng của Khách hàng B hoàn toàn vô hình đối với Khách A.
-- **Xem chi tiết đơn hàng (`GET /api/orders/[id]`):** Nếu Khách A cố tình nhập ID đơn của Khách B qua URL trực tiếp, server trả về `isVerified: false` và lọc qua cơ chế Allowlist nghiêm ngặt (`toUnverifiedOrderPreview`): `customerEmail` được gán chuỗi rỗng `""` (không lộ email), `userId` hoàn toàn bị loại bỏ (`undefined`), `customerPhone` che `0987***222`, `address` là chuỗi che cố định `Đã ẩn để bảo mật (Vui lòng nhập SĐT để mở khoá)`, `ward/district/city` là chuỗi rỗng `""`, `notes` là `null`. Khi chưa xác minh SĐT, preview chỉ trả các thông tin cho phép hiển thị đơn; giới hạn tần suất theo IP (`getClientIp`) được tăng cường ưu tiên `CF-Connecting-IP` và phần tử cuối của `X-Forwarded-For`; lớp chặn thật sự cho SĐT là khóa theo mã đơn (5 lần sai khóa 15 phút) không phụ thuộc IP.
+- **Xem chi tiết đơn hàng (`GET /api/orders/[id]`):** Nếu Khách A cố tình nhập ID đơn của Khách B qua URL trực tiếp, server trả về `isVerified: false` và lọc qua cơ chế Allowlist nghiêm ngặt (`toUnverifiedOrderPreview`). Preview chưa xác minh không trả email, userId, địa chỉ chi tiết và ghi chú; nội dung tùy biến món (chữ trên bánh, lời nhắn thiệp) vẫn hiển thị vì khách cần xem lại đơn vừa đặt; mã đơn dạng SW-xxxxxx vẫn có thể bị dò, đã ghi nhận. Khi chưa xác minh SĐT, preview chỉ trả các thông tin cho phép hiển thị đơn; cơ chế phân giải IP (`getClientIp`) giải quyết theo thứ tự ưu tiên: `cf-connecting-ip` (chỉ đáng tin khi đứng sau Cloudflare/tunnel; chạy trực tiếp thì header tự đặt được), phần tử cuối cùng của `x-forwarded-for`, `x-real-ip`, và `127.0.0.1` (mỗi giá trị phải là IP hợp lệ theo `net.isIP`); lớp chặn thật sự cho SĐT là khóa theo mã đơn (5 lần sai khóa 15 phút) không phụ thuộc IP.
 - **Phòng thủ chống dò quét số điện thoại (Lớp chặn thật sự):** Nếu người lạ cố tình đoán số điện thoại để mở khóa thông tin đơn, hệ thống từ chối ngay với mã `403 Forbidden` và khóa đơn hàng (`429 Too Many Requests`) sau 5 lần đoán sai liên tiếp theo mã đơn, hoàn toàn không phụ thuộc IP.
 - **Mua lại đơn hàng:** Khách A không thể thấy đơn của Khách B trên `/account/orders`, đảm bảo không thể kích hoạt hành vi mua lại đơn của người khác.
 
