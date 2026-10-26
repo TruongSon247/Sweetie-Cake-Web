@@ -26,19 +26,25 @@ Phần này hướng dẫn các bước tinh gọn nhất để người nhận 
 
 Mở terminal (PowerShell trên Windows hoặc Bash trên macOS/Linux) tại thư mục gốc của dự án vừa giải nén và thực hiện tuần tự các bước sau:
 
-#### Bước 1: Tạo tệp cấu hình `.env.local`
+#### Bước 1: Tạo tệp cấu hình `.env`
 Sao chép từ tệp mẫu `.env.example`:
 - **PowerShell (Windows):**
   ```powershell
-  Copy-Item .env.example .env.local
+  Copy-Item .env.example .env
   ```
 - **Bash (macOS / Linux):**
   ```bash
-  cp .env.example .env.local
+  cp .env.example .env
   ```
 
+> [!IMPORTANT]
+> **Vì sao sử dụng tệp `.env` thay vì `.env.local`?**
+> Prisma CLI (các lệnh `npx prisma db push`, `npx prisma generate`, `npx prisma db seed`) mặc định chỉ tự động tìm và đọc tệp `.env` tại thư mục gốc của dự án. Trong khi đó, Next.js tự động nhận diện và nạp cả `.env` lẫn `.env.local`. Do đó, việc sử dụng duy nhất một tệp `.env` giúp toàn bộ hệ sinh thái (cả Next.js và Prisma CLI) đọc chung một nguồn cấu hình, tránh hoàn toàn lỗi `Environment variable not found: DATABASE_URL`.
+>
+> ⚠️ **Lưu ý bảo mật:** Tệp `.env` đã được cấu hình loại trừ trong `.gitignore`. Tuyệt đối không commit tệp `.env` hoặc đính kèm tệp `.env` chứa bí mật thật vào các file nén zip/tar khi chia sẻ mã nguồn.
+
 #### Bước 2: Thiết lập các biến môi trường
-Mở tệp `.env.local` vừa tạo và kiểm tra các biến. Dự án yêu cầu các giá trị bí mật tối thiểu 32 ký tự để bảo mật phiên đăng nhập và chữ ký số.
+Mở tệp `.env` vừa tạo và kiểm tra các biến. Dự án yêu cầu các giá trị bí mật tối thiểu 32 ký tự để bảo mật phiên đăng nhập và chữ ký số.
 
 Sinh chuỗi bí mật ngẫu nhiên an toàn (32 bytes hex) bằng lệnh Node.js có sẵn trên máy:
 ```bash
@@ -129,7 +135,7 @@ Dữ liệu khởi tạo mẫu từ `prisma/seed.ts` cung cấp sẵn 2 tài kho
 Khi một AI Agent (như Claude, Codex, Gemini, Antigravity, v.v.) được giao nhiệm vụ tự động giải nén, kiểm tra hoặc khởi chạy dự án này trên máy người dùng, **bắt buộc tuân thủ 100% các quy tắc an toàn sau**:
 
 1. **Phạm vi thực thi cô lập:** Chỉ thực thi các lệnh bên trong thư mục gốc của dự án (`cwd`). Tuyệt đối không đọc, ghi, sửa đổi hay can thiệp vào bất kỳ tệp tin/thư mục nào bên ngoài cây thư mục dự án.
-2. **Tự động sinh bí mật an toàn & không in ra log:** Khi tạo `.env.local`, tự động sinh các giá trị ngẫu nhiên cho `NEXTAUTH_SECRET`, `WEBHOOK_SECRET`, `CHAT_SESSION_SECRET` bằng lệnh Node.js crypto; **tuyệt đối không in (echo/print/log)** các chuỗi bí mật này ra terminal hoặc cửa sổ hội thoại với người dùng.
+2. **Tự động sinh bí mật an toàn & không in ra log:** Khi tạo `.env`, tự động sinh các giá trị ngẫu nhiên cho `NEXTAUTH_SECRET`, `WEBHOOK_SECRET`, `CHAT_SESSION_SECRET` bằng lệnh Node.js crypto; **tuyệt đối không in (echo/print/log)** các chuỗi bí mật này ra terminal hoặc cửa sổ hội thoại với người dùng.
 3. **Không bật Demo Mode bypass:** **Tuyệt đối không đặt `NEXT_PUBLIC_DEMO_MODE=true`**. Hệ thống phải luôn chạy với đầy đủ quy trình xác thực, kiểm tra quyền hạn (RBAC), chữ ký Webhook HMAC và kiểm tra tồn kho thật.
 4. **Không mở tunnel hoặc expose Internet:** Tuyệt đối không tự ý khởi chạy các công cụ mở tunnel ra ngoài (như `ngrok`, `cloudflared tunnel`, `localtunnel`, `bore`, v.v.) khi chưa có sự yêu cầu và xác nhận rõ ràng bằng văn bản từ người dùng.
 5. **Không sửa mã ứng dụng để "chạy cho được":** Tuyệt đối không can thiệp, vá tạm, xóa bỏ mã nguồn trong `src/**`, không sửa schema `prisma/schema.prisma`, và không vô hiệu hóa các lớp kiểm tra bảo mật (Allowlist preview, rate limiter, middleware auth) chỉ nhằm mục đích vượt qua lỗi khởi động.
@@ -152,15 +158,16 @@ Khi một AI Agent (như Claude, Codex, Gemini, Antigravity, v.v.) được giao
     npm run dev -- -p 3010
     ```
     *(Hoặc trên Linux/macOS: `PORT=3010 npm start`)*.
-- **2. Báo lỗi thiếu biến môi trường khi truy cập:**
+- **2. Báo lỗi thiếu biến môi trường khi truy cập hoặc chạy lệnh:**
   - *Hiện tượng:*
+    - Khi chạy lệnh Prisma (`npx prisma db push` hoặc `npx prisma db seed`) báo lỗi: `Environment variable not found: DATABASE_URL`.
     - Khi đăng nhập báo: `Error: Missing required NEXTAUTH_SECRET environment variable! Please set NEXTAUTH_SECRET in .env.local`
     - Khi nhận webhook thanh toán báo: `Error: Missing required WEBHOOK_SECRET environment variable!`
     - Khi kết nối CSDL báo: `Environment variable not found: DATABASE_URL`.
-  - *Xử lý:* Đảm bảo tệp `.env.local` đã được tạo tại thư mục gốc và các biến `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `WEBHOOK_SECRET` đã được điền giá trị hợp lệ (không để rỗng).
+  - *Xử lý:* Đảm bảo tệp `.env` đã được tạo tại thư mục gốc từ `.env.example` (cả Next.js và Prisma CLI đều đọc trực tiếp từ `.env`) và các biến `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `WEBHOOK_SECRET` đã được điền giá trị hợp lệ (không để rỗng).
 - **3. Chưa sinh Prisma Client (`Cannot find module '@prisma/client'`):**
   - *Hiện tượng:* Gặp lỗi `Cannot find module '@prisma/client'` hoặc `@prisma/client did not initialize yet. Please run "prisma generate"`.
-  - *Xử lý:* Chạy lệnh `npx prisma generate` để biên dịch Prisma Client vào thư mục `node_modules/@prisma/client`, sau đó chạy lại `npm run build` hoặc `npm start`.
+  - *Xử lý:* Đảm bảo tệp `.env` đã có biến `DATABASE_URL="file:./dev.db"`, sau đó chạy lệnh `npx prisma generate` để biên dịch Prisma Client vào thư mục `node_modules/@prisma/client`, rồi chạy lại `npm run build` hoặc `npm start`.
 - **4. Chưa nạp dữ liệu mẫu ban đầu (Trắng danh mục / Đăng nhập thất bại):**
   - *Hiện tượng:* Danh mục bánh không hiển thị hoặc đăng nhập tài khoản mẫu báo `Email hoặc mật khẩu không chính xác.`
   - *Xử lý:* Chạy `npx prisma db push` để tạo bảng và chạy `npx prisma db seed` để nạp tài khoản và sản phẩm mẫu vào CSDL.
@@ -383,17 +390,19 @@ erDiagram
 
 ---
 
-## 5. Biến Môi Trường (.env.local)
+## 5. Biến Môi Trường (.env)
 
-Tạo tệp `.env.local` tại thư mục gốc của dự án bằng cách sao chép từ tệp mẫu `.env.example`:
+Tạo tệp `.env` tại thư mục gốc của dự án bằng cách sao chép từ tệp mẫu `.env.example`:
 
 ```bash
 # PowerShell (Windows)
-Copy-Item .env.example .env.local
+Copy-Item .env.example .env
 
 # Bash (macOS / Linux)
-cp .env.example .env.local
+cp .env.example .env
 ```
+
+> **Lưu ý:** Dự án sử dụng tệp `.env` (thay vì `.env.local`) để cả Next.js và Prisma CLI cùng đọc được cấu hình chung mà không cần truyền cờ môi trường thủ công. Tệp `.env` đã nằm trong `.gitignore` và không bao giờ được commit lên git hay đính kèm trong file nén mã nguồn.
 
 Nội dung cấu hình mẫu đồng bộ đầy đủ:
 
@@ -441,7 +450,7 @@ SEED_CUSTOMER_PASSWORD="Khach@123456"
 ## 6. Hướng Dẫn Cài Đặt & Chạy Cục Bộ (Local Setup)
 
 > [!TIP]
-> **Khởi chạy đầy đủ từ file zip:** Để cài đặt dependencies, cấu hình `.env.local`, khởi tạo database và tài khoản mẫu đầy đủ, vui lòng xem hướng dẫn chi tiết tại mục [Chạy Nhanh Từ File Zip (Cho Người Nhận và AI Agent)](#chạy-nhanh-từ-file-zip-cho-người-nhận-và-ai-agent).
+> **Khởi chạy đầy đủ từ file zip:** Để cài đặt dependencies, cấu hình `.env`, khởi tạo database và tài khoản mẫu đầy đủ, vui lòng xem hướng dẫn chi tiết tại mục [Chạy Nhanh Từ File Zip (Cho Người Nhận và AI Agent)](#chạy-nhanh-từ-file-zip-cho-người-nhận-và-ai-agent).
 
 ### Khởi Chạy Chế Độ Phát Triển Nóng (Development Mode)
 Sau khi đã hoàn tất các bước cài đặt và nạp dữ liệu ở mục Chạy Nhanh, sử dụng lệnh sau để chạy máy chủ phát triển hỗ trợ hot-reload phục vụ lập trình:
