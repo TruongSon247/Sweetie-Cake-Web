@@ -15,18 +15,18 @@
 
 ## Chạy Nhanh Từ File Zip (Cho Người Nhận và AI Agent)
 
-Phần này hướng dẫn các bước tinh gọn nhất để người nhận mã nguồn (hoặc AI agent) giải nén file zip và khởi chạy hệ thống Sweetie Cake thành công ngay trên máy cục bộ trong vòng 2 phút mà không cần đăng ký bất kỳ dịch vụ hay khóa API trả phí nào.
+Phần này hướng dẫn các bước tinh gọn nhất để người nhận mã nguồn (hoặc AI agent) giải nén file zip và khởi chạy hệ thống Sweetie Cake thành công ngay trên máy cục bộ trong vài phút (phần lớn là thời gian npm install và npm run build) mà không cần đăng ký bất kỳ dịch vụ hay khóa API trả phí nào.
 
-### 1. Yêu Cầu Môi Trường (Prerequisites)
+### Yêu Cầu Môi Trường (Prerequisites)
 - **Node.js:** Phiên bản tối thiểu **Node.js >= 18.17.0** (khuyến nghị Node.js 18.x, 20.x, hoặc 22.x LTS - bắt buộc theo yêu cầu kỹ thuật của Next.js 14). Kiểm tra bằng lệnh: `node -v`.
 - **Trình quản lý gói:** `npm` (đi kèm sẵn với Node.js, kiểm tra bằng lệnh: `npm -v`).
 - **Khóa API bên ngoài:** **Không cần bất kỳ khóa API trả phí nào** để chạy ứng dụng. Hệ thống sử dụng SQLite cục bộ độc lập và trợ lý ảo AI có sẵn chế độ Fallback nội bộ (`FallbackAIProvider`) chạy thuật toán so khớp tri thức và vector 16 chiều mà không phụ thuộc vào internet.
 
-### 2. Các Bước Khởi Chạy Từng Dòng Lệnh (PowerShell & Bash)
+### Hướng Dẫn Khởi Chạy Từng Dòng Lệnh (PowerShell & Bash)
 
 Mở terminal (PowerShell trên Windows hoặc Bash trên macOS/Linux) tại thư mục gốc của dự án vừa giải nén và thực hiện tuần tự các bước sau:
 
-#### Bước 2.1: Tạo tệp cấu hình `.env.local`
+#### Bước 1: Tạo tệp cấu hình `.env.local`
 Sao chép từ tệp mẫu `.env.example`:
 - **PowerShell (Windows):**
   ```powershell
@@ -37,7 +37,7 @@ Sao chép từ tệp mẫu `.env.example`:
   cp .env.example .env.local
   ```
 
-#### Bước 2.2: Thiết lập các biến môi trường
+#### Bước 2: Thiết lập các biến môi trường
 Mở tệp `.env.local` vừa tạo và kiểm tra các biến. Dự án yêu cầu các giá trị bí mật tối thiểu 32 ký tự để bảo mật phiên đăng nhập và chữ ký số.
 
 Sinh chuỗi bí mật ngẫu nhiên an toàn (32 bytes hex) bằng lệnh Node.js có sẵn trên máy:
@@ -62,41 +62,41 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
   - `SEED_ADMIN_PASSWORD`: Mật khẩu khởi tạo admin khi chạy seed (mặc định trong dev là `Admin@123456`).
   - `SEED_CUSTOMER_PASSWORD`: Mật khẩu khởi tạo khách hàng khi chạy seed (mặc định trong dev là `Khach@123456`).
 
-#### Bước 2.3: Cài đặt thư viện dependencies
+#### Bước 3: Cài đặt thư viện dependencies
 ```bash
 npm install
 ```
 
-#### Bước 2.4: Khởi tạo Prisma Client
+#### Bước 4: Khởi tạo Prisma Client
 ```bash
 npx prisma generate
 ```
 
-#### Bước 2.5: Đồng bộ cơ sở dữ liệu SQLite
+#### Bước 5: Đồng bộ cơ sở dữ liệu SQLite
 Tạo các bảng dữ liệu trong file SQLite `dev.db` theo schema định nghĩa:
 ```bash
 npx prisma db push
 ```
 
-#### Bước 2.6: Nạp dữ liệu mẫu ban đầu (Seed Database)
+#### Bước 6: Nạp dữ liệu mẫu ban đầu (Seed Database)
 Nạp 6 danh mục, 6 loại bánh cao cấp kèm biến thể kích thước, mã giảm giá, tài khoản mẫu:
 ```bash
 npx prisma db seed
 ```
 
-#### Bước 2.7: Xây dựng bản dựng sản xuất (Build)
+#### Bước 7: Xây dựng bản dựng sản xuất (Build)
 ```bash
 npm run build
 ```
 
-#### Bước 2.8: Khởi động máy chủ ứng dụng
+#### Bước 8: Khởi động máy chủ ứng dụng
 - **Chế độ Production (khuyến nghị để đánh giá hiệu năng thật):**
   ```bash
   npm start
   ```
 - *(Hoặc chế độ Development nếu cần xem mã nguồn trực tiếp: `npm run dev`)*
 
-#### Bước 2.9: Truy cập ứng dụng
+#### Bước 9: Truy cập ứng dụng
 Mở trình duyệt web và truy cập các địa chỉ:
 - **Trang chủ cửa hàng (Storefront):** [http://localhost:3000](http://localhost:3000)
 - **Đăng nhập hệ thống:** [http://localhost:3000/auth/login](http://localhost:3000/auth/login)
@@ -106,7 +106,7 @@ Mở trình duyệt web và truy cập các địa chỉ:
 
 ---
 
-### 3. Tài Khoản Quản Trị và Khách Hàng Mẫu
+### Tài Khoản Quản Trị và Khách Hàng Mẫu
 
 Dữ liệu khởi tạo mẫu từ `prisma/seed.ts` cung cấp sẵn 2 tài khoản thử nghiệm:
 
@@ -124,7 +124,7 @@ Dữ liệu khởi tạo mẫu từ `prisma/seed.ts` cung cấp sẵn 2 tài kho
 
 ---
 
-### 4. Quy Tắc Dành Cho AI Agent (Rules for AI Agents)
+### Quy Tắc Dành Cho AI Agent (Rules for AI Agents)
 
 Khi một AI Agent (như Claude, Codex, Gemini, Antigravity, v.v.) được giao nhiệm vụ tự động giải nén, kiểm tra hoặc khởi chạy dự án này trên máy người dùng, **bắt buộc tuân thủ 100% các quy tắc an toàn sau**:
 
@@ -141,7 +141,7 @@ Khi một AI Agent (như Claude, Codex, Gemini, Antigravity, v.v.) được giao
 
 ---
 
-### 5. Xử Lý Các Lỗi Thường Gặp (Troubleshooting)
+### Xử Lý Các Lỗi Thường Gặp (Troubleshooting)
 
 - **1. Cổng 3000 đang bận (`Port 3000 is in use` / `EADDRINUSE`):**
   - *Hiện tượng:* Khởi động báo lỗi `Error: listen EADDRINUSE: address already in use :::3000`.
@@ -195,7 +195,6 @@ Khi một AI Agent (như Claude, Codex, Gemini, Antigravity, v.v.) được giao
   - `layout/`: Thanh điều hướng Navbar, Footer, Giỏ hàng CartDrawer
   - `products/`: Thẻ sản phẩm tái sử dụng (`ProductCard.tsx`)
   - `sections/`: Các khối giao diện phân trang (`home/`, `products/`)
-- **Khu vực cách ly tài nguyên:** `_to_delete/` chứa tài nguyên mồ côi tạm cách ly chờ người dùng xem xét.
 
 
 ---
@@ -335,7 +334,7 @@ graph TD
 - Google Rich Results: Dữ liệu có cấu trúc JSON-LD chuẩn `Bakery` và `Product`.
 - Tường lửa HTTP Security Headers: `Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`.
 - Che số điện thoại nhạy cảm (`maskPhoneNumber`) bảo vệ danh tính khách hàng.
-- Bộ 122 kiểm thử tự động (Unit & Integration) đạt tỷ lệ vượt qua 100%.
+- Bộ 129 kiểm thử tự động (Unit & Integration) đạt tỷ lệ vượt qua 100%.
 
 ---
 
@@ -384,9 +383,19 @@ erDiagram
 
 ---
 
-## 5. Biến Môi Trường (.env)
+## 5. Biến Môi Trường (.env.local)
 
-Tạo tệp `.env` tại thư mục gốc của dự án:
+Tạo tệp `.env.local` tại thư mục gốc của dự án bằng cách sao chép từ tệp mẫu `.env.example`:
+
+```bash
+# PowerShell (Windows)
+Copy-Item .env.example .env.local
+
+# Bash (macOS / Linux)
+cp .env.example .env.local
+```
+
+Nội dung cấu hình mẫu đồng bộ đầy đủ:
 
 ```env
 # Database (Mặc định SQLite cục bộ)
@@ -394,65 +403,62 @@ DATABASE_URL="file:./dev.db"
 
 # NextAuth Configuration
 NEXTAUTH_URL="http://localhost:3000"
+# Khóa bí mật JWT tối thiểu 32 ký tự (sinh bằng: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
 NEXTAUTH_SECRET="your-nextauth-secret-key-32-chars-minimum"
 
-# Application Public URL (Production domain)
-NEXT_PUBLIC_APP_URL="https://sweetiecake.vn"
+# Application Public URL
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
 NEXT_PUBLIC_APP_ENV="development"
 
-# VietQR Payment Gateway
-VIETQR_BANK_ID="970422" # MBBank (Ngân hàng Quân Đội)
+# VietQR Payment Gateway (Mô phỏng MBBank)
+VIETQR_BANK_ID="970422"
 VIETQR_ACCOUNT_NO="0909888999"
 VIETQR_ACCOUNT_NAME="TIEM BANH SWEETIE CAKE"
 VIETQR_TEMPLATE="compact"
 
-# Payment Webhook HMAC Secret (Khóa bí mật xác thực webhook thanh toán)
+# Payment Webhook HMAC Secret (Khóa bí mật xác thực webhook thanh toán VietQR)
 WEBHOOK_SECRET="your-payment-webhook-secret-32-chars-minimum"
 
-# Chat Session HMAC Secret (Khóa bí mật cấp & xác minh token phiên chat khách)
+# Chat Session HMAC Secret (Khóa bí mật token phiên chat khách; nếu để trống tự dùng NEXTAUTH_SECRET)
 CHAT_SESSION_SECRET="your-chat-session-secret-32-chars-minimum"
 
 # Google Gemini AI Configuration (Free Tier từ Google AI Studio)
-GEMINI_API_KEY="your-gemini-api-key"
-# Bắt buộc đặt rõ ràng, khuyến nghị mặc định: gemini-3.5-flash-lite
-# (Lưu ý: gemini-3.8-flash có thể chậm/quá tải 503 trên gói miễn phí; gemini-3.1-flash-lite là phương án dự phòng)
+# Tùy chọn: để trống thì chatbot tự động dùng FallbackAIProvider nội bộ
+GEMINI_API_KEY=""
 GEMINI_MODEL="gemini-3.5-flash-lite"
 AI_PROVIDER_DEFAULT="auto"
+
+# Mật khẩu khởi tạo seed tài khoản mẫu (Tùy chọn)
+SEED_ADMIN_PASSWORD="Admin@123456"
+SEED_CUSTOMER_PASSWORD="Khach@123456"
 ```
+
+> [!TIP]
+> Xem mô tả chi tiết từng biến môi trường và cách sinh bí mật tự động tại bảng kê mục [Chạy Nhanh Từ File Zip: Bước 2](#bước-2-thiết-lập-các-biến-môi-trường).
 
 ---
 
 ## 6. Hướng Dẫn Cài Đặt & Chạy Cục Bộ (Local Setup)
 
-### Yêu Cầu
-- **Node.js**: v18.17+ hoặc v20+ LTS
-- **npm**: v9+
+> [!TIP]
+> **Khởi chạy đầy đủ từ file zip:** Để cài đặt dependencies, cấu hình `.env.local`, khởi tạo database và tài khoản mẫu đầy đủ, vui lòng xem hướng dẫn chi tiết tại mục [Chạy Nhanh Từ File Zip (Cho Người Nhận và AI Agent)](#chạy-nhanh-từ-file-zip-cho-người-nhận-và-ai-agent).
 
-### Bước 1: Cài đặt thư viện phụ thuộc
-```bash
-npm install
-```
+### Khởi Chạy Chế Độ Phát Triển Nóng (Development Mode)
+Sau khi đã hoàn tất các bước cài đặt và nạp dữ liệu ở mục Chạy Nhanh, sử dụng lệnh sau để chạy máy chủ phát triển hỗ trợ hot-reload phục vụ lập trình:
 
-### Bước 2: Thiết lập cơ sở dữ liệu & Chạy Seed Data
-```bash
-npx prisma db push
-npx prisma db seed
-```
-> Tài khoản mẫu mặc định sau khi seed:
-> - **Quản trị viên (Admin):** `admin@sweetiecake.vn` | Mật khẩu: `admin123`
-> - **Khách hàng (Customer):** `customer@sweetiecake.vn` | Mật khẩu: `customer123`
-
-### Bước 3: Khởi chạy máy chủ phát triển
 ```bash
 npm run dev
 ```
-Truy cập ứng dụng tại: `http://localhost:3000`
+
+Truy cập ứng dụng tại: [http://localhost:3000](http://localhost:3000)
+
+> Xem thông tin tài khoản quản trị và khách hàng mẫu thử nghiệm tại [Tài Khoản Quản Trị và Khách Hàng Mẫu](#tài-khoản-quản-trị-và-khách-hàng-mẫu).
 
 ---
 
 ## 7. Kiểm Thử Tự Động & Đảm Bảo Chất Lượng (QA)
 
-### Chạy toàn bộ 122 Unit, Integration & API Security Tests:
+### Chạy toàn bộ 129 Unit, Integration & API Security Tests:
 ```bash
 npm test
 ```
