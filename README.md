@@ -7,12 +7,165 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.19.3-teal?logo=prisma)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-sky?logo=tailwind-css)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Automated_Tests-122_Passing-success)]()
+[![Tests](https://img.shields.io/badge/Automated_Tests-129_Passing-success)]()
 [![E2E Tests](https://img.shields.io/badge/Playwright_E2E-6_Passing-success)]()
 [![Code Quality](https://img.shields.io/badge/ESLint-0_Warnings-brightgreen)]()
 
 ---
 
+## Chạy Nhanh Từ File Zip (Cho Người Nhận và AI Agent)
+
+Phần này hướng dẫn các bước tinh gọn nhất để người nhận mã nguồn (hoặc AI agent) giải nén file zip và khởi chạy hệ thống Sweetie Cake thành công ngay trên máy cục bộ trong vòng 2 phút mà không cần đăng ký bất kỳ dịch vụ hay khóa API trả phí nào.
+
+### 1. Yêu Cầu Môi Trường (Prerequisites)
+- **Node.js:** Phiên bản tối thiểu **Node.js >= 18.17.0** (khuyến nghị Node.js 18.x, 20.x, hoặc 22.x LTS - bắt buộc theo yêu cầu kỹ thuật của Next.js 14). Kiểm tra bằng lệnh: `node -v`.
+- **Trình quản lý gói:** `npm` (đi kèm sẵn với Node.js, kiểm tra bằng lệnh: `npm -v`).
+- **Khóa API bên ngoài:** **Không cần bất kỳ khóa API trả phí nào** để chạy ứng dụng. Hệ thống sử dụng SQLite cục bộ độc lập và trợ lý ảo AI có sẵn chế độ Fallback nội bộ (`FallbackAIProvider`) chạy thuật toán so khớp tri thức và vector 16 chiều mà không phụ thuộc vào internet.
+
+### 2. Các Bước Khởi Chạy Từng Dòng Lệnh (PowerShell & Bash)
+
+Mở terminal (PowerShell trên Windows hoặc Bash trên macOS/Linux) tại thư mục gốc của dự án vừa giải nén và thực hiện tuần tự các bước sau:
+
+#### Bước 2.1: Tạo tệp cấu hình `.env.local`
+Sao chép từ tệp mẫu `.env.example`:
+- **PowerShell (Windows):**
+  ```powershell
+  Copy-Item .env.example .env.local
+  ```
+- **Bash (macOS / Linux):**
+  ```bash
+  cp .env.example .env.local
+  ```
+
+#### Bước 2.2: Thiết lập các biến môi trường
+Mở tệp `.env.local` vừa tạo và kiểm tra các biến. Dự án yêu cầu các giá trị bí mật tối thiểu 32 ký tự để bảo mật phiên đăng nhập và chữ ký số.
+
+Sinh chuỗi bí mật ngẫu nhiên an toàn (32 bytes hex) bằng lệnh Node.js có sẵn trên máy:
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+**Bảng kê chi tiết các biến môi trường:**
+- **Biến bắt buộc:**
+  - `DATABASE_URL="file:./dev.db"`: Đường dẫn cơ sở dữ liệu SQLite cục bộ (giữ nguyên mặc định).
+  - `NEXTAUTH_URL="http://localhost:3000"`: URL gốc của website.
+  - `NEXTAUTH_SECRET`: Khóa bí mật dùng để ký và giải mã JWT token phiên đăng nhập (sinh ngẫu nhiên bằng lệnh trên).
+  - `WEBHOOK_SECRET`: Khóa bí mật dùng để sinh và kiểm tra chữ ký HMAC-SHA256 của Webhook thanh toán VietQR (sinh ngẫu nhiên bằng lệnh trên; chấp nhận alias `PAYMENT_WEBHOOK_SECRET`).
+  - `CHAT_SESSION_SECRET`: Khóa bí mật cấp token phiên chat cho khách vãng lai (sinh ngẫu nhiên bằng lệnh trên; nếu để trống hệ thống sẽ tự động dùng giá trị của `NEXTAUTH_SECRET`).
+  - `NEXT_PUBLIC_APP_URL="http://localhost:3000"`: URL công khai của website (dùng cho canonical URL và sitemap).
+  - `NEXT_PUBLIC_APP_ENV="development"`: Môi trường chạy ứng dụng.
+  - Cấu hình cổng VietQR mô phỏng: `VIETQR_BANK_ID="970422"`, `VIETQR_ACCOUNT_NO="0909888999"`, `VIETQR_ACCOUNT_NAME="TIEM BANH SWEETIE CAKE"`, `VIETQR_TEMPLATE="compact"`.
+- **Biến tùy chọn (Optional):**
+  - `GEMINI_API_KEY`: Khóa API Google Gemini. **Tùy chọn** — nếu bỏ trống hoặc chưa cấu hình, trợ lý ảo Chatbot sẽ tự động kích hoạt chế độ Fallback nội bộ cục bộ (`FallbackAIProvider`) dựa trên luật tri thức và tìm kiếm ngữ nghĩa vector 16 chiều mà không gặp lỗi và không dừng tiến trình.
+  - `GEMINI_MODEL`: Model Gemini sử dụng (mặc định `gemini-3.5-flash-lite`).
+  - `AI_PROVIDER_DEFAULT`: Provider AI mặc định (mặc định `auto`).
+  - `SEED_ADMIN_PASSWORD`: Mật khẩu khởi tạo admin khi chạy seed (mặc định trong dev là `Admin@123456`).
+  - `SEED_CUSTOMER_PASSWORD`: Mật khẩu khởi tạo khách hàng khi chạy seed (mặc định trong dev là `Khach@123456`).
+
+#### Bước 2.3: Cài đặt thư viện dependencies
+```bash
+npm install
+```
+
+#### Bước 2.4: Khởi tạo Prisma Client
+```bash
+npx prisma generate
+```
+
+#### Bước 2.5: Đồng bộ cơ sở dữ liệu SQLite
+Tạo các bảng dữ liệu trong file SQLite `dev.db` theo schema định nghĩa:
+```bash
+npx prisma db push
+```
+
+#### Bước 2.6: Nạp dữ liệu mẫu ban đầu (Seed Database)
+Nạp 6 danh mục, 6 loại bánh cao cấp kèm biến thể kích thước, mã giảm giá, tài khoản mẫu:
+```bash
+npx prisma db seed
+```
+
+#### Bước 2.7: Xây dựng bản dựng sản xuất (Build)
+```bash
+npm run build
+```
+
+#### Bước 2.8: Khởi động máy chủ ứng dụng
+- **Chế độ Production (khuyến nghị để đánh giá hiệu năng thật):**
+  ```bash
+  npm start
+  ```
+- *(Hoặc chế độ Development nếu cần xem mã nguồn trực tiếp: `npm run dev`)*
+
+#### Bước 2.9: Truy cập ứng dụng
+Mở trình duyệt web và truy cập các địa chỉ:
+- **Trang chủ cửa hàng (Storefront):** [http://localhost:3000](http://localhost:3000)
+- **Đăng nhập hệ thống:** [http://localhost:3000/auth/login](http://localhost:3000/auth/login)
+- **Trung tâm Quản trị (Admin Panel):** [http://localhost:3000/admin](http://localhost:3000/admin)
+- **Lịch sử đơn hàng cá nhân:** [http://localhost:3000/account/orders](http://localhost:3000/account/orders)
+- **Để tắt máy chủ:** Nhấn tổ hợp phím `Ctrl + C` trên cửa sổ terminal.
+
+---
+
+### 3. Tài Khoản Quản Trị và Khách Hàng Mẫu
+
+Dữ liệu khởi tạo mẫu từ `prisma/seed.ts` cung cấp sẵn 2 tài khoản thử nghiệm:
+
+| Vai trò | Email đăng nhập | Mật khẩu mẫu ban đầu | Quyền hạn (Role) | Chức năng kiểm thử chính |
+| :--- | :--- | :--- | :--- | :--- |
+| **Quản trị viên (Admin)** | `admin@sweetiecake.vn` | `Admin@123456` | `ADMIN` | Truy cập `/admin`, xem Dashboard doanh thu chuẩn kế toán, xuất CSV đơn hàng bảo mật, cảnh báo tồn kho thấp $\le 5$, quản lý đơn hàng & duyệt báo giá bánh thiết kế. |
+| **Khách hàng mẫu (Customer)** | `khachhang@sweetiecake.vn` | `Khach@123456` | `CUSTOMER` | Trải nghiệm mua sắm, áp mã giảm giá, kiểm tra lịch sử `/account/orders`, tính năng mua lại đơn hàng 1-chạm (Reorder), theo dõi tiến độ mini timeline. |
+
+> [!CAUTION]
+> **Cảnh báo an ninh bắt buộc:** Mật khẩu mẫu ở trên chỉ dành riêng cho môi trường chạy thử nghiệm cục bộ (local evaluation). **Tuyệt đối không sử dụng mật khẩu mặc định khi triển khai ứng dụng ra môi trường Internet.** Trước khi đưa ra Internet, bắt buộc đổi mật khẩu quản trị viên an toàn bằng script có sẵn:
+> ```bash
+> node scripts/reset-admin-password.mjs
+> ```
+> *(Script chạy trên terminal ẩn ký tự mật khẩu, kiểm tra độ dài tối thiểu 10 ký tự, cấm mật khẩu mặc định, mã hóa bcryptjs 10 rounds và yêu cầu xác nhận trước khi cập nhật CSDL).*
+
+---
+
+### 4. Quy Tắc Dành Cho AI Agent (Rules for AI Agents)
+
+Khi một AI Agent (như Claude, Codex, Gemini, Antigravity, v.v.) được giao nhiệm vụ tự động giải nén, kiểm tra hoặc khởi chạy dự án này trên máy người dùng, **bắt buộc tuân thủ 100% các quy tắc an toàn sau**:
+
+1. **Phạm vi thực thi cô lập:** Chỉ thực thi các lệnh bên trong thư mục gốc của dự án (`cwd`). Tuyệt đối không đọc, ghi, sửa đổi hay can thiệp vào bất kỳ tệp tin/thư mục nào bên ngoài cây thư mục dự án.
+2. **Tự động sinh bí mật an toàn & không in ra log:** Khi tạo `.env.local`, tự động sinh các giá trị ngẫu nhiên cho `NEXTAUTH_SECRET`, `WEBHOOK_SECRET`, `CHAT_SESSION_SECRET` bằng lệnh Node.js crypto; **tuyệt đối không in (echo/print/log)** các chuỗi bí mật này ra terminal hoặc cửa sổ hội thoại với người dùng.
+3. **Không bật Demo Mode bypass:** **Tuyệt đối không đặt `NEXT_PUBLIC_DEMO_MODE=true`**. Hệ thống phải luôn chạy với đầy đủ quy trình xác thực, kiểm tra quyền hạn (RBAC), chữ ký Webhook HMAC và kiểm tra tồn kho thật.
+4. **Không mở tunnel hoặc expose Internet:** Tuyệt đối không tự ý khởi chạy các công cụ mở tunnel ra ngoài (như `ngrok`, `cloudflared tunnel`, `localtunnel`, `bore`, v.v.) khi chưa có sự yêu cầu và xác nhận rõ ràng bằng văn bản từ người dùng.
+5. **Không sửa mã ứng dụng để "chạy cho được":** Tuyệt đối không can thiệp, vá tạm, xóa bỏ mã nguồn trong `src/**`, không sửa schema `prisma/schema.prisma`, và không vô hiệu hóa các lớp kiểm tra bảo mật (Allowlist preview, rate limiter, middleware auth) chỉ nhằm mục đích vượt qua lỗi khởi động.
+6. **Xử lý sự cố đúng nguyên nhân gốc rễ:** Nếu gặp lỗi ở bất kỳ bước nào, đọc kỹ thông báo lỗi thực tế, đối chiếu nguyên nhân thật sự (thiếu biến môi trường, xung đột cổng, sai phiên bản Node.js, chưa chạy seed/generate). Nếu không thể tự khắc phục một cách chính thống và an toàn, phải **DỪNG LẠI NGAY** và báo cáo rõ ràng: bị lỗi ở bước nào, dòng lệnh đã chạy và toàn văn thông báo lỗi.
+7. **Báo cáo kết quả đầy đủ khi hoàn thành:** Khi máy chủ đã khởi chạy thành công, báo cáo lại cho người dùng:
+   - Địa chỉ truy cập website (`http://localhost:3000`).
+   - Thông tin tài khoản thử nghiệm Admin (`admin@sweetiecake.vn`) và Customer (`khachhang@sweetiecake.vn`).
+   - Hướng dẫn cách dừng máy chủ an toàn (`Ctrl + C`).
+
+---
+
+### 5. Xử Lý Các Lỗi Thường Gặp (Troubleshooting)
+
+- **1. Cổng 3000 đang bận (`Port 3000 is in use` / `EADDRINUSE`):**
+  - *Hiện tượng:* Khởi động báo lỗi `Error: listen EADDRINUSE: address already in use :::3000`.
+  - *Xử lý:* Chạy ứng dụng trên một cổng khác (ví dụ cổng 3010):
+    ```bash
+    npm start -- -p 3010
+    # Hoặc chế độ dev:
+    npm run dev -- -p 3010
+    ```
+    *(Hoặc trên Linux/macOS: `PORT=3010 npm start`)*.
+- **2. Báo lỗi thiếu biến môi trường khi truy cập:**
+  - *Hiện tượng:*
+    - Khi đăng nhập báo: `Error: Missing required NEXTAUTH_SECRET environment variable! Please set NEXTAUTH_SECRET in .env.local`
+    - Khi nhận webhook thanh toán báo: `Error: Missing required WEBHOOK_SECRET environment variable!`
+    - Khi kết nối CSDL báo: `Environment variable not found: DATABASE_URL`.
+  - *Xử lý:* Đảm bảo tệp `.env.local` đã được tạo tại thư mục gốc và các biến `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `WEBHOOK_SECRET` đã được điền giá trị hợp lệ (không để rỗng).
+- **3. Chưa sinh Prisma Client (`Cannot find module '@prisma/client'`):**
+  - *Hiện tượng:* Gặp lỗi `Cannot find module '@prisma/client'` hoặc `@prisma/client did not initialize yet. Please run "prisma generate"`.
+  - *Xử lý:* Chạy lệnh `npx prisma generate` để biên dịch Prisma Client vào thư mục `node_modules/@prisma/client`, sau đó chạy lại `npm run build` hoặc `npm start`.
+- **4. Chưa nạp dữ liệu mẫu ban đầu (Trắng danh mục / Đăng nhập thất bại):**
+  - *Hiện tượng:* Danh mục bánh không hiển thị hoặc đăng nhập tài khoản mẫu báo `Email hoặc mật khẩu không chính xác.`
+  - *Xử lý:* Chạy `npx prisma db push` để tạo bảng và chạy `npx prisma db seed` để nạp tài khoản và sản phẩm mẫu vào CSDL.
+
+---
 ## 1. Tổng Quan Kiến Trúc & Công Nghệ
 
 ### Tech Stack
