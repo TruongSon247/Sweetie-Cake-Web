@@ -38,4 +38,3 @@ Use more than one skill when the work spans their areas. For example, a full-sta
 - Chỉ được quay lại sửa hệ thống khi có lý do cụ thể: lỗi đăng nhập, phân quyền sai, mất dữ liệu, API trả kết quả sai, lỗ hổng bảo mật, hoặc thay đổi giao diện làm hỏng chức năng. Khi đó chỉ sửa phần liên quan: viết test tái hiện, sửa tối thiểu, commit riêng, chạy lại test/lint/build/e2e. Không mở lại toàn bộ audit.
 - Mỗi bước giao diện phải chạy `npm test`, `npm run lint`, `npm run build`, `npm run test:e2e`; test đỏ nghĩa là giao diện đã làm hỏng chức năng, phải sửa trước khi đi tiếp.
 - Không đọc/in/commit `.env*`; không push; không thêm dịch vụ trả phí.
-
