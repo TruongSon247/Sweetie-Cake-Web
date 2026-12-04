@@ -20,11 +20,14 @@ import { mapDbOrderToClient } from "@/lib/order-mapper";
 import {
   calculateTotalRevenue,
   calculateDailyRevenueSeries,
+  calculateMonthlyRevenueSeries,
+  getAvailableRevenueYears,
+  getVietnamDateKey,
   calculateRevenueComparison,
   calculateOrderStatusCounts,
   calculateTopSellingProducts,
 } from "@/lib/admin-metrics";
-import RevenueChart from "@/components/admin/RevenueChart";
+import RevenueChart, { RevenuePeriod } from "@/components/admin/RevenueChart";
 import OrderStatusBreakdown from "@/components/admin/OrderStatusBreakdown";
 import TopSellingPastries from "@/components/admin/TopSellingPastries";
 import LowStockAlertBanner from "@/components/admin/LowStockAlertBanner";
@@ -34,7 +37,20 @@ export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [customRequests, setCustomRequests] = useState<CustomCakeRequest[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [revenuePeriodDays, setRevenuePeriodDays] = useState<7 | 30>(7);
+  const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriod>(7);
+  const [comparisonPeriodDays, setComparisonPeriodDays] = useState<7 | 30>(7);
+  const currentVietnamYear = useMemo(
+    () => Number(getVietnamDateKey(new Date()).slice(0, 4)) || new Date().getFullYear(),
+    []
+  );
+  const [selectedYear, setSelectedYear] = useState<number>(currentVietnamYear);
+
+  const handleRevenuePeriodChange = (period: RevenuePeriod) => {
+    setRevenuePeriod(period);
+    if (period === 7 || period === 30) {
+      setComparisonPeriodDays(period);
+    }
+  };
 
   const [aiSummary, setAiSummary] = useState<{
     summary: string;
@@ -107,18 +123,31 @@ export default function AdminDashboardPage() {
   const totalPaidRevenue = useMemo(() => calculateTotalRevenue(orders), [orders]);
 
   const revenueComparison = useMemo(
-    () => calculateRevenueComparison(orders, revenuePeriodDays),
-    [orders, revenuePeriodDays]
+    () => calculateRevenueComparison(orders, comparisonPeriodDays),
+    [orders, comparisonPeriodDays]
   );
 
   const dailyRevenueSeries = useMemo(
-    () => calculateDailyRevenueSeries(orders, revenuePeriodDays),
-    [orders, revenuePeriodDays]
+    () => calculateDailyRevenueSeries(orders, comparisonPeriodDays),
+    [orders, comparisonPeriodDays]
+  );
+
+  const availableYears = useMemo(
+    () => getAvailableRevenueYears(orders),
+    [orders]
+  );
+
+  const monthlyRevenueSeries = useMemo(
+    () => calculateMonthlyRevenueSeries(orders, selectedYear),
+    [orders, selectedYear]
   );
 
   const totalRevenueInPeriod = useMemo(
-    () => dailyRevenueSeries.reduce((sum, p) => sum + p.revenue, 0),
-    [dailyRevenueSeries]
+    () =>
+      revenuePeriod === "year"
+        ? monthlyRevenueSeries.reduce((sum, p) => sum + p.revenue, 0)
+        : dailyRevenueSeries.reduce((sum, p) => sum + p.revenue, 0),
+    [revenuePeriod, monthlyRevenueSeries, dailyRevenueSeries]
   );
 
   const statusCounts = useMemo(() => calculateOrderStatusCounts(orders), [orders]);
@@ -305,11 +334,15 @@ export default function AdminDashboardPage() {
 
       {/* SVG Pure Analytics Charts (Feature B1) */}
       <div className="space-y-6">
-        {/* Line Chart: Daily Revenue Trend */}
+        {/* Line Chart: Daily / Monthly Revenue Trend */}
         <RevenueChart
           data={dailyRevenueSeries}
-          periodDays={revenuePeriodDays}
-          onPeriodChange={setRevenuePeriodDays}
+          monthlyData={monthlyRevenueSeries}
+          periodMode={revenuePeriod}
+          onPeriodChange={handleRevenuePeriodChange}
+          selectedYear={selectedYear}
+          availableYears={availableYears}
+          onYearChange={setSelectedYear}
           totalRevenueInPeriod={totalRevenueInPeriod}
         />
 

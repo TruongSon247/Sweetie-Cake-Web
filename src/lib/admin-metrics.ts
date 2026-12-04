@@ -31,6 +31,14 @@ export interface DailyRevenuePoint {
   orderCount: number;
 }
 
+export interface MonthlyRevenuePoint {
+  monthKey: string;     // "YYYY-MM"
+  month: number;        // 1..12
+  displayMonth: string; // "T1".."T12"
+  revenue: number;
+  orderCount: number;
+}
+
 export interface RevenueComparison {
   currentRevenue: number;
   previousRevenue: number;
@@ -161,6 +169,87 @@ export function calculateDailyRevenueSeries(
   }
 
   return points;
+}
+
+/**
+ * Generate monthly revenue series (T1..T12) for a given calendar year in Asia/Ho_Chi_Minh
+ */
+export function calculateMonthlyRevenueSeries(
+  orders: MetricOrder[],
+  year?: number
+): MonthlyRevenuePoint[] {
+  const currentYear = Number(getVietnamDateKey(new Date()).slice(0, 4));
+  const targetYear =
+    typeof year === "number" && Number.isInteger(year) && year > 0
+      ? year
+      : currentYear;
+  const yearPrefix = `${String(targetYear).padStart(4, "0")}-`;
+
+  const buckets: Array<{ revenue: number; orderCount: number }> = Array.from(
+    { length: 12 },
+    () => ({ revenue: 0, orderCount: 0 })
+  );
+
+  if (Array.isArray(orders)) {
+    for (const order of orders) {
+      const oDateKey = getVietnamDateKey(order.createdAt);
+      if (!oDateKey || !oDateKey.startsWith(yearPrefix)) continue;
+
+      const monthIndex = Number(oDateKey.slice(5, 7)) - 1;
+      if (monthIndex < 0 || monthIndex > 11) continue;
+
+      // Track non-cancelled orders count, matching daily series rule
+      const oStatus = (order.status || "").toUpperCase();
+      if (oStatus !== "CANCELLED") {
+        buckets[monthIndex].orderCount += 1;
+      }
+
+      // Track revenue only if PAID and not cancelled
+      if (isOrderPaidForRevenue(order)) {
+        const amount = Number(order.totalAmount);
+        buckets[monthIndex].revenue += isNaN(amount) ? 0 : amount;
+      }
+    }
+  }
+
+  const paddedYear = String(targetYear).padStart(4, "0");
+  return buckets.map((bucket, idx) => {
+    const month = idx + 1;
+    const monthStr = String(month).padStart(2, "0");
+    return {
+      monthKey: `${paddedYear}-${monthStr}`,
+      month,
+      displayMonth: `T${month}`,
+      revenue: bucket.revenue,
+      orderCount: bucket.orderCount,
+    };
+  });
+}
+
+/**
+ * Return unique years (sorted newest first) including current year and all years with orders
+ */
+export function getAvailableRevenueYears(
+  orders: MetricOrder[],
+  referenceDateInput: Date | string = new Date()
+): number[] {
+  const refKey = getVietnamDateKey(referenceDateInput);
+  const currentYear = refKey ? Number(refKey.slice(0, 4)) : new Date().getFullYear();
+  const years = new Set<number>([currentYear]);
+
+  if (Array.isArray(orders)) {
+    for (const order of orders) {
+      const oDateKey = getVietnamDateKey(order.createdAt);
+      if (oDateKey && oDateKey.length >= 4) {
+        const y = Number(oDateKey.slice(0, 4));
+        if (Number.isInteger(y) && y > 0) {
+          years.add(y);
+        }
+      }
+    }
+  }
+
+  return Array.from(years).sort((a, b) => b - a);
 }
 
 /**

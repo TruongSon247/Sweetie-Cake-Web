@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   calculateTotalRevenue,
   calculateDailyRevenueSeries,
+  calculateMonthlyRevenueSeries,
+  getAvailableRevenueYears,
   calculateRevenueComparison,
   calculateOrderStatusCounts,
   calculateTopSellingProducts,
@@ -190,5 +192,129 @@ test.describe("Admin Metrics & Revenue Engine (B1)", () => {
     assert.equal(top[1].quantity, 1);
     assert.equal(top[2].productName, "Uji Matcha Zen");
     assert.equal(top[2].quantity, 1);
+  });
+
+  test("TC-METRICS-06: Monthly revenue series returns 12 months (T1..T12), respects UTC+7 month/year boundaries, and filters invalid/other-year orders", () => {
+    // Empty list returns 12 months with 0 revenue and 0 orderCount
+    const emptySeries = calculateMonthlyRevenueSeries([], 2026);
+    assert.equal(emptySeries.length, 12, "Empty orders must still return 12 months");
+    for (let i = 0; i < 12; i++) {
+      assert.equal(emptySeries[i].month, i + 1);
+      assert.equal(emptySeries[i].displayMonth, `T${i + 1}`);
+      assert.equal(emptySeries[i].monthKey, `2026-${String(i + 1).padStart(2, "0")}`);
+      assert.equal(emptySeries[i].revenue, 0);
+      assert.equal(emptySeries[i].orderCount, 0);
+    }
+
+    const orders = [
+      // 2026-01-31T18:00:00Z = 2026-02-01 01:00:00 (UTC+7) -> belongs to T2/2026
+      {
+        id: "ORD-JAN-UTC-FEB-VN",
+        createdAt: "2026-01-31T18:00:00Z",
+        status: "CONFIRMED",
+        paymentStatus: "PAID",
+        totalAmount: 450000,
+      },
+      // 2025-12-31T18:00:00Z = 2026-01-01 01:00:00 (UTC+7) -> belongs to T1/2026
+      {
+        id: "ORD-DEC2025-UTC-JAN2026-VN",
+        createdAt: "2025-12-31T18:00:00Z",
+        status: "DELIVERED",
+        paymentStatus: "PAID",
+        totalAmount: 300000,
+      },
+      // Same month T2/2026 but UNPAID -> excluded from revenue, counted in orderCount
+      {
+        id: "ORD-UNPAID",
+        createdAt: "2026-02-10T10:00:00Z",
+        status: "PENDING",
+        paymentStatus: "UNPAID",
+        totalAmount: 200000,
+      },
+      // Same month T2/2026 but CANCELLED & PAID -> excluded from both revenue and orderCount
+      {
+        id: "ORD-CANCELLED",
+        createdAt: "2026-02-12T10:00:00Z",
+        status: "CANCELLED",
+        paymentStatus: "PAID",
+        totalAmount: 500000,
+      },
+      // Same month T2/2026 but REFUNDED -> excluded from revenue, counted in orderCount (non-cancelled)
+      {
+        id: "ORD-REFUNDED",
+        createdAt: "2026-02-15T10:00:00Z",
+        status: "DELIVERED",
+        paymentStatus: "REFUNDED",
+        totalAmount: 600000,
+      },
+      // Order from 2025 (2025-06-15 in VN) -> must NOT be mixed into 2026
+      {
+        id: "ORD-2025",
+        createdAt: "2025-06-15T10:00:00Z",
+        status: "DELIVERED",
+        paymentStatus: "PAID",
+        totalAmount: 990000,
+      },
+      // 2026-12-31T18:00:00Z = 2027-01-01 01:00:00 (UTC+7) -> belongs to 2027, NOT 2026
+      {
+        id: "ORD-2027-VN",
+        createdAt: "2026-12-31T18:00:00Z",
+        status: "CONFIRMED",
+        paymentStatus: "PAID",
+        totalAmount: 770000,
+      },
+    ];
+
+    const series2026 = calculateMonthlyRevenueSeries(orders, 2026);
+    assert.equal(series2026.length, 12, "Must contain exactly 12 months (T1..T12)");
+
+    // T1: 300,000 from 2025-12-31T18:00:00Z
+    assert.equal(series2026[0].displayMonth, "T1");
+    assert.equal(series2026[0].monthKey, "2026-01");
+    assert.equal(series2026[0].revenue, 300000);
+    assert.equal(series2026[0].orderCount, 1);
+
+    // T2: 450,000 (UNPAID, CANCELLED, REFUNDED excluded from revenue); orderCount = 3 (PAID + UNPAID + REFUNDED, CANCELLED excluded)
+    assert.equal(series2026[1].displayMonth, "T2");
+    assert.equal(series2026[1].monthKey, "2026-02");
+    assert.equal(series2026[1].revenue, 450000);
+    assert.equal(series2026[1].orderCount, 3);
+
+    // Remaining months T3..T12 must be 0
+    for (let i = 2; i < 12; i++) {
+      assert.equal(series2026[i].revenue, 0, `${series2026[i].displayMonth} revenue must be 0`);
+      assert.equal(series2026[i].orderCount, 0, `${series2026[i].displayMonth} orderCount must be 0`);
+    }
+  });
+
+  test("TC-METRICS-07: Available revenue years includes reference year and order years sorted newest first", () => {
+    const refDate = new Date("2026-05-01T05:00:00Z");
+    const orders = [
+      {
+        id: "ORD-2024",
+        createdAt: "2024-03-10T10:00:00Z",
+        status: "DELIVERED",
+        paymentStatus: "PAID",
+        totalAmount: 200000,
+      },
+      {
+        id: "ORD-2025",
+        createdAt: "2025-08-20T10:00:00Z",
+        status: "DELIVERED",
+        paymentStatus: "PAID",
+        totalAmount: 300000,
+      },
+      {
+        id: "ORD-2026-VN",
+        createdAt: "2025-12-31T18:00:00Z", // 2026-01-01 in VN
+        status: "CONFIRMED",
+        paymentStatus: "PAID",
+        totalAmount: 400000,
+      },
+    ];
+
+    const years = getAvailableRevenueYears(orders, refDate);
+    assert.deepEqual(years, [2026, 2025, 2024]);
+    assert.deepEqual(getAvailableRevenueYears([], refDate), [2026]);
   });
 });

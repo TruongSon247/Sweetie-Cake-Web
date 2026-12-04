@@ -2,23 +2,56 @@
 
 import React, { useState } from "react";
 import { formatVND } from "@/lib/formatters";
-import { DailyRevenuePoint } from "@/lib/admin-metrics";
+import { DailyRevenuePoint, MonthlyRevenuePoint } from "@/lib/admin-metrics";
+
+export type RevenuePeriod = 7 | 30 | "year";
 
 interface RevenueChartProps {
   data: DailyRevenuePoint[];
-  periodDays: 7 | 30;
-  onPeriodChange: (days: 7 | 30) => void;
+  monthlyData: MonthlyRevenuePoint[];
+  periodMode: RevenuePeriod;
+  onPeriodChange: (period: RevenuePeriod) => void;
+  selectedYear: number;
+  availableYears: number[];
+  onYearChange: (year: number) => void;
   totalRevenueInPeriod: number;
 }
 
 export default function RevenueChart({
   data,
-  periodDays,
+  monthlyData,
+  periodMode,
   onPeriodChange,
+  selectedYear,
+  availableYears,
+  onYearChange,
   totalRevenueInPeriod,
 }: RevenueChartProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [showTableFallback, setShowTableFallback] = useState(false);
+
+  const isYearMode = periodMode === "year";
+
+  const chartItems = isYearMode
+    ? monthlyData.map((m) => {
+        const monthYear = `${String(m.month).padStart(2, "0")}/${selectedYear}`;
+        return {
+          key: m.monthKey,
+          axisLabel: m.displayMonth,
+          tooltipLabel: `Tháng: ${monthYear} (${m.displayMonth})`,
+          tableLabel: `${monthYear} (${m.displayMonth})`,
+          revenue: m.revenue,
+          orderCount: m.orderCount,
+        };
+      })
+    : data.map((d) => ({
+        key: d.dateKey,
+        axisLabel: d.displayDate,
+        tooltipLabel: `Ngày: ${d.displayDate} (${d.dateKey})`,
+        tableLabel: d.dateKey,
+        revenue: d.revenue,
+        orderCount: d.orderCount,
+      }));
 
   // SVG dimensions
   const svgWidth = 640;
@@ -32,16 +65,16 @@ export default function RevenueChart({
   const chartHeight = svgHeight - paddingTop - paddingBottom;
 
   // Max value calculation for Y-scale
-  const rawMax = Math.max(...data.map((d) => d.revenue), 0);
+  const rawMax = Math.max(...chartItems.map((d) => d.revenue), 0);
   // Round up to nearest nice number (e.g. 500k, 1M, 2M)
   const maxRevenue = rawMax === 0 ? 1000000 : Math.ceil(rawMax / 200000) * 200000;
 
   // Coordinate mapping
-  const points = data.map((d, idx) => {
+  const points = chartItems.map((d, idx) => {
     const x =
-      data.length <= 1
+      chartItems.length <= 1
         ? paddingLeft + chartWidth / 2
-        : paddingLeft + (idx / (data.length - 1)) * chartWidth;
+        : paddingLeft + (idx / (chartItems.length - 1)) * chartWidth;
     const y =
       maxRevenue === 0
         ? paddingTop + chartHeight
@@ -68,12 +101,17 @@ export default function RevenueChart({
     return { val, y };
   });
 
-  const activePoint = hoveredIndex !== null ? points[hoveredIndex] : null;
+  const activePoint =
+    hoveredIndex !== null && hoveredIndex < points.length ? points[hoveredIndex] : null;
 
   return (
     <div
       role="region"
-      aria-label={`Biểu đồ xu hướng doanh thu ${periodDays} ngày qua`}
+      aria-label={
+        isYearMode
+          ? `Biểu đồ xu hướng doanh thu theo tháng năm ${selectedYear}`
+          : `Biểu đồ xu hướng doanh thu ${periodMode} ngày qua`
+      }
       className="bg-white rounded-3xl p-5 sm:p-7 border border-stone-200/80 shadow-xs space-y-4"
     >
       {/* Header & Controls */}
@@ -88,7 +126,7 @@ export default function RevenueChart({
             </span>
           </div>
           <p className="text-xs text-stone-500 mt-0.5">
-            Tổng {periodDays} ngày qua:{" "}
+            {isYearMode ? `Tổng năm ${selectedYear}:` : `Tổng ${periodMode} ngày qua:`}{" "}
             <strong className="text-stone-900 font-bold">
               {formatVND(totalRevenueInPeriod)}
             </strong>
@@ -100,29 +138,68 @@ export default function RevenueChart({
           <div className="bg-bakery-cream/70 p-1 rounded-2xl flex items-center border border-bakery-chocolate/10 text-xs">
             <button
               type="button"
-              onClick={() => onPeriodChange(7)}
+              onClick={() => {
+                setHoveredIndex(null);
+                onPeriodChange(7);
+              }}
               className={`min-h-[44px] px-3.5 py-2 rounded-xl font-bold transition inline-flex items-center justify-center ${
-                periodDays === 7
+                periodMode === 7
                   ? "bg-bakery-chocolate text-white shadow-xs"
                   : "text-stone-600 hover:text-bakery-chocolate"
               }`}
-              aria-pressed={periodDays === 7}
+              aria-pressed={periodMode === 7}
             >
               7 Ngày
             </button>
             <button
               type="button"
-              onClick={() => onPeriodChange(30)}
+              onClick={() => {
+                setHoveredIndex(null);
+                onPeriodChange(30);
+              }}
               className={`min-h-[44px] px-3.5 py-2 rounded-xl font-bold transition inline-flex items-center justify-center ${
-                periodDays === 30
+                periodMode === 30
                   ? "bg-bakery-chocolate text-white shadow-xs"
                   : "text-stone-600 hover:text-bakery-chocolate"
               }`}
-              aria-pressed={periodDays === 30}
+              aria-pressed={periodMode === 30}
             >
               30 Ngày
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setHoveredIndex(null);
+                onPeriodChange("year");
+              }}
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl font-bold transition inline-flex items-center justify-center ${
+                isYearMode
+                  ? "bg-bakery-chocolate text-white shadow-xs"
+                  : "text-stone-600 hover:text-bakery-chocolate"
+              }`}
+              aria-pressed={isYearMode}
+            >
+              Theo Năm
+            </button>
           </div>
+
+          {isYearMode && (
+            <select
+              aria-label="Chọn năm thống kê"
+              value={selectedYear}
+              onChange={(e) => {
+                setHoveredIndex(null);
+                onYearChange(Number(e.target.value));
+              }}
+              className="min-h-[44px] px-3 py-2 rounded-2xl bg-bakery-cream/70 border border-bakery-chocolate/15 text-xs font-bold text-bakery-chocolate focus:outline-none focus-visible:ring-2 focus-visible:ring-bakery-chocolate/30 transition cursor-pointer"
+            >
+              {availableYears.map((year) => (
+                <option key={year} value={year}>
+                  Năm {year}
+                </option>
+              ))}
+            </select>
+          )}
 
           <button
             type="button"
@@ -200,7 +277,8 @@ export default function RevenueChart({
           {points.map((pt, idx) => {
             // If 30 days, only show every 4th or 5th label to prevent overlapping
             const shouldShowLabel =
-              periodDays === 7 ||
+              isYearMode ||
+              periodMode === 7 ||
               idx === 0 ||
               idx === points.length - 1 ||
               idx % 5 === 0;
@@ -209,13 +287,13 @@ export default function RevenueChart({
 
             return (
               <text
-                key={pt.dateKey}
+                key={pt.key}
                 x={pt.x}
                 y={svgHeight - 12}
                 textAnchor="middle"
                 className="text-[10px] fill-stone-600 font-medium font-mono"
               >
-                {pt.displayDate}
+                {pt.axisLabel}
               </text>
             );
           })}
@@ -225,7 +303,7 @@ export default function RevenueChart({
             const isHovered = hoveredIndex === idx;
             return (
               <g
-                key={`point-${pt.dateKey}`}
+                key={`point-${pt.key}`}
                 onMouseEnter={() => setHoveredIndex(idx)}
                 onMouseLeave={() => setHoveredIndex(null)}
                 className="cursor-pointer"
@@ -254,7 +332,7 @@ export default function RevenueChart({
             className="absolute top-2 right-4 sm:right-6 bg-bakery-chocolate text-white px-3 py-2 rounded-xl text-xs shadow-warm pointer-events-none space-y-0.5 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
           >
             <div className="flex items-center justify-between gap-3 text-[11px] text-bakery-cream/70">
-              <span>Ngày: {activePoint.displayDate} ({activePoint.dateKey})</span>
+              <span>{activePoint.tooltipLabel}</span>
               <span>{activePoint.orderCount} đơn</span>
             </div>
             <div className="font-bold text-amber-300 font-serif text-sm">
@@ -273,15 +351,15 @@ export default function RevenueChart({
           <table className="w-full text-left text-xs text-stone-700">
             <thead>
               <tr className="border-b border-stone-200 text-stone-500 font-semibold">
-                <th className="py-1.5 pr-4">Ngày</th>
+                <th className="py-1.5 pr-4">{isYearMode ? "Tháng/Năm" : "Ngày"}</th>
                 <th className="py-1.5 pr-4">Số đơn</th>
                 <th className="py-1.5 text-right">Doanh thu (PAID)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {data.map((row) => (
-                <tr key={row.dateKey} className="hover:bg-stone-50">
-                  <td className="py-1.5 pr-4 font-mono">{row.dateKey}</td>
+              {chartItems.map((row) => (
+                <tr key={row.key} className="hover:bg-stone-50">
+                  <td className="py-1.5 pr-4 font-mono">{row.tableLabel}</td>
                   <td className="py-1.5 pr-4">{row.orderCount} đơn</td>
                   <td className="py-1.5 text-right font-bold text-stone-900 font-mono">
                     {formatVND(row.revenue)}
